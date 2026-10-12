@@ -80,7 +80,7 @@ TTA_DEFAULT = TTAConfig(
 def _session(path: Path):
     import onnxruntime as ort
 
-    # The app makes no third-party calls: switch off onnxruntime's telemetry.
+    # Belt and braces with ORT_DISABLE_TELEMETRY (set in app.pose before any import).
     ort.disable_telemetry_events()
     options = ort.SessionOptions()
     options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL

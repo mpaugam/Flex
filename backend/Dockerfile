@@ -10,7 +10,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     DATA_DIR=/data \
-    MODELS_DIR=/app/models
+    MODELS_DIR=/app/models \
+    ORT_DISABLE_TELEMETRY=1
 
 RUN useradd --system --uid 10001 --home-dir /app flex \
     && mkdir -p /data \
