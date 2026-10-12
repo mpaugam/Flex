@@ -1,10 +1,16 @@
+# Pose models: downloaded and checksum-verified at build time, never at runtime.
+FROM python:3.12-slim AS models
+COPY scripts/fetch_models.py /fetch_models.py
+RUN python /fetch_models.py /models
+
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    DATA_DIR=/data
+    DATA_DIR=/data \
+    MODELS_DIR=/app/models
 
 RUN useradd --system --uid 10001 --home-dir /app flex \
     && mkdir -p /data \
@@ -14,6 +20,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
+COPY --from=models /models /app/models
 COPY alembic.ini ./
 COPY alembic ./alembic
 COPY app ./app

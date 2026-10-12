@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     data_dir: Path = Path("/data")
+    # Pose model files (downloaded at image build time, see backend/scripts/fetch_models.py).
+    models_dir: Path = Path(__file__).resolve().parents[1] / "models"
     secret_key: str | None = None
 
     allow_registration: bool = True

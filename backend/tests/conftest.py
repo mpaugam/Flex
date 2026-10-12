@@ -6,7 +6,7 @@ from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 
-from app import config, db, oidc, security
+from app import alignment_service, config, db, oidc, security
 from app.main import create_app
 from app.ratelimit import login_failures
 
@@ -20,8 +20,10 @@ def _clear_caches() -> None:
         db.get_sessionmaker,
         security.get_secret_key,
         oidc.get_oauth,
+        alignment_service.get_detector,
     ):
-        cached.cache_clear()
+        # A test may have replaced one of them with a plain function.
+        getattr(cached, "cache_clear", lambda: None)()
 
 
 def run_migrations(revision: str = "head") -> None:
@@ -33,6 +35,8 @@ def run_migrations(revision: str = "head") -> None:
 def data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     monkeypatch.chdir(tmp_path)  # so a developer's backend/.env is not picked up
     monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    # No pose model in tests unless a test injects a fake detector.
+    monkeypatch.setenv("MODELS_DIR", str(tmp_path / "no-models"))
     for name in ("SECRET_KEY", "ALLOW_REGISTRATION", "OIDC_ISSUER", "SHARE_LINKS_ENABLED"):
         monkeypatch.delenv(name, raising=False)
     _clear_caches()

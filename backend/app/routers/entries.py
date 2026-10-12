@@ -1,9 +1,19 @@
 from datetime import date
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    UploadFile,
+    status,
+)
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.alignment_service import detect_photos_task, realign_slot, slot_key
 from app.db import get_db
 from app.deps import get_current_user
 from app.imaging import ProcessedImage
@@ -52,6 +62,7 @@ def create_entry(
     back: UploadFile | None = File(None),
     side: UploadFile | None = File(None),
     bonus: UploadFile | None = File(None),
+    background: BackgroundTasks = None,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -70,6 +81,8 @@ def create_entry(
     db.add(entry)
     new_file_ids = store_new_photos(user, entry, images, bonus_label)
     commit_or_discard(db, user.id, new_file_ids)
+    if entry.photos:
+        background.add_task(detect_photos_task, [p.id for p in entry.photos], user.id)
     return entry_out(entry)
 
 
@@ -93,6 +106,9 @@ def update_entry(
     if "note" in fields:
         entry.note = (body.note or "").strip() or None
     db.commit()
+    if "taken_on" in fields:
+        # The order changed, so the default reference (the earliest photo) may have too.
+        realign_slots(db, user, {slot_key(p) for p in entry.photos})
     return entry_out(entry)
 
 
@@ -102,9 +118,11 @@ def delete_entry(
 ):
     entry = get_owned_entry(db, user, entry_id)
     file_ids = [p.file_id for p in entry.photos]
+    slots = {slot_key(p) for p in entry.photos}
     db.delete(entry)
     db.commit()
     discard_files(user.id, file_ids)
+    realign_slots(db, user, slots)
 
 
 @router.put("/{entry_id}/photos/{slot}", response_model=PhotoOut)
@@ -113,6 +131,7 @@ def put_photo(
     slot: Slot,
     file: UploadFile = File(...),
     bonus_label: str | None = Form(None),
+    background: BackgroundTasks = None,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -124,11 +143,22 @@ def put_photo(
         new_file_ids = store_new_photos(user, entry, {slot: image}, bonus_label)
         commit_or_discard(db, user.id, new_file_ids)
         photo = next(p for p in entry.photos if p.slot == slot)
+        background.add_task(detect_photos_task, [photo.id], user.id)
         return photo_out(photo)
 
+    old_key = slot_key(existing)
     new_file_id, old_file_id = replace_photo_file(db, user, existing, image)
     if slot == Slot.bonus and bonus_label is not None:
         existing.bonus_label = clean_bonus_label(bonus_label)
     commit_or_discard(db, user.id, [new_file_id])
     discard_files(user.id, [old_file_id])
+    if slot_key(existing) != old_key:
+        realign_slots(db, user, {old_key})  # it left its old bonus timeline
+    background.add_task(detect_photos_task, [existing.id], user.id)
     return photo_out(existing)
+
+
+def realign_slots(db: Session, user: User, slots) -> None:
+    for slot, label in slots:
+        realign_slot(db, user.id, slot, label)
+    db.commit()

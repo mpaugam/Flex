@@ -23,11 +23,13 @@ The full product and technical spec is in `docs/SPEC.md`. Read the relevant sect
 
 Backend (from `backend/`, with the venv in `backend/.venv`):
 
-- Install: `pip install -r requirements.txt -r requirements-dev.txt`
+- Install: `pip install -r requirements.txt -r requirements-dev.txt`, then `python scripts/fetch_models.py` (pose models, about 300 MB, checksum-verified, git ignored)
 - Tests: `pytest`
 - Lint: `ruff check . && ruff format --check .`
 - Run locally: `alembic upgrade head && uvicorn app.main:app --reload` (set `DATA_DIR=./data` in `backend/.env`)
 - New migration: `alembic revision --autogenerate -m "message"`, then review the file.
+- Alignment lab: `python -m app.align_check ../testdata/private/front --reference medoid --out ../lab_output/front` (overlays, residuals.csv, jumps.csv, contact sheet, flipbooks). `--self-test 3` measures the algorithm alone on synthetic re-shots. Change alignment code only with lab numbers before and after.
+- Tests never load the real models (`MODELS_DIR` points to an empty folder); detection flow tests use a fake detector.
 
 Frontend (from `frontend/`):
 

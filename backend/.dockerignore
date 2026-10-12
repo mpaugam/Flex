@@ -7,3 +7,5 @@ tests
 .env
 *.db
 requirements-dev.txt
+models
+lab_output

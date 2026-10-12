@@ -5,6 +5,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app import storage
+from app.alignment_service import realign_slot, slot_key
 from app.db import get_db
 from app.deps import get_current_user
 from app.imaging import InvalidImage, taken_at_from_bytes
@@ -40,10 +41,12 @@ def delete_photo(
     photo_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ):
     photo = get_owned_photo(db, user, photo_id)
-    file_id = photo.file_id
+    file_id, (slot, label) = photo.file_id, slot_key(photo)
     db.delete(photo)
     db.commit()
     discard_files(user.id, [file_id])
+    realign_slot(db, user.id, slot, label)
+    db.commit()
 
 
 @router.post("/exif", response_model=ExifOut)

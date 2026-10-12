@@ -35,7 +35,7 @@ The most important feature of Flex is that photos of the same slot line up preci
 - **User:** id, username, password_hash (nullable for OIDC), oidc_sub (nullable), weight_unit (kg or lb), is_admin (bool, true for the first registered account), reminder_interval (weekly, biweekly, monthly or off, default monthly), show_bonus (bool, default true), height_cm (nullable, optional profile field, shown in ft/in if the user prefers imperial), token_version (int, bumped on password change or "log out everywhere" to revoke every JWT), created_at.
 - **ShareLink:** id, user_id, token (`secrets.token_urlsafe(32)`, unique), kind (compare or timelapse), params (JSON: slot, entry ids or range, blur_face), created_at, expires_at (required), revoked_at (nullable).
 - **Entry:** id, user_id, taken_on (date), weight_kg (nullable, always stored in kg), body_fat_pct (nullable, optional, percent), note.
-- **Photo:** id, entry_id, slot (front, back, side, bonus), bonus_label (nullable), file_id (uuid), width, height, exif_taken_at, landmarks (JSON: `{"model": ..., "points": {name: [x, y, score]}, "edited": [names]}`, normalized coordinates, editable by the user), facing (left, right or null, side slot), align_residual (RMS fit error as a fraction of body height), align_status (pending until detection has run, then good, review, poor or manual), adj_dx, adj_dy, adj_scale, adj_rot, adj_reference_id (manual adjustment and the reference it was made against), flip (bool, side slot), is_reference (bool).
+- **Photo:** id, entry_id, slot (front, back, side, bonus), bonus_label (nullable), file_id (uuid), width, height, exif_taken_at, landmarks (JSON: `{"model": ..., "points": {name: [x, y, score, spread]}, "edited": [names]}`, x and y normalized to [0, 1), spread = test-time augmentation standard deviation as a fraction of the image height, editable by the user), facing (left, right or null, side slot), align_residual (RMS fit error as a fraction of body height), align_status (pending until detection has run, then good, review, poor or manual), adj_dx, adj_dy, adj_scale, adj_rot, adj_reference_id (manual adjustment and the reference it was made against), flip (bool, side slot), is_reference (bool).
 - **AppSetting:** key, value (instance settings such as registration_open, editable by the admin).
 - Unique (entry_id, slot). Only one reference per user and slot (and per label for bonus). `bonus_label` is trimmed and compared case-insensitively.
 - Deleting a photo, an entry or an account also deletes its files on disk and kills the share links that cover it.
@@ -64,10 +64,14 @@ This section supersedes any older wording elsewhere in this file. Decisions were
 
 - Anchors (rigid parts only): head top, neck, nose, ears, eyes, shoulders, hips, knees, ankles, heels, big toes. Never elbows or wrists. Never mask or silhouette overlap.
 - **Per-slot anchor sets:** front and back use both sides. Side uses the visible side only (detected from nose against ears), plus the head points. Bonus uses head, shoulders and hips only, and is marked `review` if fewer than 4 anchors are usable.
-- **Robust weighted similarity fit:** weighted Umeyama inside an IRLS loop (Huber then Tukey weights), with a RANSAC-style outlier screen on minimal pairs when more than 6 anchors are available. Weights = detector confidence times a per-joint prior (torso and head higher, feet slightly lower).
+- **Two-stage fit** (`app/alignment/fit.py`):
+  1. Outlier screen: Tukey IRLS against a "similarity + one vertical stretch" model. The stretch absorbs the dominant effect of a change of camera height or tilt, so only real detection errors are rejected (a stance change, like one foot placed elsewhere, is also rejected, which is right). An unconstrained affine was tried first and rejected: fitted on three clustered foot points it extrapolated to absurd stretches and threw away half the body.
+  2. Weighted least-squares similarity (Umeyama) on the remaining anchors. Same rule for every photo, so consecutive photos are anchored the same way and the timeline does not jump. Weights = per-joint prior x detector confidence x a factor that halves the weight when the test-time augmentation spread reaches 0.3% of the image height.
+- **Perspective is never corrected** (decided with the user on 2026-10-12): the rendered transform is always a similarity, because a perspective or affine warp distorts the body. Perspective is only measured: the stretch of stage 1 is reported, and above 8% the photo gets the hint "Camera distance or angle looks different".
 - **Minimum of 4 inlier anchors** for a `good` or `review` status. Fewer means `poor` (a 2 point fit has zero residual and proves nothing).
 - **Reject** (fall back to identity, centered, status `poor`) if rotation exceeds about 20 degrees, scale is outside 0.5 to 2, or the points are degenerate.
-- **Quality score:** RMS residual of the inliers divided by the reference body height (head top to mid-ankle). Thresholds as in "Top priority".
+- **Quality score:** RMS residual of the inliers divided by the reference body height (head top to mid-ankle). Thresholds as in "Top priority". When the residual is above 1% but the stretch model explains it (its own residual is under 1%), the status is `review` with the camera hint rather than `poor`: the alignment is as good as it can be without distorting the body.
+- **Default reference:** the user-chosen one, else the earliest photo. The lab showed that the earliest photo is often the least representative (older phone, setup not yet settled), which inflates every residual. The review screen should therefore suggest a reference: the medoid, the photo whose alignment to all the others has the smallest total residual (`medoid()` in the lab).
 
 ### Pose detector choice (survey of 2026-10-12)
 
@@ -84,6 +88,18 @@ This section supersedes any older wording elsewhere in this file. Decisions were
 - **Precision tricks**, each kept only if it improves residuals in the alignment lab: tight crop on the detected person from the full resolution image, test-time augmentation (horizontal flip, 2 or 3 crop scales, small shifts), averaging in the original image frame.
 - Everything stays behind the `PoseDetector` interface. A detector returns named keypoints (`{"name": [x, y, score]}`), never model-specific indices, so models can be swapped and compared.
 - **Experimental second anchor, scene registration:** when the user follows the capture protocol (tripod, tape marks), the background is rigid and the feet stand at the same place, so matching background features (OpenCV SIFT with RANSAC, body masked out) can give a sub-pixel camera alignment. Evaluate it in the lab as a refinement or cross-check, never as a replacement for the skeleton fit.
+
+### Alignment lab results (2026-10-12)
+
+`python -m app.align_check <folder>` on a private set of 35 real photos (4 slots, 12 sessions over 3.5 years, 3 different rooms, 2 phones, camera height not controlled). Aggregate numbers only; the photos stay out of git.
+
+- **Algorithm error alone** (`--self-test`: each photo re-shot virtually with a known random similarity and JPEG re-encode, then aligned back): median 0.02 to 0.04% of body height depending on the slot, worst 0.5%. The detector and the fit are 25 to 50 times inside the 1% bar.
+- **Detector jitter** (test-time augmentation spread): about 0.1% of the image height per keypoint.
+- **Real series, medoid reference**: median residual 0.7 to 1.1% depending on the slot; sessions shot in one consistent setup are all under 1% (acceptance bar met). Median jump between consecutive entries: 0.6 to 1.4%, which includes the real body change between sessions.
+- **What remains is the capture setup**: between setups the vertical stretch reaches 10 to 20% (legs over upper body ratio from 0.69 to 0.81 for the same person). No similarity can absorb that, and correcting it would distort the body. Hence the capture guide and the camera hint.
+- Weightings compared (default, uniform, torso-heavy): within 0.1% of each other once the two-stage fit was in place, so the default prior is kept.
+- Detector settings kept: antialiased crop from the full resolution image, sub-bin SimCC refinement, second pass on a box rebuilt from the keypoints, test-time augmentation (2 paddings x 3 shifts x flip). About 2 s per photo on a desktop CPU, run in a background task after the upload.
+- Preprocessing detail checked against each model's `pipeline.json`: RTMPose expects RGB input (`to_rgb: true`), YOLOX expects BGR. A widely used wrapper feeds BGR to RTMPose; we do not.
 
 ### Rendering
 
