@@ -1,91 +1,64 @@
 <#
 .SYNOPSIS
-  Deploy Flex to a Docker host over SSH: build, copy, start, verify. No registry, no sudo.
+  Deploy Flex to a Docker host where it is part of an existing compose file.
 
 .DESCRIPTION
-  Both images are built locally and tagged with the app version (backend/app/__init__.py),
-  copied with scp, loaded with `docker load`, and started with deploy/compose.prod.yml in
-  a folder of their own on the server (data in ./data next to it). The SSH user only needs
-  to be in the `docker` group and own that folder. The last 3 versions are kept for a
-  quick rollback.
+  Flex runs as two services, flex-backend and flex, of the host's docker-compose.yml
+  (example: deploy/compose.shared-example.yml), using the :latest images with
+  pull_policy: never. A deployment:
+    1. builds flex-backend and flex-frontend here, tagged with the app version and :latest;
+    2. copies them to the host as /tmp/flex-backend.tar and /tmp/flex-frontend.tar;
+    3. runs docker load on the host (the SSH user is in the docker group);
+    4. runs `sudo docker compose up -d flex-backend flex` in the compose folder, in an
+       interactive ssh session: the sudo password is typed in your terminal, the script
+       never sees it, so run it yourself;
+    5. checks that /api/health reports the new version, and keeps the last 3 versions.
 
-  Two modes, set in deploy/deploy.local.json:
-  - "standalone" (default): the script owns a folder on the server with
-    deploy/compose.prod.yml, a .env and ./data. No sudo at all.
-  - "shared": Flex is a pair of services (flex-backend, flex) in an existing compose
-    file that you maintain (see deploy/compose.shared-example.yml). Images are tagged
-    :latest and `sudo docker compose up` runs in an interactive ssh session (-t): the
-    password is typed in the terminal, never seen by the script. Run it yourself.
-
-  The target lives in deploy/deploy.local.json (git ignored, see
-  deploy/deploy.local.example.json), so no host name ends up in the public repo.
+  The host comes from deploy/deploy.local.json (git ignored, see
+  deploy/deploy.local.example.json), so no host name lands in the public repo.
 
 .EXAMPLE
   .\scripts\deploy.ps1                   # build and deploy the current version
-  .\scripts\deploy.ps1 -List             # versions available on the server
-  .\scripts\deploy.ps1 -Rollback 0.2.0   # put a previous version back in service
-  .\scripts\deploy.ps1 -Stage            # copy and load only, start later
+  .\scripts\deploy.ps1 -Stage            # build, copy and load only; start later
+  .\scripts\deploy.ps1 -List             # versions available on the host
+  .\scripts\deploy.ps1 -Rollback 0.2.2   # put a previous version back in service
 #>
 param(
     [string]$Rollback,
     [switch]$List,
-    # Build, copy and load (and tag :latest in shared mode) without starting anything.
     [switch]$Stage
 )
 
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path $PSScriptRoot -Parent
 $Keep = 3
+$Images = @('flex-backend', 'flex-frontend')
+$Services = 'flex-backend flex'
 
 $configPath = Join-Path $Root 'deploy/deploy.local.json'
 if (-not (Test-Path $configPath)) {
-    throw "Missing $configPath. Copy deploy/deploy.local.example.json and fill in the server."
+    throw "Missing $configPath. Copy deploy/deploy.local.example.json and fill in the host."
 }
 $cfg = Get-Content $configPath -Raw | ConvertFrom-Json
 $Server = $cfg.server
-$Shared = $cfg.mode -eq 'shared'
-$Dir = if ($Shared) { $cfg.composeDir } else { $cfg.remoteDir }
+$ComposeDir = if ($cfg.composeDir) { $cfg.composeDir } else { '/opt/docker' }
 $Url = $cfg.url.TrimEnd('/')
 
 function Step($msg) { Write-Host "`n==> $msg" -ForegroundColor Magenta }
 
-# Runs a bash script on the server. Placeholders like __DIR__ are replaced first, so the
-# script itself can use $ freely.
-function Invoke-Remote([string]$script, [hashtable]$vars = @{}) {
-    $vars['__DIR__'] = $Dir
-    foreach ($k in $vars.Keys) { $script = $script.Replace($k, [string]$vars[$k]) }
-    # Sent base64-encoded: piping text to ssh from PowerShell appends a CRLF that bash
-    # would read as part of the last command.
+# Runs a bash script on the host, without sudo. Sent base64-encoded: text piped to ssh
+# from PowerShell gets CRLF line ends, and bash reads the CR as part of the command
+# (that is how a "data\r" folder appeared once).
+function Invoke-Remote([string]$script) {
     $bytes = [Text.Encoding]::UTF8.GetBytes(($script -replace "`r", ''))
-    $b64 = [Convert]::ToBase64String($bytes)
-    ssh -o BatchMode=yes $Server "echo $b64 | base64 -d | bash"
+    ssh -o BatchMode=yes $Server "echo $([Convert]::ToBase64String($bytes)) | base64 -d | bash"
     if ($LASTEXITCODE -ne 0) { throw "Remote command failed ($LASTEXITCODE)" }
 }
 
-$listScript = @'
-docker images flex-backend --format '{{.Tag}}' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V
-'@
-
-function Start-Version([string]$version) {
-    Step "Starting flex $version"
-    if ($Shared) {
-        Invoke-Remote 'docker tag flex-backend:__V__ flex-backend:latest && docker tag flex-frontend:__V__ flex-frontend:latest' @{ '__V__' = $version }
-        Write-Host '(sudo password asked by the server for docker compose)'
-        ssh -t $Server "cd $Dir && sudo docker compose up -d flex-backend flex"
-        if ($LASTEXITCODE -ne 0) { throw 'docker compose up failed' }
-    } else {
-    Invoke-Remote @'
-set -e
-cd __DIR__
-touch .env
-if grep -q '^FLEX_VERSION=' .env; then
-  sed -i 's/^FLEX_VERSION=.*/FLEX_VERSION=__VERSION__/' .env
-else
-  echo 'FLEX_VERSION=__VERSION__' >> .env
-fi
-docker compose -f compose.yml up -d --remove-orphans
-'@ @{ '__VERSION__' = $version }
-    }
+function Start-Services([string]$version) {
+    Step "Starting $Services (sudo password asked by the host)"
+    ssh -t $Server "cd $ComposeDir && sudo docker compose up -d $Services"
+    if ($LASTEXITCODE -ne 0) { throw 'docker compose up failed' }
 
     Step "Checking $Url/api/health"
     for ($i = 0; $i -lt 45; $i++) {
@@ -99,19 +72,22 @@ docker compose -f compose.yml up -d --remove-orphans
     throw "Version $version does not answer on $Url/api/health after 90 s. Logs: ssh $Server 'docker logs flex-backend --tail 50'"
 }
 
+$versionsCmd = "docker images flex-backend --format '{{.Tag}}' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V"
+
 if ($List) {
-    Step "Versions on the server"
-    Invoke-Remote $listScript
+    Step 'Versions on the host'
+    Invoke-Remote $versionsCmd
     try { Write-Host "Running: $((Invoke-RestMethod "$Url/api/health" -TimeoutSec 5).version)" } catch {}
     exit 0
 }
 
 if ($Rollback) {
-    Start-Version $Rollback
+    Step "Tagging $Rollback as latest"
+    Invoke-Remote "docker tag flex-backend:$Rollback flex-backend:latest && docker tag flex-frontend:$Rollback flex-frontend:latest"
+    Start-Services $Rollback
     exit 0
 }
 
-# --- Normal deployment ---
 $init = Get-Content (Join-Path $Root 'backend/app/__init__.py') -Raw
 $version = [regex]::Match($init, '__version__ = "([0-9.]+)"').Groups[1].Value
 if (-not $version) { throw 'Version not found in backend/app/__init__.py' }
@@ -119,59 +95,37 @@ if (-not $version) { throw 'Version not found in backend/app/__init__.py' }
 $dirty = git -C $Root status --porcelain --untracked-files=no
 if ($dirty) { Write-Warning "Uncommitted changes will be included in the images:`n$dirty" }
 
-Step "Building flex-backend:$version and flex-frontend:$version"
-docker build -t "flex-backend:$version" (Join-Path $Root 'backend')
+Step "Building flex-backend and flex-frontend $version"
+docker build -t "flex-backend:$version" -t flex-backend:latest (Join-Path $Root 'backend')
 if ($LASTEXITCODE -ne 0) { throw 'Backend build failed' }
-docker build -t "flex-frontend:$version" (Join-Path $Root 'frontend')
+docker build -t "flex-frontend:$version" -t flex-frontend:latest (Join-Path $Root 'frontend')
 if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed' }
 
-$tar = Join-Path $env:TEMP "flex-$version.tar"
-Step "Copying images and compose file to $Server"
-docker save "flex-backend:$version" "flex-frontend:$version" -o $tar
-if ($LASTEXITCODE -ne 0) { throw 'docker save failed' }
-scp -q $tar "${Server}:/tmp/flex-$version.tar"
-if ($LASTEXITCODE -ne 0) { throw 'scp of the images failed' }
-Remove-Item $tar
-if (-not $Shared) {
-    Invoke-Remote 'mkdir -p __DIR__/data'
-    scp -q (Join-Path $Root 'deploy/compose.prod.yml') "${Server}:$Dir/compose.yml"
-    if ($LASTEXITCODE -ne 0) { throw 'scp of the compose file failed' }
+Step "Copying the images to $Server"
+foreach ($image in $Images) {
+    $tar = Join-Path $env:TEMP "$image.tar"
+    docker save "${image}:$version" "${image}:latest" -o $tar
+    if ($LASTEXITCODE -ne 0) { throw "docker save $image failed" }
+    scp -q $tar "${Server}:/tmp/$image.tar"
+    if ($LASTEXITCODE -ne 0) { throw "scp $image failed" }
+    Remove-Item $tar
 }
 
-Step 'Loading images on the server'
-Invoke-Remote @'
-set -e
-docker load -i /tmp/flex-__VERSION__.tar >/dev/null
-rm /tmp/flex-__VERSION__.tar
-[ "__SHARED__" = "1" ] && exit 0
-cd __DIR__
-# First deployment: instance settings (secret key and accounts live in ./data).
-if [ ! -f .env ]; then
-  cat > .env <<EOF
-FLEX_PORT=__PORT__
-FLEX_UID=__UID__
-ALLOW_REGISTRATION=true
-COOKIE_SECURE=false
-EOF
-  chmod 600 .env
-fi
-'@ @{ '__VERSION__' = $version; '__PORT__' = $cfg.port; '__UID__' = $cfg.uid; '__SHARED__' = [int]$Shared }
+Step 'Loading the images on the host'
+Invoke-Remote 'docker load < /tmp/flex-backend.tar && docker load < /tmp/flex-frontend.tar && rm /tmp/flex-*.tar'
 
 if ($Stage) {
-    if ($Shared) {
-        Invoke-Remote 'docker tag flex-backend:__V__ flex-backend:latest && docker tag flex-frontend:__V__ flex-frontend:latest' @{ '__V__' = $version }
-    }
-    Write-Host "Staged $version on the server (not started)." -ForegroundColor Green
+    Write-Host "Staged $version (tagged latest), not started. Start it: ssh -t $Server 'cd $ComposeDir && sudo docker compose up -d $Services'" -ForegroundColor Green
     exit 0
 }
 
-Start-Version $version
+Start-Services $version
 
 Step "Cleanup: keeping the last $Keep versions"
-Invoke-Remote @'
-for t in $(docker images flex-backend --format '{{.Tag}}' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | head -n -__KEEP__); do
-  docker rmi "flex-backend:$t" "flex-frontend:$t" >/dev/null 2>&1 || true
+Invoke-Remote @"
+for t in `$($versionsCmd | head -n -$Keep); do
+  docker rmi flex-backend:`$t flex-frontend:`$t >/dev/null 2>&1 || true
 done
 docker image prune -f >/dev/null
-echo "Versions kept: $(docker images flex-backend --format '{{.Tag}}' | sort -V | tr '\n' ' ')"
-'@ @{ '__KEEP__' = $Keep }
+echo "Versions kept: `$($versionsCmd | tr '\n' ' ')"
+"@
