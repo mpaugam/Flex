@@ -1,0 +1,248 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+
+import { api } from "../api";
+import { useAuth } from "../auth";
+import { formatDay, formatDelta, formatWeight, kgToUnit } from "../format";
+import { navigate, useSearch } from "../router";
+import { strings } from "../strings";
+import type { Entry, Slot, Timeline } from "../types";
+import { SLOTS } from "../types";
+import Scrubber from "./Scrubber";
+import Stage from "./Stage";
+import styles from "./Viewer.module.css";
+
+const GAP = 12;
+const POLL_MS = 2500;
+const WHEEL_STEP = 60; // accumulated wheel delta per entry
+
+interface Column {
+  key: string; // slot, or "bonus:<label>"
+  slot: Slot;
+  title: string;
+}
+
+const columnKey = (slot: Slot, label: string | null | undefined) =>
+  slot === "bonus" ? `bonus:${(label ?? "").trim().toLowerCase()}` : slot;
+
+export default function Viewer() {
+  const { user, setUser } = useAuth();
+  const search = useSearch();
+  const [entries, setEntries] = useState<Entry[] | null>(null);
+  const [timelines, setTimelines] = useState<Record<string, Timeline>>({});
+  const [index, setIndex] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const [list, slots] = await Promise.all([api.entries(), api.timelineSlots()]);
+      const loaded = await Promise.all(slots.map((s) => api.timeline(s.slot, s.label)));
+      const byKey: Record<string, Timeline> = {};
+      loaded.forEach((t) => (byKey[columnKey(t.slot, t.label)] = t));
+      setEntries(list);
+      setTimelines(byKey);
+      setError(null);
+    } catch {
+      setError(strings.errors.generic);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // Start on the entry from the URL, else the newest.
+  const wanted = Number(search.get("entry"));
+  useEffect(() => {
+    if (!entries?.length) return;
+    const found = entries.findIndex((e) => e.id === wanted);
+    setIndex(found >= 0 ? found : entries.length - 1);
+    // Only when the entries change, not on every URL update made while scrubbing.
+  }, [entries]);
+
+  // Detection runs after upload: poll until no photo is pending.
+  const pending = Object.values(timelines).some((t) =>
+    t.items.some((i) => i.align_status === "pending"),
+  );
+  useEffect(() => {
+    if (!pending) return;
+    const timer = window.setTimeout(load, POLL_MS);
+    return () => window.clearTimeout(timer);
+  }, [pending, timelines, load]);
+
+  const entry = entries?.[index];
+  const select = useCallback(
+    (next: number) => {
+      if (!entries?.[next]) return;
+      setIndex(next);
+      window.history.replaceState(null, "", `/?entry=${entries[next].id}`);
+    },
+    [entries],
+  );
+
+  // Columns: every slot that has photos somewhere, so the layout never moves while
+  // scrubbing. Bonus columns only when bonus photos are shown; one per label.
+  const columns = useMemo<Column[]>(() => {
+    const keys = new Set(Object.keys(timelines));
+    const out: Column[] = SLOTS.filter((s) => s !== "bonus" && keys.has(s)).map((slot) => ({
+      key: slot,
+      slot,
+      title: strings.slots[slot],
+    }));
+    if (user?.show_bonus) {
+      // The bonus label of the current entry first, then the others.
+      const current = entry?.photos.find((p) => p.slot === "bonus");
+      const bonusKeys = [...keys].filter((k) => k.startsWith("bonus:"));
+      const currentKey = current ? columnKey("bonus", current.bonus_label) : null;
+      const key = currentKey ?? bonusKeys[0];
+      if (key && timelines[key]) {
+        out.push({
+          key,
+          slot: "bonus",
+          title: timelines[key].label || strings.slots.bonus,
+        });
+      }
+    }
+    return out;
+  }, [timelines, user?.show_bonus, entry]);
+
+  // Same height for every stage, as large as the space allows.
+  const area = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState({ width: 0, height: 0 });
+  useLayoutEffect(() => {
+    const element = area.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([e]) =>
+      setBox({ width: e.contentRect.width, height: e.contentRect.height }),
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [entries]);
+  const aspects = columns.map((c) => timelines[c.key]?.ref_aspect ?? 0.6);
+  const totalAspect = aspects.reduce((a, b) => a + b, 0) || 1;
+  const stageHeight = Math.max(
+    0,
+    Math.min(box.height, (box.width - GAP * (columns.length - 1)) / totalAspect),
+  );
+
+  // Arrow keys anywhere, wheel over the photos.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      const target = event.target as HTMLElement;
+      if (target.closest("input, textarea, select, [role='slider']")) return;
+      if (event.key === "ArrowUp") select(index + 1);
+      else if (event.key === "ArrowDown") select(index - 1);
+      else return;
+      event.preventDefault();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [index, select]);
+  const wheel = useRef(0);
+  function onWheel(event: React.WheelEvent) {
+    wheel.current += event.deltaY;
+    while (Math.abs(wheel.current) >= WHEEL_STEP) {
+      const step = wheel.current > 0 ? -1 : 1; // scrolling down goes back in time
+      wheel.current -= Math.sign(wheel.current) * WHEEL_STEP;
+      select(Math.max(0, Math.min((entries?.length ?? 1) - 1, index + step)));
+    }
+  }
+
+  async function toggleBonus() {
+    if (!user) return;
+    setUser(await api.updateMe({ show_bonus: !user.show_bonus }));
+  }
+
+  if (error && !entries) return <p className={styles.message}>{error}</p>;
+  if (!entries) return <p className={styles.message}>{strings.viewer.loading}</p>;
+  if (!entries.length) {
+    return (
+      <div className={styles.message}>
+        <h2>{strings.viewer.empty}</h2>
+        <p>{strings.viewer.emptyHint}</p>
+        <button className="btn btn-primary" onClick={() => navigate("/add")}>
+          {strings.nav.add}
+        </button>
+      </div>
+    );
+  }
+
+  const hasBonus = Object.keys(timelines).some((k) => k.startsWith("bonus:"));
+  return (
+    <div className={styles.viewer}>
+      <section className={styles.main} onWheel={onWheel}>
+        <div className={styles.heroRow}>
+          <Hero entries={entries} index={index} />
+          {hasBonus && (
+            <button
+              className="btn btn-ghost"
+              aria-pressed={user?.show_bonus}
+              onClick={toggleBonus}
+              title={strings.viewer.bonusPhotos}
+            >
+              <EyeIcon open={!!user?.show_bonus} />
+              {strings.viewer.bonusPhotos}
+            </button>
+          )}
+        </div>
+        <div ref={area} className={styles.stages}>
+          {columns.map((column, i) => (
+            <Stage
+              key={column.key}
+              title={column.title}
+              timeline={timelines[column.key] ?? null}
+              entryId={entry?.id ?? null}
+              width={stageHeight * aspects[i]}
+              height={stageHeight}
+            />
+          ))}
+        </div>
+      </section>
+      <Scrubber days={entries.map((e) => e.taken_on)} index={index} onChange={select} />
+    </div>
+  );
+}
+
+function Hero({ entries, index }: { entries: Entry[]; index: number }) {
+  const { user } = useAuth();
+  const unit = user?.weight_unit ?? "kg";
+  const entry = entries[index];
+  const firstWeight = entries.find((e) => e.weight_kg != null)?.weight_kg;
+  const firstFat = entries.find((e) => e.body_fat_pct != null)?.body_fat_pct;
+
+  const metrics: string[] = [];
+  if (entry.weight_kg != null) metrics.push(formatWeight(entry.weight_kg, unit));
+  if (entry.body_fat_pct != null) metrics.push(`${entry.body_fat_pct.toFixed(1)}% body fat`);
+  const deltas: string[] = [];
+  if (entry.weight_kg != null && firstWeight != null && index > 0) {
+    deltas.push(formatDelta(kgToUnit(entry.weight_kg - firstWeight, unit), unit));
+  }
+  if (entry.body_fat_pct != null && firstFat != null && index > 0) {
+    deltas.push(formatDelta(entry.body_fat_pct - firstFat, "%"));
+  }
+
+  return (
+    <div className={styles.hero}>
+      <h1 className={`${styles.date} tabular`}>{formatDay(entry.taken_on)}</h1>
+      {metrics.length > 0 && <p className={`${styles.metrics} tabular`}>{metrics.join(" · ")}</p>}
+      {deltas.length > 0 && (
+        <p className={`${styles.deltas} tabular`}>
+          {deltas.join(" · ")} {strings.viewer.sinceFirst}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function EyeIcon({ open }: { open: boolean }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none">
+      <path
+        d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8Z"
+        stroke="currentColor"
+        strokeWidth="1.3"
+      />
+      <circle cx="8" cy="8" r="2" stroke="currentColor" strokeWidth="1.3" />
+      {!open && <path d="M2.5 13.5 13.5 2.5" stroke="currentColor" strokeWidth="1.3" />}
+    </svg>
+  );
+}

@@ -13,6 +13,10 @@
   --text-faint: #9ca3af;
   --accent: #2f5bea;
   --accent-contrast: #ffffff;
+  --warn: #b45309;
+  --danger: #c2410c;
+  --chip-bg: rgb(255 255 255 / 0.86);
+  --header-h: 56px;
 
   --radius-card: 14px;
   --radius-control: 10px;
@@ -35,6 +39,9 @@
   --accent: #6d8dff;
   --accent-contrast: #0b0d10;
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+  --warn: #f5b04a;
+  --danger: #fb8a5c;
+  --chip-bg: rgb(18 21 25 / 0.82);
 
   color-scheme: dark;
 }
@@ -52,6 +59,9 @@
     --accent: #6d8dff;
     --accent-contrast: #0b0d10;
     --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+    --warn: #f5b04a;
+    --danger: #fb8a5c;
+    --chip-bg: rgb(18 21 25 / 0.82);
 
     color-scheme: dark;
   }

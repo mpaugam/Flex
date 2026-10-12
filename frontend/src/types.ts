@@ -1,0 +1,109 @@
+// Mirrors of the backend schemas (backend/app/schemas.py).
+
+export type Slot = "front" | "back" | "side" | "bonus";
+export const SLOTS: Slot[] = ["front", "back", "side", "bonus"];
+
+export type WeightUnit = "kg" | "lb";
+export type ReminderInterval = "weekly" | "biweekly" | "monthly" | "off";
+export type AlignStatus = "pending" | "good" | "review" | "poor" | "manual";
+export type AlignFlag = "camera" | "jump";
+
+export interface User {
+  id: number;
+  username: string;
+  is_admin: boolean;
+  weight_unit: WeightUnit;
+  reminder_interval: ReminderInterval;
+  show_bonus: boolean;
+  height_cm: number | null;
+  has_password: boolean;
+  created_at: string;
+}
+
+export interface AuthConfig {
+  registration_open: boolean;
+  oidc_enabled: boolean;
+  share_links_enabled: boolean;
+}
+
+export interface PhotoUrls {
+  thumb: string;
+  display: string;
+  full: string;
+}
+
+export interface Photo {
+  id: number;
+  slot: Slot;
+  bonus_label: string | null;
+  width: number;
+  height: number;
+  aspect: number;
+  exif_taken_at: string | null;
+  align_status: AlignStatus;
+  is_reference: boolean;
+  urls: PhotoUrls;
+}
+
+export interface Entry {
+  id: number;
+  taken_on: string; // YYYY-MM-DD
+  weight_kg: number | null;
+  body_fat_pct: number | null;
+  note: string | null;
+  photos: Photo[];
+}
+
+export interface Adjust {
+  dx: number;
+  dy: number;
+  scale: number;
+  rot: number;
+}
+
+export interface TimelineItem {
+  entry_id: number;
+  photo_id: number;
+  taken_on: string;
+  weight_kg: number | null;
+  body_fat_pct: number | null;
+  aspect: number;
+  matrix: [number, number, number, number, number, number];
+  align_status: AlignStatus;
+  align_residual: number | null;
+  align_reason: string | null;
+  flags: AlignFlag[];
+  mirrored: boolean;
+  is_reference: boolean;
+  adjust: Adjust | null;
+  urls: PhotoUrls;
+}
+
+export interface Timeline {
+  slot: Slot;
+  label: string | null;
+  ref_aspect: number;
+  reference_id: number | null;
+  reference_is_chosen: boolean;
+  suggested_reference_id: number | null;
+  items: TimelineItem[];
+}
+
+export interface TimelineSlot {
+  slot: Slot;
+  label: string | null;
+  count: number;
+}
+
+export interface ReviewItem {
+  photo_id: number;
+  entry_id: number;
+  taken_on: string;
+  slot: Slot;
+  label: string | null;
+  align_status: AlignStatus;
+  align_residual: number | null;
+  align_reason: string | null;
+  flags: AlignFlag[];
+  thumb: string;
+}

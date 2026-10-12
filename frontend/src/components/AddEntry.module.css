@@ -1,0 +1,114 @@
+.page {
+  display: flex;
+  justify-content: center;
+  padding: 24px 16px 48px;
+}
+
+.card {
+  width: min(880px, 100%);
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.zones {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.zone {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-card);
+  background: var(--stage);
+  overflow: hidden;
+  transition: border-color var(--motion);
+}
+
+.over,
+.zone:hover {
+  border-color: var(--accent);
+}
+
+.filled {
+  border-style: solid;
+}
+
+.zoneButton {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.zoneHint {
+  padding: 12px;
+  font-size: 13px;
+  color: var(--text-faint);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.preview {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.zoneLabel {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+}
+
+.remove {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  border: 0;
+  cursor: pointer;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 16px;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.card p {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .zones {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .card {
+    padding: 20px;
+  }
+}
