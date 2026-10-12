@@ -174,6 +174,8 @@ class TimelineOut(BaseModel):
     suggested_reference_id: int | None
     # Horizontal guide lines from the reference (canonical y): head, shoulders, hips, knees, feet.
     guides: dict[str, float]
+    # Display frame [x, y, width, height] in the reference frame: same aspect for every slot.
+    frame: list[float]
     items: list[TimelineItem]
 
 

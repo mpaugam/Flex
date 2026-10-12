@@ -294,3 +294,13 @@ def test_photo_alignment_without_landmarks(alice):
     detail = alice.get(f"/api/photos/{photo['id']}/alignment").json()
     assert detail["landmarks"] is None
     assert detail["auto_matrix"] == pytest.approx([1, 0, 0, 1, 0, 0])
+
+
+def test_frame_has_a_fixed_aspect_and_holds_the_whole_body(alice, fake):
+    fake(Similarity())
+    add(alice, "2024-01-01")
+    x, y, w, h = timeline(alice)["frame"]
+    assert w / h == pytest.approx(0.6)
+    assert y < BODY["head"][1] and y + h > BODY["right_big_toe"][1]
+    center = BODY["hip"][0] + (ASPECT - 1) / 2
+    assert x < center < x + w

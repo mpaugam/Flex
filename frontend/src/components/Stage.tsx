@@ -21,7 +21,8 @@ interface Props {
 
 /**
  * One slot of the current entry, rendered in the reference frame of its timeline:
- * viewBox "0 0 refAspect 1", each photo an <image> of size aspect x 1 placed with the
+ * the viewBox is the timeline's display frame (same aspect for every slot), each photo an
+ * <image> of size aspect x 1 placed with the
  * alignment matrix from the API. The browser resamples once, from the display variant.
  */
 export default function Stage({
@@ -47,13 +48,13 @@ export default function Stage({
     return items.filter((item) => mounted.current.has(item.photo_id));
   }, [items, index]);
 
-  const refAspect = timeline?.ref_aspect ?? width / height;
+  const [fx, fy, fw, fh] = timeline?.frame ?? [0, 0, width / height, 1];
   return (
     <figure className={styles.stage} style={{ width, height }}>
       {timeline && (
         <svg
           className={styles.svg}
-          viewBox={`0 0 ${refAspect} 1`}
+          viewBox={`${fx} ${fy} ${fw} ${fh}`}
           preserveAspectRatio="xMidYMid meet"
           role="img"
           aria-label={current ? `${title}, ${current.taken_on}` : title}
@@ -71,7 +72,7 @@ export default function Stage({
               visibility={item === current ? "visible" : "hidden"}
             />
           ))}
-          {showGuides && <Guides guides={timeline.guides} width={refAspect} />}
+          {showGuides && <Guides guides={timeline.guides} x={fx} width={fw} />}
         </svg>
       )}
       {!current && <span className={styles.empty}>{strings.viewer.noPhoto}</span>}
@@ -91,14 +92,14 @@ export default function Stage({
 }
 
 function StatusChip({ item }: { item: TimelineItem }) {
-  const hints = item.flags.includes("camera")
-    ? strings.hints.camera
-    : item.align_reason === "camera distance or angle looks different"
+  if (item.align_status === "good") return null;
+  const hints =
+    item.flags.includes("camera") ||
+    item.align_reason === "camera distance or angle looks different"
       ? strings.hints.camera
       : null;
-  if (item.align_status === "good" && !hints) return null;
   const warn = item.align_status === "review" || item.align_status === "poor";
-  const text = item.align_status === "good" ? hints : strings.status[item.align_status];
+  const text = strings.status[item.align_status];
   const detail = [item.align_reason, hints].filter(Boolean).join(" · ");
   return (
     <span

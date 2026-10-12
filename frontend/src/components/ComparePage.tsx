@@ -53,7 +53,7 @@ export default function ComparePage() {
 
   const itemA = timeline?.items.find((i) => i.photo_id === a);
   const itemB = timeline?.items.find((i) => i.photo_id === b);
-  const refAspect = timeline?.ref_aspect ?? 0.6;
+  const frame = timeline?.frame ?? [0, 0, 0.6, 1];
 
   return (
     <main className={styles.page}>
@@ -93,7 +93,7 @@ export default function ComparePage() {
         <div className={styles.body}>
           <Side label={strings.compare.before} items={timeline.items} value={a} onChange={setA} align="left" unit={unit} item={itemA} />
           <Stage
-            refAspect={refAspect}
+            frame={frame}
             a={itemA}
             b={itemB}
             mode={mode}
@@ -178,7 +178,7 @@ function Delta({ a, b, unit }: { a: TimelineItem; b: TimelineItem; unit: "kg" | 
 }
 
 function Stage({
-  refAspect,
+  frame,
   a,
   b,
   mode,
@@ -187,7 +187,7 @@ function Stage({
   onSplit,
   guides,
 }: {
-  refAspect: number;
+  frame: [number, number, number, number];
   a?: TimelineItem;
   b?: TimelineItem;
   mode: Mode;
@@ -200,10 +200,14 @@ function Stage({
   const dragging = useRef(false);
   const clipId = useMemo(() => `wipe-${Math.random().toString(36).slice(2)}`, []);
 
+  const [fx, fy, fw, fh] = frame;
+
   function move(event: PointerEvent<SVGSVGElement>) {
-    const box = svg.current?.getBoundingClientRect();
-    if (!box) return;
-    onSplit(Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)));
+    // Pointer position in the SVG's own units, so the line follows the pointer exactly.
+    const ctm = svg.current?.getScreenCTM();
+    if (!ctm) return;
+    const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(ctm.inverse());
+    onSplit(Math.min(1, Math.max(0, (p.x - fx) / fw)));
   }
 
   const image = (item: TimelineItem, extra: Record<string, unknown> = {}) => (
@@ -217,13 +221,13 @@ function Stage({
     />
   );
 
-  const x = split * refAspect;
+  const x = fx + split * fw;
   return (
     <svg
       ref={svg}
       className={`${styles.stage} ${mode === "wipe" ? styles.wipe : ""}`}
-      style={{ aspectRatio: refAspect }}
-      viewBox={`0 0 ${refAspect} 1`}
+      style={{ aspectRatio: fw / fh }}
+      viewBox={`${fx} ${fy} ${fw} ${fh}`}
       tabIndex={0}
       role="img"
       aria-label={a && b ? `${formatDay(a.taken_on)} / ${formatDay(b.taken_on)}` : undefined}
@@ -244,18 +248,20 @@ function Stage({
     >
       <defs>
         <clipPath id={clipId}>
-          <rect x={x} y={0} width={refAspect - x} height={1} />
+          <rect x={x} y={fy} width={fx + fw - x} height={fh} />
         </clipPath>
       </defs>
-      <rect width={refAspect} height={1} className={styles.backdrop} />
+      <rect x={fx} y={fy} width={fw} height={fh} className={styles.backdrop} />
       {a && image(a)}
-      {b && mode === "wipe" && image(b, { clipPath: `url(#${clipId})` })}
+      {/* The clip goes on a group: on the <image> itself it would be moved by the
+          image's alignment transform and no longer match the line. */}
+      {b && mode === "wipe" && <g clipPath={`url(#${clipId})`}>{image(b)}</g>}
       {b && mode === "blend" && image(b, { opacity })}
-      {guides && <Guides guides={guides} width={refAspect} />}
+      {guides && <Guides guides={guides} x={fx} width={fw} />}
       {mode === "wipe" && (
         <g pointerEvents="none">
-          <line x1={x} x2={x} y1={0} y2={1} stroke="#fff" strokeWidth={2} vectorEffect="non-scaling-stroke" />
-          <circle cx={x} cy={0.5} r={0.018} fill="#fff" stroke="rgb(0 0 0 / 0.25)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+          <line x1={x} x2={x} y1={fy} y2={fy + fh} stroke="#fff" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+          <circle cx={x} cy={fy + fh / 2} r={fh * 0.018} fill="#fff" stroke="rgb(0 0 0 / 0.25)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
         </g>
       )}
     </svg>

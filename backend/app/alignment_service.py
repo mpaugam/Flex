@@ -275,3 +275,60 @@ def guides(reference: Photo | None) -> dict[str, float]:
         if ys:
             out[name] = float(np.mean(ys))
     return out
+
+
+# Every timeline is shown in a frame of this aspect (width / height), so the four panels of
+# the viewer have the same size whatever the photos' own aspect.
+FRAME_ASPECT = 0.6
+HEAD_POINTS = ("head", "nose", "left_eye", "right_eye", "left_ear", "right_ear")
+FEET_POINTS = (
+    "left_heel",
+    "right_heel",
+    "left_ankle",
+    "right_ankle",
+    "left_big_toe",
+    "right_big_toe",
+)
+CENTER_POINTS = (
+    "left_shoulder",
+    "right_shoulder",
+    "left_hip",
+    "right_hip",
+    "left_ankle",
+    "right_ankle",
+)
+
+
+def display_frame(reference: Photo | None) -> tuple[float, float, float, float]:
+    """(x, y, width, height) in the reference's canonical frame: the body of the reference
+    from just above the head to just below the feet, centred, at FRAME_ASPECT. Parts of it
+    that no photo covers are shown on the neutral stage colour."""
+    if reference is None:
+        return (0.0, 0.0, FRAME_ASPECT, 1.0)
+    ref_aspect = reference.width / reference.height
+    # Fallback: the largest FRAME_ASPECT box centred in the reference photo.
+    if ref_aspect >= FRAME_ASPECT:
+        fallback = ((ref_aspect - FRAME_ASPECT) / 2, 0.0, FRAME_ASPECT, 1.0)
+    else:
+        h = ref_aspect / FRAME_ASPECT
+        fallback = (0.0, (1 - h) / 2, ref_aspect, h)
+    if not reference.landmarks:
+        return fallback
+    pts = canonical_points(reference.landmarks, ref_aspect)
+
+    def visible(names):
+        return [pts[n] for n in names if n in pts and pts[n][2] >= MIN_SCORE]
+
+    head, feet, center = visible(HEAD_POINTS), visible(FEET_POINTS), visible(CENTER_POINTS)
+    if not head or not feet or not center:
+        return fallback
+    top_y = min(p[1] for p in head)
+    bottom_y = max(p[1] for p in feet)
+    body = bottom_y - top_y
+    if body <= 0:
+        return fallback
+    top = top_y - 0.12 * body
+    height = (bottom_y + 0.06 * body) - top
+    width = FRAME_ASPECT * height
+    cx = float(np.mean([p[0] for p in center]))
+    return (cx - width / 2, top, width, height)

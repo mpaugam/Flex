@@ -131,3 +131,13 @@
   padding-top: 12px;
   border-top: 1px solid var(--border);
 }
+
+/* Joint names, readable on any photo: white text with a dark outline. */
+.jointLabel {
+  font-weight: 600;
+  fill: #fff;
+  stroke: rgb(0 0 0 / 0.75);
+  paint-order: stroke;
+  pointer-events: none;
+  user-select: none;
+}

@@ -21,7 +21,13 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app import render
-from app.alignment_service import final_matrix, reference_of, slot_key, slot_photos
+from app.alignment_service import (
+    display_frame,
+    final_matrix,
+    reference_of,
+    slot_key,
+    slot_photos,
+)
 from app.config import get_settings
 from app.models import Photo, Slot, User
 from app.schemas import LB_PER_KG
@@ -72,8 +78,8 @@ def aligned_frame(photo: Photo, reference: Photo | None, user: User, blur: bool,
         source = render.source_image(photo, user.id, blur)
     except render.BlurUnavailable as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
-    ref_aspect = (reference or photo).width / (reference or photo).height
-    return render.render_aligned(source, final_matrix(photo, reference), ref_aspect, height)
+    frame = display_frame(reference or photo)
+    return render.render_aligned(source, final_matrix(photo, reference), frame, height)
 
 
 def compare_png(db: Session, user: User, a: Photo, b: Photo, blur: bool) -> bytes:
@@ -148,6 +154,7 @@ def start_timelapse(
     key_data = {
         "photos": [[p.id, p.file_id, list(final_matrix(p, reference).reshape(-1))] for p in photos],
         "ref": reference.id if reference else None,
+        "frame": list(display_frame(reference or photos[0])),
         "fmt": fmt,
         "fps": fps,
         "blur": blur,
@@ -175,17 +182,14 @@ def start_timelapse(
         }
         for p in photos
     ]
-    ref = reference or photos[0]
-    ref_aspect = ref.width / ref.height
+    frame = display_frame(reference or photos[0])
     threading.Thread(
-        target=_render_timelapse, args=(job, frames, ref_aspect, fmt, fps, blur), daemon=True
+        target=_render_timelapse, args=(job, frames, frame, fmt, fps, blur), daemon=True
     ).start()
     return job
 
 
-def _render_timelapse(
-    job: Job, frames: list[dict], ref_aspect: float, fmt: str, fps: int, blur: bool
-):
+def _render_timelapse(job: Job, frames: list[dict], frame: tuple, fmt: str, fps: int, blur: bool):
     from PIL import Image
 
     from app import storage
@@ -196,14 +200,14 @@ def _render_timelapse(
             job.status = "running"
             height = GIF_HEIGHT if fmt == "gif" else MP4_HEIGHT
             images = []
-            for i, frame in enumerate(frames):
+            for i, item in enumerate(frames):
                 source = Image.open(
-                    storage.variant_path(job.user_id, frame["file_id"], "full")
+                    storage.variant_path(job.user_id, item["file_id"], "full")
                 ).convert("RGB")
                 if blur:
-                    source = render.blur_face(source, frame["landmarks"])
-                image = render.render_aligned(source, frame["matrix"], ref_aspect, height)
-                image = render.caption(image, [line for line in frame["lines"] if line])
+                    source = render.blur_face(source, item["landmarks"])
+                image = render.render_aligned(source, item["matrix"], frame, height)
+                image = render.caption(image, [line for line in item["lines"] if line])
                 images.append(image)
                 job.progress = (i + 1) / (len(frames) + 1)
             if fmt == "gif":

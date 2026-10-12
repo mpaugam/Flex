@@ -7,6 +7,7 @@ from app.alignment.geometry import svg_matrix
 from app.alignment.transforms import is_identity_adjustment
 from app.alignment_service import (
     detect_photos_task,
+    display_frame,
     final_matrix,
     guides,
     realign_slot,
@@ -114,6 +115,7 @@ def timeline(
         reference_is_chosen=bool(reference and reference.is_reference),
         suggested_reference_id=suggested.id if suggested else None,
         guides=guides(reference),
+        frame=list(display_frame(reference)),
         items=items,
     )
 
@@ -279,7 +281,8 @@ def realign_photo(
 
 @router.get("/alignment/review", response_model=list[ReviewItem])
 def review_queue(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Photos that need a look: status review or poor, or flagged against their neighbours."""
+    """Photos that need a look: status review or poor only. Consistency flags (camera
+    change, jump) are shown as hints on those photos, not queued on their own."""
     photos = db.scalars(
         select(Photo)
         .join(Entry)
@@ -301,6 +304,6 @@ def review_queue(user: User = Depends(get_current_user), db: Session = Depends(g
             thumb=photo_out(p).urls.thumb,
         )
         for p in photos
-        if p.align_status in (AlignStatus.review, AlignStatus.poor) or p.align_flags
+        if p.align_status in (AlignStatus.review, AlignStatus.poor)
     ]
     return sorted(items, key=lambda i: (-i.taken_on.toordinal(), order.index(i.slot)))

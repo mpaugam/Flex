@@ -20,7 +20,6 @@ export default function AddEntry() {
   const dateEdited = useRef(false);
   const [weight, setWeight] = useState("");
   const [bodyFat, setBodyFat] = useState("");
-  const [bonusLabel, setBonusLabel] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -59,7 +58,6 @@ export default function AddEntry() {
     }
     if (bodyFat) form.append("body_fat", bodyFat);
     if (note.trim()) form.append("note", note.trim());
-    if (files.bonus && bonusLabel.trim()) form.append("bonus_label", bonusLabel.trim());
     for (const slot of SLOTS) {
       const file = files[slot];
       if (file) form.append(slot, file);
@@ -138,18 +136,6 @@ export default function AddEntry() {
               <span className="input-suffix">%</span>
             </span>
           </label>
-          {files.bonus && (
-            <label className="field">
-              <span className="field-label">{strings.add.bonusLabel}</span>
-              <input
-                className="input"
-                maxLength={64}
-                placeholder={strings.add.bonusLabelPlaceholder}
-                value={bonusLabel}
-                onChange={(e) => setBonusLabel(e.target.value)}
-              />
-            </label>
-          )}
           <label className={`field ${styles.wide}`}>
             <span className="field-label">{strings.add.note}</span>
             <textarea
@@ -175,6 +161,12 @@ export default function AddEntry() {
           </button>
         </div>
       </form>
+      <p className={styles.import}>
+        {strings.add.importHint}{" "}
+        <button type="button" onClick={() => navigate("/import")}>
+          {strings.add.importLink}
+        </button>
+      </p>
     </main>
   );
 }

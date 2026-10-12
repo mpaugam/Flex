@@ -73,6 +73,13 @@ This section supersedes any older wording elsewhere in this file. Decisions were
 - **Quality score:** RMS residual of the inliers divided by the reference body height (head top to mid-ankle). Thresholds as in "Top priority". When the residual is above 1% but the stretch model explains it (its own residual is under 1%), the status is `review` with the camera hint rather than `poor`: the alignment is as good as it can be without distorting the body.
 - **Default reference:** the user-chosen one, else the earliest photo. The lab showed that the earliest photo is often the least representative (older phone, setup not yet settled), which inflates every residual. The review screen should therefore suggest a reference: the medoid, the photo whose alignment to all the others has the smallest total residual (`medoid()` in the lab).
 
+### Display (decided 2026-10-12, after using the app on real histories)
+
+- **Status thresholds**: `good` up to 2% RMS of body height, `review` 2 to 4%, `poor` above (or a failed fit). The 1% acceptance bar stays the lab's target; flagging every photo above 1% put most of a real history in the review queue. The review queue lists only `review` and `poor` photos; camera and jump flags are hints on those photos, never queued on their own.
+- **Display frame**: every timeline is shown in a frame of fixed aspect (0.6), cut from the reference's own body: from 12% of the body height above the head top to 6% below the feet, centred on the trunk. The four panels therefore have the same size and the body the same size and height in each; rotation corners mostly fall outside, and any uncovered part shows the neutral stage colour. Exports (compare image, timelapse) use the same frame. The `timeline` response carries it as `frame: [x, y, width, height]`.
+- **Extra** has no labels in the UI any more (one Extra timeline per user, as wanted by the user); the API still accepts `bonus_label`.
+- **App icon**: Lucide "biceps-flexed" (ISC licence, notice in `frontend/public/LICENSE-lucide.txt`), copied into the repo, never loaded from a CDN.
+
 ### Pose detector choice (survey of 2026-10-12)
 
 | Model | Keypoints | Input | Licence | Verdict |

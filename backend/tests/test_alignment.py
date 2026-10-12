@@ -7,6 +7,7 @@ from PIL import Image
 from app.alignment.align import align, body_height, canonical_points, needs_mirror
 from app.alignment.anchors import facing, visible_side
 from app.alignment.fit import (
+    GOOD_RMS,
     _stretch,
     fit_stretch_similarity,
     robust_fit,
@@ -183,9 +184,9 @@ def test_stretch_is_measured_and_flagged_as_camera_change():
 
 
 def test_large_camera_change_asks_for_review_with_a_hint():
-    photo = transformed(Similarity(), noise=0.0005, stretch=0.3)
+    photo = transformed(Similarity(), noise=0.0005, stretch=0.6)
     fit = align(landmarks(photo), ASPECT, landmarks(BODY), ASPECT, "front")
-    assert fit.rms > 0.01
+    assert fit.rms > GOOD_RMS
     assert fit.status == "review"
     assert fit.reason == "camera distance or angle looks different"
     assert fit.inliers.all()

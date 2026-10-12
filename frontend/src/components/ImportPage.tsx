@@ -97,7 +97,6 @@ export default function ImportPage() {
           id: i.id,
           slot: choices[i.id].slot,
           taken_on: choices[i.id].taken_on,
-          bonus_label: choices[i.id].slot === "bonus" ? label.trim() || null : null,
         }));
       const outcome = await api.commitImport(batch.batch, assignments);
       setResult(outcome);
@@ -133,9 +132,7 @@ export default function ImportPage() {
         <Sorter
           batch={batch}
           choices={choices}
-          label={label}
           cursor={cursor}
-          onLabel={setLabel}
           onCursor={setCursor}
           onChoose={(id, choice) => setChoices((c) => ({ ...c, [id]: choice }))}
           onFinished={() => setPhase("summary")}
@@ -280,18 +277,14 @@ function Start({
 function Sorter({
   batch,
   choices,
-  label,
   cursor,
-  onLabel,
   onCursor,
   onChoose,
   onFinished,
 }: {
   batch: ImportBatch;
   choices: Record<number, Choice>;
-  label: string;
   cursor: number;
-  onLabel: (label: string) => void;
   onCursor: (index: number) => void;
   onChoose: (id: number, choice: Choice) => void;
   onFinished: () => void;
@@ -415,17 +408,6 @@ function Sorter({
             </button>
           ))}
         </div>
-
-        <label className="field">
-          <span className="field-label">{strings.import.extraLabel}</span>
-          <input
-            className="input"
-            maxLength={64}
-            placeholder={strings.import.extraLabelPlaceholder}
-            value={label}
-            onChange={(e) => onLabel(e.target.value)}
-          />
-        </label>
 
         <div className={styles.secondary}>
           <button className="btn btn-ghost" disabled={cursor === 0} onClick={() => onCursor(cursor - 1)}>

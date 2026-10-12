@@ -87,6 +87,8 @@ export interface Timeline {
   reference_is_chosen: boolean;
   suggested_reference_id: number | null;
   guides: Guides;
+  /** Display frame [x, y, width, height] in the reference frame, same aspect for all slots. */
+  frame: [number, number, number, number];
   items: TimelineItem[];
 }
 

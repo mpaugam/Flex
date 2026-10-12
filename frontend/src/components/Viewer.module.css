@@ -43,6 +43,31 @@
   color: var(--text-muted);
 }
 
+.inlineLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.spaced {
+  margin-left: 10px;
+}
+
+.metricsForm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.metricsForm .input-group {
+  width: 120px;
+}
+
 .deltas {
   margin: 2px 0 0;
   font-size: 13px;

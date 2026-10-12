@@ -9,6 +9,9 @@
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.03em;
@@ -47,4 +50,10 @@
   .addLabel {
     display: none;
   }
+}
+
+.logo {
+  width: 22px;
+  height: 22px;
+  color: var(--accent);
 }

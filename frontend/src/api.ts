@@ -69,6 +69,10 @@ export const api = {
   // Entries
   entries: () => request<Entry[]>("/entries"),
   createEntry: (form: FormData) => request<Entry>("/entries", { method: "POST", body: form }),
+  updateEntry: (
+    id: number,
+    patch: { weight?: number | null; unit?: WeightUnit; body_fat_pct?: number | null },
+  ) => request<Entry>(`/entries/${id}`, json("PATCH", patch)),
   exifDate: (file: File) => {
     const form = new FormData();
     form.append("file", file);

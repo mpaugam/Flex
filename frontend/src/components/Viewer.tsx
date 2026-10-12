@@ -121,7 +121,10 @@ export default function Viewer() {
     observer.observe(element);
     return () => observer.disconnect();
   }, [entries]);
-  const aspects = columns.map((c) => timelines[c.key]?.ref_aspect ?? 0.6);
+  const aspects = columns.map((c) => {
+    const frame = timelines[c.key]?.frame;
+    return frame ? frame[2] / frame[3] : 0.6;
+  });
   const totalAspect = aspects.reduce((a, b) => a + b, 0) || 1;
   const stageHeight = Math.max(
     0,
@@ -175,7 +178,7 @@ export default function Viewer() {
     <div className={styles.viewer}>
       <section className={styles.main} onWheel={onWheel}>
         <div className={styles.heroRow}>
-          <Hero entries={entries} index={index} />
+          <Hero entries={entries} index={index} onChanged={load} />
           <div className={styles.tools}>
             <button
               className="btn btn-ghost"
@@ -236,12 +239,23 @@ export default function Viewer() {
   );
 }
 
-function Hero({ entries, index }: { entries: Entry[]; index: number }) {
+function Hero({
+  entries,
+  index,
+  onChanged,
+}: {
+  entries: Entry[];
+  index: number;
+  onChanged: () => void;
+}) {
   const { user } = useAuth();
   const unit = user?.weight_unit ?? "kg";
   const entry = entries[index];
+  const [editing, setEditing] = useState(false);
   const firstWeight = entries.find((e) => e.weight_kg != null)?.weight_kg;
   const firstFat = entries.find((e) => e.body_fat_pct != null)?.body_fat_pct;
+
+  useEffect(() => setEditing(false), [entry.id]);
 
   const metrics: string[] = [];
   if (entry.weight_kg != null) metrics.push(formatWeight(entry.weight_kg, unit));
@@ -257,13 +271,108 @@ function Hero({ entries, index }: { entries: Entry[]; index: number }) {
   return (
     <div className={styles.hero}>
       <h1 className={`${styles.date} tabular`}>{formatDay(entry.taken_on)}</h1>
-      {metrics.length > 0 && <p className={`${styles.metrics} tabular`}>{metrics.join(" · ")}</p>}
-      {deltas.length > 0 && (
+      {editing ? (
+        <MetricsForm
+          entry={entry}
+          unit={unit}
+          onCancel={() => setEditing(false)}
+          onSaved={() => {
+            setEditing(false);
+            onChanged();
+          }}
+        />
+      ) : (
+        <p className={`${styles.metrics} tabular`}>
+          {metrics.join(" · ")}
+          <button
+            className={`${styles.inlineLink} ${metrics.length ? styles.spaced : ""}`}
+            onClick={() => setEditing(true)}
+          >
+            {metrics.length ? strings.viewer.editWeight : strings.viewer.addWeight}
+          </button>
+        </p>
+      )}
+      {!editing && deltas.length > 0 && (
         <p className={`${styles.deltas} tabular`}>
           {deltas.join(" · ")} {strings.viewer.sinceFirst}
         </p>
       )}
     </div>
+  );
+}
+
+/** Weight and body fat of one session, for entries added without them (a ZIP import). */
+function MetricsForm({
+  entry,
+  unit,
+  onCancel,
+  onSaved,
+}: {
+  entry: Entry;
+  unit: "kg" | "lb";
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const [weight, setWeight] = useState(
+    entry.weight_kg != null ? kgToUnit(entry.weight_kg, unit).toFixed(1) : "",
+  );
+  const [fat, setFat] = useState(entry.body_fat_pct != null ? String(entry.body_fat_pct) : "");
+  const [error, setError] = useState<string | null>(null);
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    try {
+      await api.updateEntry(entry.id, {
+        weight: weight ? Number(weight) : null,
+        unit,
+        body_fat_pct: fat ? Number(fat) : null,
+      });
+      onSaved();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : strings.errors.generic);
+    }
+  }
+
+  return (
+    <form className={styles.metricsForm} onSubmit={save}>
+      <span className="input-group">
+        <input
+          className="input tabular"
+          type="number"
+          inputMode="decimal"
+          step="0.1"
+          min="1"
+          autoFocus
+          placeholder={strings.add.weight}
+          aria-label={strings.add.weight}
+          value={weight}
+          onChange={(e) => setWeight(e.target.value)}
+        />
+        <span className="input-suffix">{unit}</span>
+      </span>
+      <span className="input-group">
+        <input
+          className="input tabular"
+          type="number"
+          inputMode="decimal"
+          step="0.1"
+          min="1"
+          max="75"
+          placeholder={strings.add.bodyFat}
+          aria-label={strings.add.bodyFat}
+          value={fat}
+          onChange={(e) => setFat(e.target.value)}
+        />
+        <span className="input-suffix">%</span>
+      </span>
+      <button className="btn btn-primary" type="submit">
+        {strings.add.saveShort}
+      </button>
+      <button className="btn btn-ghost" type="button" onClick={onCancel}>
+        {strings.add.cancel}
+      </button>
+      {error && <span className="error">{error}</span>}
+    </form>
   );
 }
 

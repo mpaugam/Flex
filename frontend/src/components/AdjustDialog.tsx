@@ -190,6 +190,10 @@ export default function AdjustDialog({ photoId, title, onClose }: Props) {
         })
       : [];
 
+  const jointsCenter = joints.length
+    ? joints.reduce((sum, j) => sum + j.at[0], 0) / joints.length
+    : 0;
+
   const showPhoto = !flicker || !flickerRef;
   const showRef = detail?.reference && !isReference && (flicker ? flickerRef : opacity > 0);
 
@@ -231,22 +235,39 @@ export default function AdjustDialog({ photoId, title, onClose }: Props) {
                 />
               )}
               {showGuides && <Guides guides={detail.guides} width={refAspect} />}
-              {joints.map((joint) => (
-                <circle
-                  key={joint.name}
-                  cx={joint.at[0]}
-                  cy={joint.at[1]}
-                  r={0.009}
-                  className={`${styles.joint} ${joint.edited ? styles.jointEdited : ""}`}
-                  onPointerDown={(event) => {
-                    event.stopPropagation();
-                    event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
-                    setDragJoint({ name: joint.name, at: joint.at });
-                  }}
-                >
-                  <title>{joint.name.replace("_", " ")}</title>
-                </circle>
-              ))}
+              {joints.map((joint) => {
+                // Labels point away from the body so they do not cover each other.
+                const outward = joint.at[0] < jointsCenter ? -1 : 1;
+                const label = strings.adjust.joints[joint.name] ?? joint.name;
+                return (
+                  <g key={joint.name}>
+                    <circle
+                      cx={joint.at[0]}
+                      cy={joint.at[1]}
+                      r={0.009}
+                      className={`${styles.joint} ${joint.edited ? styles.jointEdited : ""}`}
+                      onPointerDown={(event) => {
+                        event.stopPropagation();
+                        event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
+                        setDragJoint({ name: joint.name, at: joint.at });
+                      }}
+                    >
+                      <title>{label}</title>
+                    </circle>
+                    <text
+                      x={joint.at[0] + outward * 0.016}
+                      y={joint.at[1]}
+                      textAnchor={outward < 0 ? "end" : "start"}
+                      dominantBaseline="middle"
+                      fontSize={0.017}
+                      strokeWidth={0.0035}
+                      className={styles.jointLabel}
+                    >
+                      {label}
+                    </text>
+                  </g>
+                );
+              })}
             </svg>
           )}
         </div>

@@ -14,6 +14,8 @@ from app.alignment.geometry import (
     invert,
     pillow_affine_data,
     pixel_to_canonical,
+    scaling,
+    translation,
 )
 from app.models import Photo
 
@@ -77,13 +79,17 @@ def source_image(photo: Photo, user_id: int, blur: bool) -> Image.Image:
 
 
 def render_aligned(
-    image: Image.Image, matrix: np.ndarray, ref_aspect: float, height: int
+    image: Image.Image,
+    matrix: np.ndarray,
+    frame: tuple[float, float, float, float],
+    height: int,
 ) -> Image.Image:
-    """matrix maps the photo's canonical frame to the reference frame (as in the viewer)."""
-    width = round(ref_aspect * height)
-    out_to_in = compose(
-        canonical_to_pixel(image.height), compose(invert(matrix), pixel_to_canonical(height))
-    )
+    """matrix maps the photo's canonical frame to the reference frame (as in the viewer);
+    frame (x, y, width, height) is the part of the reference frame to show."""
+    fx, fy, fw, fh = frame
+    width = round(height * fw / fh)
+    out_to_ref = compose(translation(fx, fy), compose(scaling(fh), pixel_to_canonical(height)))
+    out_to_in = compose(canonical_to_pixel(image.height), compose(invert(matrix), out_to_ref))
     return image.transform(
         (width, height),
         Image.Transform.AFFINE,
