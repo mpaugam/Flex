@@ -42,8 +42,11 @@ function Step($msg) { Write-Host "`n==> $msg" -ForegroundColor Magenta }
 function Invoke-Remote([string]$script, [hashtable]$vars = @{}) {
     $vars['__DIR__'] = $Dir
     foreach ($k in $vars.Keys) { $script = $script.Replace($k, [string]$vars[$k]) }
-    $script = $script -replace "`r", ''
-    $script | ssh -o BatchMode=yes $Server 'bash -s'
+    # Sent base64-encoded: piping text to ssh from PowerShell appends a CRLF that bash
+    # would read as part of the last command.
+    $bytes = [Text.Encoding]::UTF8.GetBytes(($script -replace "`r", ''))
+    $b64 = [Convert]::ToBase64String($bytes)
+    ssh -o BatchMode=yes $Server "echo $b64 | base64 -d | bash"
     if ($LASTEXITCODE -ne 0) { throw "Remote command failed ($LASTEXITCODE)" }
 }
 
