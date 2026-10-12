@@ -1,0 +1,77 @@
+# --- Secrets and local config ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secret_key
+
+# --- Runtime data (database, photos, generated exports) ---
+data/
+/backend/data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# --- Body photos: never committed ---
+# Every image and video is ignored by default. Only the folders below may hold
+# images, and only openly licensed or generated ones.
+testdata/private/
+lab_output/
+*.jpg
+*.jpeg
+*.JPG
+*.JPEG
+*.png
+*.PNG
+*.heic
+*.HEIC
+*.heif
+*.HEIF
+*.webp
+*.gif
+*.mp4
+*.mov
+*.MOV
+!frontend/public/**/*.png
+!frontend/src/assets/**/*.png
+!testdata/public/**
+!docs/images/**
+
+# --- Model weights (downloaded at build time, never committed) ---
+models/
+*.onnx
+*.task
+*.safetensors
+
+# --- Python ---
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# --- Node / frontend ---
+node_modules/
+dist/
+*.tsbuildinfo
+.vite/
+
+# --- Editors and OS ---
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Claude Code local settings ---
+.claude/settings.local.json

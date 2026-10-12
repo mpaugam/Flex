@@ -1,0 +1,58 @@
+/* Design tokens. Neutrals only, one restrained accent. See docs/SPEC.md, "Design direction". */
+
+:root {
+  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --bg: #ffffff;
+  --bg-dot: #e4e7ec;
+  --surface: #ffffff;
+  --stage: #f6f7f9;
+  --border: #e6e8ec;
+  --text: #111418;
+  --text-muted: #6b7280;
+  --text-faint: #9ca3af;
+  --accent: #2f5bea;
+  --accent-contrast: #ffffff;
+
+  --radius-card: 14px;
+  --radius-control: 10px;
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.06);
+  --dot-gap: 22px;
+  --motion: 160ms ease;
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #0b0d10;
+  --bg-dot: #1d2127;
+  --surface: #121519;
+  --stage: #171a1f;
+  --border: #23272e;
+  --text: #eef0f3;
+  --text-muted: #9aa1ac;
+  --text-faint: #6b7280;
+  --accent: #6d8dff;
+  --accent-contrast: #0b0d10;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b0d10;
+    --bg-dot: #1d2127;
+    --surface: #121519;
+    --stage: #171a1f;
+    --border: #23272e;
+    --text: #eef0f3;
+    --text-muted: #9aa1ac;
+    --text-faint: #6b7280;
+    --accent: #6d8dff;
+    --accent-contrast: #0b0d10;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+
+    color-scheme: dark;
+  }
+}

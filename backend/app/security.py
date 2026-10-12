@@ -1,0 +1,69 @@
+"""Password hashing, JWT sessions and the instance secret key."""
+
+import os
+import secrets
+from datetime import UTC, datetime, timedelta
+from functools import lru_cache
+
+import jwt
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError
+
+from app.config import get_settings
+
+JWT_ALGORITHM = "HS256"
+COOKIE_NAME = "flex_session"
+
+_hasher = PasswordHasher()
+# Verified against when the username does not exist, so a login attempt takes
+# the same time whether or not the account exists.
+_DUMMY_HASH = _hasher.hash(secrets.token_urlsafe(16))
+
+
+def hash_password(password: str) -> str:
+    return _hasher.hash(password)
+
+
+def verify_password(password_hash: str | None, password: str) -> bool:
+    try:
+        return _hasher.verify(password_hash or _DUMMY_HASH, password) and bool(password_hash)
+    except (VerificationError, InvalidHashError):
+        return False
+
+
+def needs_rehash(password_hash: str) -> bool:
+    return _hasher.check_needs_rehash(password_hash)
+
+
+@lru_cache
+def get_secret_key() -> str:
+    """SECRET_KEY from the environment, else a key generated once and kept in the data volume."""
+    settings = get_settings()
+    if settings.secret_key:
+        return settings.secret_key
+    path = settings.data_dir / "secret_key"
+    if path.exists():
+        return path.read_text(encoding="utf-8").strip()
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    key = secrets.token_urlsafe(48)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(key)
+    return key
+
+
+def create_token(user_id: int, token_version: int) -> tuple[str, datetime]:
+    expires = datetime.now(UTC) + timedelta(days=get_settings().session_days)
+    payload = {"sub": str(user_id), "ver": token_version, "exp": expires}
+    return jwt.encode(payload, get_secret_key(), algorithm=JWT_ALGORITHM), expires
+
+
+def decode_token(token: str) -> tuple[int, int] | None:
+    """Return (user_id, token_version), or None if the token is invalid or expired."""
+    try:
+        payload = jwt.decode(
+            token, get_secret_key(), algorithms=[JWT_ALGORITHM], options={"require": ["exp"]}
+        )
+        return int(payload["sub"]), int(payload["ver"])
+    except (jwt.PyJWTError, KeyError, ValueError):
+        return None

@@ -1,0 +1,176 @@
+"""Database models. See docs/SPEC.md, section "Data model"."""
+
+import enum
+from datetime import UTC, date, datetime
+from typing import Any
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Date,
+    DateTime,
+    Enum,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db import Base
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
+def _enum(cls: type[enum.Enum]) -> Enum:
+    # Stored as plain strings: no native enum types in SQLite, and adding a value
+    # later does not need a table rebuild.
+    return Enum(
+        cls,
+        native_enum=False,
+        create_constraint=False,
+        length=16,
+        values_callable=lambda e: [m.value for m in e],
+    )
+
+
+class WeightUnit(enum.StrEnum):
+    kg = "kg"
+    lb = "lb"
+
+
+class ReminderInterval(enum.StrEnum):
+    weekly = "weekly"
+    biweekly = "biweekly"
+    monthly = "monthly"
+    off = "off"
+
+
+class Slot(enum.StrEnum):
+    front = "front"
+    back = "back"
+    side = "side"
+    bonus = "bonus"
+
+
+class AlignStatus(enum.StrEnum):
+    pending = "pending"
+    good = "good"
+    review = "review"
+    poor = "poor"
+    manual = "manual"
+
+
+class ShareKind(enum.StrEnum):
+    compare = "compare"
+    timelapse = "timelapse"
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(64), unique=True)
+    password_hash: Mapped[str | None] = mapped_column(String(255))
+    oidc_sub: Mapped[str | None] = mapped_column(String(255), unique=True)
+    weight_unit: Mapped[WeightUnit] = mapped_column(_enum(WeightUnit), default=WeightUnit.kg)
+    is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
+    reminder_interval: Mapped[ReminderInterval] = mapped_column(
+        _enum(ReminderInterval), default=ReminderInterval.monthly
+    )
+    show_bonus: Mapped[bool] = mapped_column(Boolean, default=True)
+    height_cm: Mapped[float | None] = mapped_column(Float)
+    # Bumped on password change or "log out everywhere": every older JWT stops working.
+    token_version: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    entries: Mapped[list["Entry"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", passive_deletes=True
+    )
+    share_links: Mapped[list["ShareLink"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class Entry(Base):
+    __tablename__ = "entries"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    taken_on: Mapped[date] = mapped_column(Date, index=True)
+    weight_kg: Mapped[float | None] = mapped_column(Float)
+    body_fat_pct: Mapped[float | None] = mapped_column(Float)
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    user: Mapped[User] = relationship(back_populates="entries")
+    photos: Mapped[list["Photo"]] = relationship(
+        back_populates="entry", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class Photo(Base):
+    __tablename__ = "photos"
+    __table_args__ = (UniqueConstraint("entry_id", "slot"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entry_id: Mapped[int] = mapped_column(ForeignKey("entries.id", ondelete="CASCADE"), index=True)
+    slot: Mapped[Slot] = mapped_column(_enum(Slot))
+    bonus_label: Mapped[str | None] = mapped_column(String(64))
+    file_id: Mapped[str] = mapped_column(String(36), unique=True)
+    width: Mapped[int] = mapped_column(Integer)
+    height: Mapped[int] = mapped_column(Integer)
+    exif_taken_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    # {"model": str, "points": {name: [x, y, score]}, "edited": [names]}, normalized coordinates.
+    landmarks: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    facing: Mapped[str | None] = mapped_column(String(8))
+    flip: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    align_residual: Mapped[float | None] = mapped_column(Float)
+    align_status: Mapped[AlignStatus] = mapped_column(
+        _enum(AlignStatus), default=AlignStatus.pending
+    )
+
+    # Manual adjustment, a similarity about the stage center composed after the auto transform.
+    # Only applied while adj_reference_id is the current reference of the slot.
+    adj_dx: Mapped[float] = mapped_column(Float, default=0.0)
+    adj_dy: Mapped[float] = mapped_column(Float, default=0.0)
+    adj_scale: Mapped[float] = mapped_column(Float, default=1.0)
+    adj_rot: Mapped[float] = mapped_column(Float, default=0.0)
+    adj_reference_id: Mapped[int | None] = mapped_column(
+        ForeignKey("photos.id", ondelete="SET NULL")
+    )
+
+    is_reference: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    entry: Mapped[Entry] = relationship(back_populates="photos")
+
+
+class ShareLink(Base):
+    __tablename__ = "share_links"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    token: Mapped[str] = mapped_column(String(64), unique=True)
+    kind: Mapped[ShareKind] = mapped_column(_enum(ShareKind))
+    params: Mapped[dict[str, Any]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    user: Mapped[User] = relationship(back_populates="share_links")
+
+
+class AppSetting(Base):
+    """Instance-wide settings editable by the admin (for example registration_open)."""
+
+    __tablename__ = "app_settings"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[Any] = mapped_column(JSON)
