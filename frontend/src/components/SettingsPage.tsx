@@ -1,10 +1,11 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
 import { strings } from "../strings";
 import { getTheme, setTheme, type Theme } from "../theme";
-import type { ReminderInterval, User, WeightUnit } from "../types";
+import { formatDay } from "../format";
+import type { ReminderInterval, ShareLink, User, WeightUnit } from "../types";
 import styles from "./SettingsPage.module.css";
 
 export default function SettingsPage() {
@@ -87,6 +88,8 @@ export default function SettingsPage() {
           </a>
         </Row>
       </Section>
+
+      <ShareLinks />
 
       <Section title={strings.settings.session}>
         <div className={styles.actions}>
@@ -227,5 +230,53 @@ function PasswordForm({ onDone }: { onDone: (user: User) => void }) {
       </button>
       {message && <p className={message.ok ? "field-hint" : "error"}>{message.text}</p>}
     </form>
+  );
+}
+
+function ShareLinks() {
+  const [enabled, setEnabled] = useState(false);
+  const [links, setLinks] = useState<ShareLink[]>([]);
+
+  const load = () =>
+    api
+      .shares()
+      .then(setLinks)
+      .catch(() => {});
+  useEffect(() => {
+    api
+      .config()
+      .then((c) => {
+        setEnabled(c.share_links_enabled);
+        if (c.share_links_enabled) load();
+      })
+      .catch(() => {});
+  }, []);
+
+  if (!enabled) return null;
+  return (
+    <Section title={strings.share.list}>
+      {links.length === 0 && <p className="field-hint">{strings.share.none}</p>}
+      {links.map((link) => (
+        <Row
+          key={link.id}
+          label={link.summary}
+          hint={`${strings.share.expiresOn} ${formatDay(link.expires_at.slice(0, 10))}`}
+        >
+          <div className={styles.actions}>
+            <button
+              className="btn btn-ghost"
+              onClick={() =>
+                navigator.clipboard?.writeText(`${window.location.origin}${link.url}`)
+              }
+            >
+              {strings.share.copy}
+            </button>
+            <button className="btn" onClick={() => api.revokeShare(link.id).then(load)}>
+              {strings.share.revoke}
+            </button>
+          </div>
+        </Row>
+      ))}
+    </Section>
   );
 }

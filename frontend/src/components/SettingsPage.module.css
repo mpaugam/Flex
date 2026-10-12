@@ -91,3 +91,8 @@
 .section p {
   margin: 0;
 }
+
+.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}

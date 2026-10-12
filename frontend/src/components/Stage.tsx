@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { strings } from "../strings";
 import type { Timeline, TimelineItem } from "../types";
@@ -17,6 +17,8 @@ interface Props {
   height: number;
   showGuides?: boolean;
   onAdjust?: (photoId: number) => void;
+  /** Add the missing photo of this slot to the current entry, or replace it. */
+  onUpload?: (file: File) => Promise<void>;
 }
 
 /**
@@ -33,7 +35,11 @@ export default function Stage({
   height,
   showGuides,
   onAdjust,
+  onUpload,
 }: Props) {
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const pickFile = () => fileInput.current?.click();
   const items = timeline?.items ?? [];
   const index = items.findIndex((item) => item.entry_id === entryId);
   const current: TimelineItem | undefined = items[index];
@@ -75,17 +81,54 @@ export default function Stage({
           {showGuides && <Guides guides={timeline.guides} x={fx} width={fw} />}
         </svg>
       )}
-      {!current && <span className={styles.empty}>{strings.viewer.noPhoto}</span>}
+      {!current && (
+        <div className={styles.empty}>
+          <span>{uploading ? strings.viewer.uploading : strings.viewer.noPhoto}</span>
+          {onUpload && entryId != null && !uploading && (
+            <button className="btn" onClick={pickFile}>
+              {strings.viewer.addPhoto}
+            </button>
+          )}
+        </div>
+      )}
+      {onUpload && (
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/*,.heic,.heif"
+          hidden
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (!file) return;
+            setUploading(true);
+            try {
+              await onUpload(file);
+            } finally {
+              setUploading(false);
+            }
+          }}
+        />
+      )}
 
       <figcaption className={styles.caption}>
         <span className="chip">{title}</span>
         {current?.is_reference && <span className="chip">{strings.hints.reference}</span>}
       </figcaption>
       {current && <StatusChip item={current} />}
-      {current && onAdjust && (
-        <button className={`chip ${styles.adjust}`} onClick={() => onAdjust(current.photo_id)}>
-          {strings.adjust.open}
-        </button>
+      {current && (onAdjust || onUpload) && (
+        <div className={styles.tools}>
+          {onUpload && (
+            <button className="chip" onClick={pickFile} disabled={uploading}>
+              {uploading ? strings.viewer.uploading : strings.viewer.replacePhoto}
+            </button>
+          )}
+          {onAdjust && (
+            <button className="chip" onClick={() => onAdjust(current.photo_id)}>
+              {strings.adjust.open}
+            </button>
+          )}
+        </div>
       )}
     </figure>
   );

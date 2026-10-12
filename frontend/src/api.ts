@@ -1,15 +1,21 @@
 import type {
   Adjust,
+  AdminUser,
   AuthConfig,
   Entry,
   ImportAssignment,
   ImportBatch,
   ImportResult,
   ImportSummary,
+  Photo,
   PhotoAlignment,
+  PublicShare,
+  ReminderStatus,
   ReviewItem,
+  ShareLink,
   Slot,
   Timeline,
+  TimelapseJob,
   TimelineSlot,
   User,
   WeightUnit,
@@ -41,7 +47,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (Array.isArray(detail)) detail = detail[0]?.msg ?? response.statusText;
     throw new ApiError(response.status, String(detail));
   }
-  if (response.status === 204 || response.status === 202) return undefined as T;
+  if (response.status === 204) return undefined as T;
   return response.json();
 }
 
@@ -69,6 +75,11 @@ export const api = {
   // Entries
   entries: () => request<Entry[]>("/entries"),
   createEntry: (form: FormData) => request<Entry>("/entries", { method: "POST", body: form }),
+  putPhoto: (entryId: number, slot: Slot, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<Photo>(`/entries/${entryId}/photos/${slot}`, { method: "PUT", body: form });
+  },
   updateEntry: (
     id: number,
     patch: { weight?: number | null; unit?: WeightUnit; body_fat_pct?: number | null },
@@ -100,6 +111,33 @@ export const api = {
   correctLandmarks: (id: number, points: Record<string, [number, number]>) =>
     request<void>(`/photos/${id}/landmarks`, json("PUT", { points })),
   realign: (id: number) => request<void>(`/photos/${id}/realign`, { method: "POST" }),
+
+  // Reminder, admin
+  reminder: () => request<ReminderStatus>("/reminders/status"),
+  adminSettings: () => request<{ registration_open: boolean }>("/admin/settings"),
+  setRegistration: (registration_open: boolean) =>
+    request<{ registration_open: boolean }>("/admin/settings", json("PUT", { registration_open })),
+  adminUsers: () => request<AdminUser[]>("/admin/users"),
+  deleteUser: (id: number) => request<void>(`/admin/users/${id}`, { method: "DELETE" }),
+
+  // Exports
+  compareImageUrl: (a: number, b: number, blur: boolean) =>
+    `/api/export/compare.png?${new URLSearchParams({ a: String(a), b: String(b), blur_face: String(blur) })}`,
+  startTimelapse: (body: {
+    slot: Slot;
+    start?: string | null;
+    end?: string | null;
+    format: "gif" | "mp4";
+    fps: number;
+    blur_face: boolean;
+  }) => request<TimelapseJob>("/export/timelapse", json("POST", body)),
+  timelapse: (id: string) => request<TimelapseJob>(`/export/timelapse/${id}`),
+
+  // Share links
+  shares: () => request<ShareLink[]>("/shares"),
+  createShare: (body: Record<string, unknown>) => request<ShareLink>("/shares", json("POST", body)),
+  revokeShare: (id: number) => request<void>(`/shares/${id}`, { method: "DELETE" }),
+  publicShare: (token: string) => request<PublicShare>(`/public/shares/${token}`),
 
   // Archive import
   imports: () => request<ImportSummary[]>("/imports"),

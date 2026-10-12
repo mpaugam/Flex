@@ -1,0 +1,290 @@
+import { useEffect, useRef, useState } from "react";
+
+import { api, ApiError } from "../api";
+import { formatDay } from "../format";
+import { strings } from "../strings";
+import type { ShareLink, Slot, TimelapseJob, TimelineItem } from "../types";
+import Modal from "./Modal";
+import Popover from "./Popover";
+import styles from "./ExportMenu.module.css";
+
+interface Props {
+  slot: Slot;
+  a: TimelineItem;
+  b: TimelineItem;
+}
+
+/** Export menu of the compare page: before/after image, timelapse, share link. */
+export default function ExportMenu({ slot, a, b }: Props) {
+  const [blur, setBlur] = useState(false);
+  const [sharesEnabled, setSharesEnabled] = useState(false);
+  const [dialog, setDialog] = useState<"timelapse" | "share" | null>(null);
+
+  useEffect(() => {
+    api
+      .config()
+      .then((c) => setSharesEnabled(c.share_links_enabled))
+      .catch(() => {});
+  }, []);
+
+  return (
+    <>
+      <Popover label={strings.exportMenu.title} className="btn" button={strings.exportMenu.title}>
+        {(close) => (
+          <div className={styles.menu}>
+            <label className={styles.check}>
+              <input type="checkbox" checked={blur} onChange={(e) => setBlur(e.target.checked)} />
+              {strings.exportMenu.blur}
+            </label>
+            {blur && <p className={styles.hint}>{strings.exportMenu.blurHint}</p>}
+            <a
+              className={styles.item}
+              href={api.compareImageUrl(a.photo_id, b.photo_id, blur)}
+              download
+              onClick={close}
+            >
+              {strings.exportMenu.image}
+            </a>
+            <button
+              className={styles.item}
+              onClick={() => {
+                close();
+                setDialog("timelapse");
+              }}
+            >
+              {strings.exportMenu.timelapse}
+            </button>
+            {sharesEnabled && (
+              <button
+                className={styles.item}
+                onClick={() => {
+                  close();
+                  setDialog("share");
+                }}
+              >
+                {strings.exportMenu.share}
+              </button>
+            )}
+          </div>
+        )}
+      </Popover>
+      {dialog === "timelapse" && (
+        <TimelapseDialog slot={slot} a={a} b={b} blur={blur} onClose={() => setDialog(null)} />
+      )}
+      {dialog === "share" && (
+        <ShareDialog
+          body={{ kind: "compare", a: a.photo_id, b: b.photo_id }}
+          description={strings.share.what}
+          initialBlur
+          onClose={() => setDialog(null)}
+        />
+      )}
+    </>
+  );
+}
+
+function TimelapseDialog({
+  slot,
+  a,
+  b,
+  blur,
+  onClose,
+}: Props & { blur: boolean; onClose: () => void }) {
+  const [range, setRange] = useState<"all" | "between">("all");
+  const [format, setFormat] = useState<"mp4" | "gif">("mp4");
+  const [fps, setFps] = useState(3);
+  const [job, setJob] = useState<TimelapseJob | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
+  const timer = useRef<number>(0);
+
+  const [first, last] = a.taken_on <= b.taken_on ? [a, b] : [b, a];
+  const params = {
+    slot,
+    start: range === "between" ? first.taken_on : null,
+    end: range === "between" ? last.taken_on : null,
+    format,
+    fps,
+    blur_face: blur,
+  };
+
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  async function create() {
+    setError(null);
+    try {
+      let current = await api.startTimelapse(params);
+      setJob(current);
+      while (current.status === "pending" || current.status === "running") {
+        await new Promise((r) => (timer.current = window.setTimeout(r, 800)));
+        current = await api.timelapse(current.id);
+        setJob(current);
+      }
+      if (current.status === "failed") setError(strings.timelapse.failed);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : strings.errors.generic);
+      setJob(null);
+    }
+  }
+
+  if (sharing) {
+    return (
+      <ShareDialog
+        body={{ kind: "timelapse", ...params }}
+        description={strings.share.whatTimelapse}
+        initialBlur={blur}
+        onClose={onClose}
+      />
+    );
+  }
+
+  return (
+    <Modal title={strings.timelapse.title} onClose={onClose}>
+      <label className="field">
+        <span className="field-label">{strings.timelapse.range}</span>
+        <select className="input" value={range} onChange={(e) => setRange(e.target.value as "all" | "between")}>
+          <option value="all">{strings.timelapse.all}</option>
+          <option value="between">
+            {strings.timelapse.between} ({formatDay(first.taken_on)} – {formatDay(last.taken_on)})
+          </option>
+        </select>
+      </label>
+      <div className={styles.row}>
+        <label className="field">
+          <span className="field-label">{strings.timelapse.format}</span>
+          <select className="input" value={format} onChange={(e) => setFormat(e.target.value as "mp4" | "gif")}>
+            <option value="mp4">MP4</option>
+            <option value="gif">GIF</option>
+          </select>
+        </label>
+        <label className="field">
+          <span className="field-label">{strings.timelapse.speed}</span>
+          <select className="input" value={fps} onChange={(e) => setFps(Number(e.target.value))}>
+            {[1, 2, 3, 4, 6, 8].map((n) => (
+              <option key={n} value={n}>
+                {n} {strings.timelapse.fps}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {blur && <p className="field-hint">{strings.exportMenu.blurHint}</p>}
+
+      {job && job.status !== "done" && !error && (
+        <div className={styles.progress}>
+          <span>{strings.timelapse.rendering}</span>
+          <progress value={job.progress} max={1} />
+        </div>
+      )}
+      {error && <p className="error">{error}</p>}
+
+      <div className={styles.actions}>
+        <button className="btn btn-ghost" onClick={onClose}>
+          {strings.timelapse.close}
+        </button>
+        {job?.status === "done" && job.url ? (
+          <a className="btn btn-primary" href={job.url} download>
+            {strings.timelapse.download}
+          </a>
+        ) : (
+          <button className="btn btn-primary" disabled={!!job && !error} onClick={create}>
+            {strings.timelapse.create}
+          </button>
+        )}
+      </div>
+      {job?.status === "done" && <ShareLinkButton onClick={() => setSharing(true)} />}
+    </Modal>
+  );
+}
+
+function ShareLinkButton({ onClick }: { onClick: () => void }) {
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    api
+      .config()
+      .then((c) => setEnabled(c.share_links_enabled))
+      .catch(() => {});
+  }, []);
+  if (!enabled) return null;
+  return (
+    <button className={`btn btn-ghost ${styles.shareThis}`} onClick={onClick}>
+      {strings.exportMenu.share}
+    </button>
+  );
+}
+
+export function ShareDialog({
+  body,
+  description,
+  initialBlur,
+  onClose,
+}: {
+  body: Record<string, unknown>;
+  description: string;
+  initialBlur: boolean;
+  onClose: () => void;
+}) {
+  const [days, setDays] = useState(7);
+  const [blur, setBlur] = useState(initialBlur);
+  const [link, setLink] = useState<ShareLink | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const absolute = link ? `${window.location.origin}${link.url}` : "";
+
+  async function create() {
+    setError(null);
+    try {
+      setLink(await api.createShare({ ...body, expires_days: days, blur_face: blur }));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : strings.errors.generic);
+    }
+  }
+
+  return (
+    <Modal title={strings.share.title} onClose={onClose}>
+      <p className="field-hint">{description}</p>
+      {!link ? (
+        <>
+          <label className="field">
+            <span className="field-label">{strings.share.expires}</span>
+            <select className="input" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+              {[1, 7, 30].map((d) => (
+                <option key={d} value={d}>
+                  {d} {d === 1 ? strings.share.day : strings.share.days}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={styles.check}>
+            <input type="checkbox" checked={blur} onChange={(e) => setBlur(e.target.checked)} />
+            {strings.exportMenu.blur}
+          </label>
+          <p className="field-hint">{strings.exportMenu.blurHint}</p>
+        </>
+      ) : (
+        <input className="input" readOnly value={absolute} onFocus={(e) => e.target.select()} />
+      )}
+      {error && <p className="error">{error}</p>}
+      <div className={styles.actions}>
+        <button className="btn btn-ghost" onClick={onClose}>
+          {strings.timelapse.close}
+        </button>
+        {link ? (
+          <button
+            className="btn btn-primary"
+            onClick={async () => {
+              await navigator.clipboard?.writeText(absolute).catch(() => {});
+              setCopied(true);
+            }}
+          >
+            {copied ? strings.share.copied : strings.share.copy}
+          </button>
+        ) : (
+          <button className="btn btn-primary" onClick={create}>
+            {strings.share.create}
+          </button>
+        )}
+      </div>
+    </Modal>
+  );
+}

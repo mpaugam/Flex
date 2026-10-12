@@ -6,6 +6,7 @@ import { formatDay, formatDelta, formatWeight, kgToUnit } from "../format";
 import { useSearch } from "../router";
 import { strings } from "../strings";
 import type { Slot, Timeline, TimelineItem, TimelineSlot } from "../types";
+import ExportMenu from "./ExportMenu";
 import Guides from "./Guides";
 import styles from "./ComparePage.module.css";
 
@@ -83,6 +84,11 @@ export default function ComparePage() {
         <button className="btn btn-ghost" aria-pressed={showGuides} onClick={() => setShowGuides((v) => !v)}>
           {strings.nav.guides}
         </button>
+        {timeline && itemA && itemB && (
+          <div className={styles.exportSlot}>
+            <ExportMenu slot={timeline.slot} a={itemA} b={itemB} />
+          </div>
+        )}
       </div>
 
       {!timeline ? (

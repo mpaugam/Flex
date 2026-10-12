@@ -173,3 +173,43 @@ export interface ImportResult {
   skipped: number;
   conflicts: { id: number; name: string; reason: string }[];
 }
+
+export interface ReminderStatus {
+  interval: ReminderInterval;
+  due: boolean;
+  last_entry_on: string | null;
+  next_due_on: string | null;
+}
+
+export interface AdminUser {
+  id: number;
+  username: string;
+  is_admin: boolean;
+  created_at: string;
+}
+
+export interface TimelapseJob {
+  id: string;
+  status: "pending" | "running" | "done" | "failed";
+  progress: number;
+  error: string | null;
+  url: string | null;
+}
+
+export interface ShareLink {
+  id: number;
+  kind: "compare" | "timelapse";
+  url: string;
+  created_at: string;
+  expires_at: string;
+  blur_face: boolean;
+  summary: string;
+}
+
+export interface PublicShare {
+  kind: "compare" | "timelapse";
+  expires_at: string;
+  media: string;
+  media_type: string;
+  dates: string[];
+}

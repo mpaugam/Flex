@@ -18,31 +18,136 @@
   text-decoration: none;
 }
 
+.logo {
+  width: 22px;
+  height: 22px;
+  color: var(--accent);
+}
+
 .actions {
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.badge {
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--stage);
-  color: var(--text-muted);
-  font-size: 11px;
-  font-weight: 650;
-  line-height: 18px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
 .actions [aria-current="page"] {
   color: var(--text);
 }
 
-@media (max-width: 520px) {
+.bell {
+  position: relative;
+}
+
+.dot {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-left: 4px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.avatar:hover {
+  opacity: 0.9;
+}
+
+.notifications {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 300px;
+  padding: 6px;
+}
+
+.notifications h2 {
+  margin: 2px 4px 6px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.note {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.note:hover {
+  background: var(--stage);
+}
+
+.note > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.noteDot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.sub,
+.muted {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.muted {
+  margin: 4px;
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 180px;
+}
+
+.who {
+  margin: 6px 10px 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.menuItem {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuItem:hover {
+  background: var(--stage);
+}
+
+@media (max-width: 720px) {
   .header {
     padding: 0 12px;
   }
@@ -50,10 +155,4 @@
   .addLabel {
     display: none;
   }
-}
-
-.logo {
-  width: 22px;
-  height: 22px;
-  color: var(--accent);
 }

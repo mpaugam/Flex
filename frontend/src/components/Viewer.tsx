@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { api } from "../api";
+import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
 import { formatDay, formatDelta, formatWeight, kgToUnit } from "../format";
 import { navigate, useSearch } from "../router";
@@ -200,6 +200,11 @@ export default function Viewer() {
           )}
           </div>
         </div>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
         <div ref={area} className={styles.stages}>
           {columns.map((column, i) => (
             <Stage
@@ -211,6 +216,17 @@ export default function Viewer() {
               height={stageHeight}
               showGuides={showGuides}
               onAdjust={(photoId) => setAdjusting({ photoId, title: column.title })}
+              onUpload={async (file) => {
+                if (!entry) return;
+                try {
+                  await api.putPhoto(entry.id, column.slot, file);
+                  setError(null);
+                } catch (e) {
+                  setError(e instanceof ApiError ? e.message : strings.errors.generic);
+                }
+                await load();
+                window.dispatchEvent(new Event("flex:changed"));
+              }}
             />
           ))}
         </div>
