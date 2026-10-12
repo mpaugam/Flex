@@ -166,6 +166,11 @@ def start_timelapse(
     ]
     prune(user.id)
     path = exports_dir(user.id) / f"timelapse-{key}.{fmt}"
+    # The same video already rendering (several viewers of a share link, or a double
+    # click): follow that job instead of rendering it twice.
+    for running in _jobs.values():
+        if running.path == path and running.status in ("pending", "running"):
+            return running
     job = Job(id=str(uuid.uuid4()), user_id=user.id, path=path)
     _jobs[job.id] = job
     if path.exists():

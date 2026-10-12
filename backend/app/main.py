@@ -16,6 +16,7 @@ from app.routers import (
     imports,
     photos,
     reminders,
+    shares,
 )
 from app.security import get_secret_key
 
@@ -62,6 +63,7 @@ def create_app() -> FastAPI:
     app.include_router(imports.router)
     app.include_router(export.router)
     app.include_router(reminders.router)
+    app.include_router(shares.router)
     return app
 
 
