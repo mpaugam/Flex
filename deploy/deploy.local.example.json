@@ -1,6 +1,8 @@
 {
+  "mode": "standalone",
   "server": "user@your-server",
   "remoteDir": "/opt/docker/configs/flex",
+  "composeDir": "/opt/docker",
   "url": "http://your-server:8002",
   "port": 8002,
   "uid": "1000:1000"

@@ -7,7 +7,10 @@ RUN npm run build
 
 # Unprivileged nginx: runs as a non-root user and listens on 8080.
 FROM nginxinc/nginx-unprivileged:stable-alpine
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY templates/default.conf.template /etc/nginx/templates/default.conf.template
 COPY security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=build /app/dist /usr/share/nginx/html
+# Only FLEX_* variables are substituted, so nginx's own $variables stay intact.
+ENV FLEX_API_HOST=backend \
+    NGINX_ENVSUBST_FILTER=^FLEX_
 EXPOSE 8080

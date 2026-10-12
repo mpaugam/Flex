@@ -1,0 +1,45 @@
+# Flex as two services of an existing docker-compose.yml (deploy.ps1 "shared" mode).
+# Adapt the network, the data path and the port to your file. Images come from
+# scripts/deploy.ps1 (docker load + :latest tag), they are never pulled.
+services:
+  flex-backend:
+    image: flex-backend:latest
+    pull_policy: never    # locally-built image, do not attempt to pull from registry
+    container_name: flex-backend
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
+    user: "${PUID}:${PGID}"    # must own the data folder
+    environment:
+      - TZ=${TZ}
+      - DATA_DIR=/data
+      - ALLOW_REGISTRATION=true    # the admin can close it in the app once accounts exist
+      - COOKIE_SECURE=false        # true when served over HTTPS
+    volumes:
+      - ${DOCKER_DATA}/flex/data:/data
+    networks:
+      - apps
+    cpus: 4          # pose detection uses every core it gets
+    mem_limit: 2g
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  flex:
+    image: flex-frontend:latest
+    pull_policy: never    # locally-built image, do not attempt to pull from registry
+    container_name: flex
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
+    environment:
+      - FLEX_API_HOST=flex-backend    # the backend service name above
+    ports:
+      - "8002:8080"
+    depends_on:
+      flex-backend:
+        condition: service_healthy
+    networks:
+      - apps
+    mem_limit: 128m
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
