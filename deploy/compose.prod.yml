@@ -1,0 +1,39 @@
+# Production stack for prebuilt images (see scripts/deploy.ps1). Copied next to a .env and
+# a data/ folder on the server, then started with `docker compose up -d`. No registry:
+# images are loaded with `docker load`, never pulled.
+name: flex
+
+services:
+  backend:
+    image: flex-backend:${FLEX_VERSION:?set FLEX_VERSION in .env}
+    container_name: flex-backend
+    restart: unless-stopped
+    pull_policy: never
+    # Run as the owner of ./data, so no chown (or sudo) is needed on the host.
+    user: "${FLEX_UID:-10001:10001}"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - ./data:/data
+    # Pose detection uses every core it gets: keep room for the other services.
+    cpus: ${FLEX_CPUS:-4}
+    mem_limit: ${FLEX_MEM:-2g}
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+  frontend:
+    image: flex-frontend:${FLEX_VERSION:?set FLEX_VERSION in .env}
+    container_name: flex
+    restart: unless-stopped
+    pull_policy: never
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FLEX_BIND:-0.0.0.0}:${FLEX_PORT:-8080}:8080"
+    mem_limit: 128m
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"

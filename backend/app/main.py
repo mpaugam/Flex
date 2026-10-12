@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from starlette.middleware.sessions import SessionMiddleware
 
+from app import __version__
 from app.config import get_settings
 from app.routers import admin, alignment, auth, entries, health, imports, photos
 from app.security import get_secret_key
@@ -10,7 +11,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
         title="Flex",
-        version="0.1.0",
+        version=__version__,
         docs_url="/api/docs",
         redoc_url=None,
         openapi_url="/api/openapi.json",

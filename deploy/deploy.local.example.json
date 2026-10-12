@@ -1,0 +1,7 @@
+{
+  "server": "user@your-server",
+  "remoteDir": "/opt/docker/configs/flex",
+  "url": "http://your-server:8002",
+  "port": 8002,
+  "uid": "1000:1000"
+}

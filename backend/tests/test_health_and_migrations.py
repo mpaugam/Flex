@@ -11,7 +11,9 @@ from tests.conftest import BACKEND_DIR, run_migrations
 def test_health(client):
     response = client.get("/api/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    from app import __version__
+
+    assert response.json() == {"status": "ok", "version": __version__}
 
 
 def test_migrations_match_models(data_dir):
