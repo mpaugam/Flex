@@ -88,3 +88,21 @@ def anchor_names(slot: str, points: dict[str, list[float]]) -> tuple[str, ...]:
         side = visible_side(points)
         return ("head", "nose", "neck", "hip", *(f"{side}_{p}" for p in SIDE_BODY))
     return FRONT_BACK
+
+
+# Fixed set used to measure how much a photo moves against its neighbours once aligned
+# (what the eye sees when scrubbing), whatever anchors the fit used.
+JUMP_POINTS = (
+    "head",
+    "neck",
+    "left_shoulder",
+    "right_shoulder",
+    "left_hip",
+    "right_hip",
+    "left_knee",
+    "right_knee",
+    "left_ankle",
+    "right_ankle",
+    "left_heel",
+    "right_heel",
+)

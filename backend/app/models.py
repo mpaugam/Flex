@@ -135,6 +135,15 @@ class Photo(Base):
     align_status: Mapped[AlignStatus] = mapped_column(
         _enum(AlignStatus), default=AlignStatus.pending
     )
+    # Cache of the last fit against the slot reference, refreshed by realign_slot() whenever
+    # the slot changes (never edited directly). align_matrix maps this photo's canonical frame
+    # to the reference's, mirror included; the manual adjustment is applied on top of it.
+    align_matrix: Mapped[list[float] | None] = mapped_column(JSON)
+    align_reason: Mapped[str | None] = mapped_column(String(64))
+    align_stretch: Mapped[float | None] = mapped_column(Float)
+    # Consistency hints: "camera" (setup changed since the previous entry), "jump" (moves
+    # more than both neighbours once aligned).
+    align_flags: Mapped[list[str] | None] = mapped_column(JSON)
 
     # Manual adjustment, a similarity about the stage center composed after the auto transform.
     # Only applied while adj_reference_id is the current reference of the slot.

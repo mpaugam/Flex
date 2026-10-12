@@ -132,3 +132,69 @@ class EntryUpdate(BaseModel):
 class ExifOut(BaseModel):
     taken_at: datetime | None
     taken_on: date | None
+
+
+# --- Timeline and alignment ---
+
+
+class AdjustIn(BaseModel):
+    """Manual adjustment, in stage units (fractions of the stage height) and degrees."""
+
+    dx: float = Field(0.0, ge=-1, le=1)
+    dy: float = Field(0.0, ge=-1, le=1)
+    scale: float = Field(1.0, ge=0.5, le=2)
+    rot: float = Field(0.0, ge=-45, le=45)
+
+
+class TimelineItem(BaseModel):
+    entry_id: int
+    photo_id: int
+    taken_on: date
+    weight_kg: float | None
+    body_fat_pct: float | None
+    aspect: float
+    # SVG matrix(a, b, c, d, e, f): photo canonical frame -> reference canonical frame.
+    matrix: list[float]
+    align_status: AlignStatus
+    align_residual: float | None
+    align_reason: str | None
+    flags: list[str]
+    mirrored: bool
+    is_reference: bool
+    adjust: AdjustIn | None
+    urls: PhotoUrls
+
+
+class TimelineOut(BaseModel):
+    slot: Slot
+    label: str | None
+    ref_aspect: float
+    reference_id: int | None
+    reference_is_chosen: bool
+    suggested_reference_id: int | None
+    items: list[TimelineItem]
+
+
+class TimelineSlot(BaseModel):
+    slot: Slot
+    label: str | None
+    count: int
+
+
+class LandmarksIn(BaseModel):
+    """User-corrected joints, normalized coordinates in [0, 1]."""
+
+    points: dict[str, tuple[float, float]] = Field(min_length=1)
+
+
+class ReviewItem(BaseModel):
+    photo_id: int
+    entry_id: int
+    taken_on: date
+    slot: Slot
+    label: str | None
+    align_status: AlignStatus
+    align_residual: float | None
+    align_reason: str | None
+    flags: list[str]
+    thumb: str

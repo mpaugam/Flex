@@ -30,7 +30,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from app.alignment.align import align, body_height, canonical_points, needs_mirror
-from app.alignment.anchors import MIN_SCORE, PRIORS
+from app.alignment.anchors import JUMP_POINTS, MIN_SCORE, PRIORS
 from app.alignment.fit import FitResult
 from app.alignment.geometry import (
     apply,
@@ -55,22 +55,7 @@ GUIDES = (
     ("knees", ("left_knee", "right_knee")),
     ("ankles", ("left_ankle", "right_ankle")),
 )
-# Fixed set used to measure jumps, whatever the fit used: otherwise a weighting could look
-# better just by ignoring the points that move.
-EVAL_POINTS = (
-    "head",
-    "neck",
-    "left_shoulder",
-    "right_shoulder",
-    "left_hip",
-    "right_hip",
-    "left_knee",
-    "right_knee",
-    "left_ankle",
-    "right_ankle",
-    "left_heel",
-    "right_heel",
-)
+EVAL_POINTS = JUMP_POINTS
 COLORS = {
     "ref": (40, 200, 90),
     "photo": (230, 40, 40),

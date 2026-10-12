@@ -126,8 +126,13 @@ Pose detection is optional at runtime: if the model is missing or fails, store n
 - `GET /api/entries`, `GET /api/entries/{id}`, `POST /api/entries` (multipart: taken_on, weight, unit, body_fat, note, bonus_label, front, back, side, bonus), `PATCH` and `DELETE /api/entries/{id}`
 - `PUT /api/entries/{id}/photos/{slot}`, `DELETE /api/photos/{id}`
 - `GET /api/photos/{id}/img?size=thumb|display|full`
-- `PATCH` and `DELETE /api/photos/{id}/adjust`, `POST /api/photos/{id}/reference`, `PUT /api/photos/{id}/landmarks` (user corrected joints, triggers a re-fit), `POST /api/photos/{id}/realign`, `GET /api/alignment/review` (photos with status review or poor, plus entries flagged for consistency)
-- `GET /api/timeline?slot=front&label=` (items with entry id, date, weight, aspect, matrix, align_status)
+- `PATCH` and `DELETE /api/photos/{id}/adjust` (body `{dx, dy, scale, rot}`: stage units, i.e. fractions of the stage height, and degrees clockwise; scale and rotate about the stage center, then shift; stored with the current reference, 400 on the reference itself).
+- `POST` and `DELETE /api/photos/{id}/reference` (choose the reference of the photo's timeline, or go back to the default).
+- `PUT /api/photos/{id}/landmarks` (body `{points: {name: [x, y]}}`, normalized; corrected joints get score 1 and are listed in `edited`; the slot is refitted).
+- `POST /api/photos/{id}/realign` (202: run detection again in the background, dropping corrected joints).
+- `GET /api/alignment/review` (photos with status review or poor, or with consistency flags, newest first, with reason, flags and thumbnail URL).
+- `GET /api/timeline/slots` (the timelines that exist: one per slot and one per bonus label, with photo counts).
+- `GET /api/timeline?slot=front&label=` returns `ref_aspect`, `reference_id`, `reference_is_chosen`, `suggested_reference_id` (the medoid, from 3 photos) and items with entry id, date, weight, body fat, aspect, `matrix` (SVG order, manual adjustment included), align status, residual, reason, flags (`camera`, `jump`), `mirrored`, `is_reference`, `adjust` (when it applies) and image URLs. It only reads the alignment cache (`align_matrix`, `align_reason`, `align_stretch`, `align_flags` on Photo), which `realign_slot()` refreshes whenever anything in the slot changes (about 10 ms per photo).
 - `GET /api/export` (ZIP of photos + CSV), `GET /api/health`, `GET /api/reminders/status` (due, last_entry_on, next_due_on)
 - `GET /api/export/compare.png?a=&b=&slot=&blur_face=`: side by side before/after image, both photos aligned, date and weight drawn on it.
 - `POST /api/export/timelapse` (slot, range, format gif or mp4, fps, blur_face) as a background job, with a status endpoint and a cached result. Frames are rendered server side with Pillow by applying the same alignment matrix (use the inverse matrix with `Image.transform` AFFINE, output canvas = reference aspect at a fixed height such as 1080). MP4 needs ffmpeg in the backend image.

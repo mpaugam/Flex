@@ -91,23 +91,30 @@ def _stretch(src: np.ndarray, k: float) -> np.ndarray:
 
 
 def fit_stretch_similarity(
-    src: np.ndarray, dst: np.ndarray, w: np.ndarray, k_range: float = 0.4
+    src: np.ndarray,
+    dst: np.ndarray,
+    w: np.ndarray,
+    center: float = 0.0,
+    half_range: float = 0.4,
+    iterations: int = 28,
 ) -> tuple[float, Similarity] | None:
     """Similarity after a vertical stretch of the photo: the dominant effect of a change of
-    camera height or tilt. The stretch k is found by golden-section search on the weighted
-    squared error (one parameter, smooth, effectively unimodal)."""
+    camera height or tilt. The stretch k is found by golden-section search in
+    [center - half_range, center + half_range] on the weighted squared error (one parameter,
+    smooth, effectively unimodal). 28 iterations narrow 0.8 down to about 1e-6."""
 
     def cost(k: float) -> float:
-        sim = weighted_similarity(_stretch(src, k), dst, w)
+        stretched = _stretch(src, k)
+        sim = weighted_similarity(stretched, dst, w)
         if sim is None:
             return np.inf
-        return float((w * np.sum((sim.apply(_stretch(src, k)) - dst) ** 2, axis=1)).sum())
+        return float((w * np.sum((sim.apply(stretched) - dst) ** 2, axis=1)).sum())
 
-    lo, hi = -k_range, k_range
+    lo, hi = center - half_range, center + half_range
     ratio = (np.sqrt(5) - 1) / 2
     a, b = hi - ratio * (hi - lo), lo + ratio * (hi - lo)
     fa, fb = cost(a), cost(b)
-    for _ in range(60):
+    for _ in range(iterations):
         if fa < fb:
             hi, b, fb = b, a, fa
             a = hi - ratio * (hi - lo)
@@ -128,8 +135,10 @@ def screen_outliers(src, dst, weights, body_height) -> tuple[np.ndarray, float, 
     floor = SIGMA_FLOOR * body_height
     robust_w = weights.copy()
     k, model_rms = np.nan, np.nan
-    for _ in range(30):
-        fitted = fit_stretch_similarity(src, dst, robust_w)
+    for i in range(30):
+        # Later iterations only move k a little: search a narrow window around it.
+        warm = {} if i == 0 else {"center": k, "half_range": 0.05, "iterations": 20}
+        fitted = fit_stretch_similarity(src, dst, robust_w, **warm)
         if fitted is None:
             return np.ones(n, bool), np.nan, np.nan
         k, sim = fitted

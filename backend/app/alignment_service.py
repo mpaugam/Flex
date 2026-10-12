@@ -16,14 +16,19 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import storage
-from app.alignment.align import align, needs_mirror
-from app.alignment.anchors import facing
+from app.alignment.align import align, body_height, canonical_points, needs_mirror
+from app.alignment.anchors import JUMP_POINTS, MIN_SCORE, PRIOR, facing
+from app.alignment.fit import CAMERA_STRETCH
+from app.alignment.geometry import IDENTITY, Similarity, apply, compose
+from app.alignment.transforms import centered_identity, manual, medoid_index, mirror
 from app.config import get_settings
 from app.db import get_sessionmaker
 from app.models import AlignStatus, Entry, Photo, Slot
-from app.pose.base import PoseDetector
+from app.pose.base import PoseDetector, mirrored_name
 
 log = logging.getLogger(__name__)
+# Side photos: one visible side, whichever it is, so compare every rigid point.
+ANY_POINTS = tuple(PRIOR)
 _detect_lock = threading.Lock()  # one detection at a time: the model already uses all cores
 
 
@@ -108,30 +113,140 @@ def reference_of(photos: list[Photo]) -> Photo | None:
     return chosen or next((p for p in photos if p.landmarks), None)
 
 
+CONSISTENCY_JUMP = 0.025  # fraction of body height, against both neighbours
+
+
 def realign_slot(db: Session, user_id: int, slot: Slot, label: str | None) -> None:
-    """Recompute align_status and align_residual of every photo of one slot timeline.
-    Fits are a few milliseconds each, so the whole slot is refreshed at once."""
+    """Refit every photo of one slot timeline against its reference and refresh the cached
+    results (matrix, status, residual, reason, stretch, consistency flags). About 10 ms per
+    photo, so the whole slot is refreshed whenever anything in it changes."""
     photos = slot_photos(db, user_id, slot, label)
     reference = reference_of(photos)
+    if reference is None:
+        for photo in photos:
+            _store_unaligned(photo, photo.width / photo.height)
+        return
+    ref_aspect = reference.width / reference.height
     for photo in photos:
-        if photo.landmarks is None:
-            if photo.align_status != AlignStatus.pending:
-                photo.align_status, photo.align_residual = AlignStatus.poor, None
-            continue
+        aspect = photo.width / photo.height
         if photo is reference:
-            photo.align_status, photo.align_residual = AlignStatus.good, 0.0
-            continue
-        mirror = slot == Slot.side and needs_mirror(photo.landmarks, reference.landmarks)
-        fit = align(
-            photo.landmarks,
-            photo.width / photo.height,
-            reference.landmarks,
-            reference.width / reference.height,
-            slot.value,
-            mirror,
-        )
-        photo.align_residual = None if np.isnan(fit.rms) else fit.rms
-        if photo.adj_reference_id == reference.id:
-            photo.align_status = AlignStatus.manual
+            _store(photo, IDENTITY, AlignStatus.good, 0.0, None, 0.0, mirrored=False)
+        elif photo.landmarks is None or reference.landmarks is None:
+            _store_unaligned(photo, ref_aspect)
+            if reference.landmarks is None and photo.landmarks is not None:
+                photo.align_reason = "reference has no landmarks"
         else:
-            photo.align_status = AlignStatus(fit.status)
+            mirrored = slot == Slot.side and needs_mirror(photo.landmarks, reference.landmarks)
+            fit = align(
+                photo.landmarks, aspect, reference.landmarks, ref_aspect, slot.value, mirrored
+            )
+            if fit.transform == Similarity():  # rejected fit: identity, centered
+                matrix = centered_identity(aspect, ref_aspect)
+            else:
+                matrix = fit.transform.matrix
+                if mirrored:
+                    matrix = compose(matrix, mirror(aspect))
+            residual = None if np.isnan(fit.rms) else fit.rms
+            stretch = None if np.isnan(fit.stretch) else fit.stretch
+            _store(
+                photo,
+                matrix,
+                AlignStatus(fit.status),
+                residual,
+                fit.reason or None,
+                stretch,
+                mirrored,
+            )
+        if photo is not reference and photo.adj_reference_id == reference.id:
+            photo.align_status = AlignStatus.manual
+    _flag_consistency(photos, reference)
+
+
+def _store(photo, matrix, status, residual, reason, stretch, mirrored) -> None:
+    photo.align_matrix = [float(v) for v in np.asarray(matrix).reshape(-1)]
+    photo.align_status = status
+    photo.align_residual = residual
+    photo.align_reason = reason
+    photo.align_stretch = stretch
+    photo.flip = mirrored
+
+
+def _store_unaligned(photo: Photo, ref_aspect: float) -> None:
+    pending = photo.landmarks is None and photo.align_status == AlignStatus.pending
+    matrix = centered_identity(photo.width / photo.height, ref_aspect)
+    status = AlignStatus.pending if pending else AlignStatus.poor
+    reason = None if pending else "no landmarks"
+    _store(photo, matrix, status, None, reason, None, mirrored=False)
+
+
+def aligned_points(photo: Photo, names: tuple[str, ...]) -> dict[str, np.ndarray]:
+    """Anchor positions of a photo in the reference frame, using the cached matrix."""
+    if not photo.landmarks or not photo.align_matrix:
+        return {}
+    pts = canonical_points(photo.landmarks, photo.width / photo.height)
+    matrix = np.array(photo.align_matrix).reshape(2, 3)
+    # A mirrored side photo's left points land where the reference's right points are.
+    rename = mirrored_name if photo.flip else (lambda n: n)
+    return {
+        rename(n): apply(matrix, np.array([pts[n][:2]]))[0]
+        for n in pts
+        if rename(n) in names and pts[n][2] >= MIN_SCORE
+    }
+
+
+def _flag_consistency(photos: list[Photo], reference: Photo) -> None:
+    """Flags against neighbours: "camera" when the vertical stretch moved by more than the
+    camera threshold since the previous photo, "jump" when the photo moves more than
+    CONSISTENCY_JUMP against both neighbours once aligned."""
+    ref_points = canonical_points(reference.landmarks, 1.0) if reference.landmarks else {}
+    height = body_height(ref_points) if ref_points else None
+    aligned = [p for p in photos if p.landmarks and p.align_matrix]
+    names = JUMP_POINTS if aligned and aligned[0].slot != Slot.side else ANY_POINTS
+    points = {p.id: aligned_points(p, names) for p in aligned}
+
+    def jump(a: Photo, b: Photo) -> float | None:
+        pa, pb = points[a.id], points[b.id]
+        common = [n for n in pa if n in pb]
+        if not common or not height:
+            return None
+        d = np.array([np.linalg.norm(pa[n] - pb[n]) for n in common]) / height
+        return float(np.sqrt(np.mean(d**2)))
+
+    for photo in photos:
+        photo.align_flags = None
+    for i, photo in enumerate(aligned):
+        flags = []
+        prev = aligned[i - 1] if i > 0 else None
+        nxt = aligned[i + 1] if i + 1 < len(aligned) else None
+        stretches = (photo.align_stretch, prev.align_stretch if prev else None)
+        if None not in stretches and abs(stretches[0] - stretches[1]) > CAMERA_STRETCH:
+            flags.append("camera")
+        if prev and nxt:
+            j1, j2 = jump(prev, photo), jump(photo, nxt)
+            if j1 is not None and j2 is not None and min(j1, j2) > CONSISTENCY_JUMP:
+                flags.append("jump")
+        photo.align_flags = flags or None
+
+
+def final_matrix(photo: Photo, reference: Photo | None) -> np.ndarray:
+    """The matrix the viewer renders: cached fit, then the manual adjustment if it was made
+    against the current reference."""
+    ref_aspect = (reference or photo).width / (reference or photo).height
+    if photo.align_matrix:
+        matrix = np.array(photo.align_matrix).reshape(2, 3)
+    else:
+        matrix = centered_identity(photo.width / photo.height, ref_aspect)
+    if reference is not None and photo is not reference and photo.adj_reference_id == reference.id:
+        adj = manual(photo.adj_dx, photo.adj_dy, photo.adj_scale, photo.adj_rot, ref_aspect)
+        matrix = compose(adj, matrix)
+    return matrix
+
+
+def suggested_reference(photos: list[Photo]) -> Photo | None:
+    """The medoid: the photo closest to all the others once aligned."""
+    aligned = [p for p in photos if p.landmarks and p.align_matrix]
+    if len(aligned) < 3:
+        return None
+    names = JUMP_POINTS if aligned[0].slot != Slot.side else ANY_POINTS
+    index = medoid_index([aligned_points(p, names) for p in aligned], names)
+    return None if index is None else aligned[index]
