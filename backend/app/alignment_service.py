@@ -332,3 +332,28 @@ def display_frame(reference: Photo | None) -> tuple[float, float, float, float]:
     width = FRAME_ASPECT * height
     cx = float(np.mean([p[0] for p in center]))
     return (cx - width / 2, top, width, height)
+
+
+# Bump when the fit or the status rules change: on start, every slot of every user is then
+# refitted once, so cached statuses and matrices follow the new rules.
+ALIGNMENT_RULES = 2  # 2: thresholds 2% / 4% and display frames (0.4.0)
+RULES_KEY = "alignment_rules"
+
+
+def refresh_if_rules_changed() -> None:
+    from app.app_settings import get_value, set_value
+
+    with get_sessionmaker()() as db:
+        if get_value(db, RULES_KEY, None) == ALIGNMENT_RULES:
+            return
+        keys = db.execute(
+            select(Entry.user_id, Photo.slot, func.lower(Photo.bonus_label))
+            .join(Photo, Photo.entry_id == Entry.id)
+            .distinct()
+        ).all()
+        for user_id, slot, label in keys:
+            realign_slot(db, user_id, slot, label if slot == Slot.bonus else None)
+            db.commit()
+        set_value(db, RULES_KEY, ALIGNMENT_RULES)
+        db.commit()
+        log.info("Alignment rules %s: %d timelines refitted", ALIGNMENT_RULES, len(keys))

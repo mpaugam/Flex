@@ -1,3 +1,6 @@
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -17,9 +20,23 @@ from app.routers import (
 from app.security import get_secret_key
 
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Refit cached alignments when the rules changed. Fits only (no detection): about
+    # 10 ms per photo, so a few seconds for a large history, before serving.
+    from app.alignment_service import refresh_if_rules_changed
+
+    try:
+        refresh_if_rules_changed()
+    except Exception:
+        logging.getLogger(__name__).exception("Refitting after a rules change failed")
+    yield
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
+        lifespan=lifespan,
         title="Flex",
         version=__version__,
         docs_url="/api/docs",

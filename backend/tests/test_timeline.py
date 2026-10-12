@@ -304,3 +304,23 @@ def test_frame_has_a_fixed_aspect_and_holds_the_whole_body(alice, fake):
     assert y < BODY["head"][1] and y + h > BODY["right_big_toe"][1]
     center = BODY["hip"][0] + (ASPECT - 1) / 2
     assert x < center < x + w
+
+
+def test_statuses_are_refitted_when_the_rules_change(alice, fake):
+    from app import alignment_service
+    from app.app_settings import set_value
+    from app.db import get_sessionmaker
+    from app.models import Photo
+
+    fake(Similarity(), Similarity())
+    add(alice, "2024-01-01")
+    second = add(alice, "2024-02-01")
+    with get_sessionmaker()() as db:
+        photo = db.get(Photo, second["id"])
+        photo.align_status = "poor"  # cached under older rules
+        set_value(db, alignment_service.RULES_KEY, alignment_service.ALIGNMENT_RULES - 1)
+        db.commit()
+    alignment_service.refresh_if_rules_changed()
+    assert timeline(alice)["items"][1]["align_status"] == "good"
+    with get_sessionmaker()() as db:
+        assert db.get(Photo, second["id"]).align_status == "good"
