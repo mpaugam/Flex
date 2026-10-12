@@ -35,7 +35,7 @@ The most important feature of Flex is that photos of the same slot line up preci
 - **User:** id, username, password_hash (nullable for OIDC), oidc_sub (nullable), weight_unit (kg or lb), is_admin (bool, true for the first registered account), reminder_interval (weekly, biweekly, monthly or off, default monthly), show_bonus (bool, default true), height_cm (nullable, optional profile field, shown in ft/in if the user prefers imperial), token_version (int, bumped on password change or "log out everywhere" to revoke every JWT), created_at.
 - **ShareLink:** id, user_id, token (`secrets.token_urlsafe(32)`, unique), kind (compare or timelapse), params (JSON: slot, entry ids or range, blur_face), created_at, expires_at (required), revoked_at (nullable).
 - **Entry:** id, user_id, taken_on (date), weight_kg (nullable, always stored in kg), body_fat_pct (nullable, optional, percent), note.
-- **Photo:** id, entry_id, slot (front, back, side, bonus), bonus_label (nullable), file_id (uuid), width, height, exif_taken_at, landmarks (JSON: `{"model": ..., "points": {name: [x, y, score]}, "edited": [names]}`, normalized coordinates, editable by the user), facing (left, right or null, side slot), align_residual (RMS fit error as a fraction of body height), align_status (good, review, poor or manual), adj_dx, adj_dy, adj_scale, adj_rot, adj_reference_id (manual adjustment and the reference it was made against), flip (bool, side slot), is_reference (bool).
+- **Photo:** id, entry_id, slot (front, back, side, bonus), bonus_label (nullable), file_id (uuid), width, height, exif_taken_at, landmarks (JSON: `{"model": ..., "points": {name: [x, y, score]}, "edited": [names]}`, normalized coordinates, editable by the user), facing (left, right or null, side slot), align_residual (RMS fit error as a fraction of body height), align_status (pending until detection has run, then good, review, poor or manual), adj_dx, adj_dy, adj_scale, adj_rot, adj_reference_id (manual adjustment and the reference it was made against), flip (bool, side slot), is_reference (bool).
 - **AppSetting:** key, value (instance settings such as registration_open, editable by the admin).
 - Unique (entry_id, slot). Only one reference per user and slot (and per label for bonus). `bonus_label` is trimmed and compared case-insensitively.
 - Deleting a photo, an entry or an account also deletes its files on disk and kills the share links that cover it.
@@ -107,7 +107,7 @@ Pose detection is optional at runtime: if the model is missing or fails, store n
 
 - Auth: `POST /api/auth/register`, `/login`, `/logout`, `GET /api/auth/me`, `GET /api/auth/config` (registration_open, oidc_enabled), `PATCH /api/auth/me` (unit), `POST /api/auth/password`, OIDC login and callback.
 - `POST /api/exif`
-- `GET /api/entries`, `POST /api/entries` (multipart: taken_on, weight, unit, body_fat, note, bonus_label, front, back, side, bonus), `PATCH` and `DELETE /api/entries/{id}`
+- `GET /api/entries`, `GET /api/entries/{id}`, `POST /api/entries` (multipart: taken_on, weight, unit, body_fat, note, bonus_label, front, back, side, bonus), `PATCH` and `DELETE /api/entries/{id}`
 - `PUT /api/entries/{id}/photos/{slot}`, `DELETE /api/photos/{id}`
 - `GET /api/photos/{id}/img?size=thumb|display|full`
 - `PATCH` and `DELETE /api/photos/{id}/adjust`, `POST /api/photos/{id}/reference`, `PUT /api/photos/{id}/landmarks` (user corrected joints, triggers a re-fit), `POST /api/photos/{id}/realign`, `GET /api/alignment/review` (photos with status review or poor, plus entries flagged for consistency)

@@ -1,8 +1,8 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.models import ReminderInterval, WeightUnit
+from app.models import AlignStatus, ReminderInterval, Slot, WeightUnit
 
 USERNAME_PATTERN = r"^[A-Za-z0-9_.-]{3,32}$"
 
@@ -73,3 +73,62 @@ class AdminUserOut(BaseModel):
 
 class AdminSettings(BaseModel):
     registration_open: bool
+
+
+# --- Entries and photos ---
+
+LB_PER_KG = 2.20462262185
+BONUS_LABEL_MAX = 64
+NOTE_MAX = 2000
+
+
+def to_kg(weight: float | None, unit: WeightUnit) -> float | None:
+    if weight is None:
+        return None
+    return weight / LB_PER_KG if unit == WeightUnit.lb else weight
+
+
+def clean_bonus_label(label: str | None) -> str | None:
+    label = " ".join((label or "").split())
+    return label[:BONUS_LABEL_MAX] or None
+
+
+class PhotoUrls(BaseModel):
+    thumb: str
+    display: str
+    full: str
+
+
+class PhotoOut(BaseModel):
+    id: int
+    slot: Slot
+    bonus_label: str | None
+    width: int
+    height: int
+    aspect: float
+    exif_taken_at: datetime | None
+    align_status: AlignStatus
+    is_reference: bool
+    urls: PhotoUrls
+
+
+class EntryOut(BaseModel):
+    id: int
+    taken_on: date
+    weight_kg: float | None
+    body_fat_pct: float | None
+    note: str | None
+    photos: list[PhotoOut]
+
+
+class EntryUpdate(BaseModel):
+    taken_on: date | None = None
+    weight: float | None = Field(default=None, gt=0, lt=1500)
+    unit: WeightUnit | None = None
+    body_fat_pct: float | None = Field(default=None, ge=1, le=75)
+    note: str | None = Field(default=None, max_length=NOTE_MAX)
+
+
+class ExifOut(BaseModel):
+    taken_at: datetime | None
+    taken_on: date | None

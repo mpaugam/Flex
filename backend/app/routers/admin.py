@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import storage
 from app.app_settings import REGISTRATION_OPEN, registration_open, set_value
 from app.db import get_db
 from app.deps import get_admin
@@ -39,4 +40,4 @@ def delete_user(user_id: int, admin: User = Depends(get_admin), db: Session = De
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
     db.delete(user)
     db.commit()
-    # TODO(step 2): also delete DATA_DIR/photos/<user_id>/ once the photo pipeline exists.
+    storage.delete_user_files(user_id)
