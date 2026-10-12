@@ -106,3 +106,13 @@ def test_heic_is_supported():
 def test_invalid_files_are_rejected(data):
     with pytest.raises(InvalidImage):
         process_upload(data)
+
+
+def test_very_detailed_images_still_encode():
+    import numpy as np
+
+    noise = np.random.default_rng(0).integers(0, 255, (800, 600, 3), dtype=np.uint8)
+    buffer = io.BytesIO()
+    Image.fromarray(noise).save(buffer, "PNG")
+    result = process_upload(buffer.getvalue())
+    assert _open(result.variants["full"]).size == (600, 800)

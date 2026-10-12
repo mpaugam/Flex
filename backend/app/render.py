@@ -1,0 +1,124 @@
+"""Server-side rendering of aligned photos: before/after images, timelapse frames, and the
+face blur used by every export and share link.
+
+Each frame is resampled once, from the full variant, with the same matrix the viewer uses.
+"""
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+from app import storage
+from app.alignment.geometry import (
+    canonical_to_pixel,
+    compose,
+    invert,
+    pillow_affine_data,
+    pixel_to_canonical,
+)
+from app.models import Photo
+
+FACE_POINTS = ("head", "nose", "left_eye", "right_eye", "left_ear", "right_ear")
+MIN_SCORE = 0.3
+STAGE = (246, 247, 248)
+
+
+class BlurUnavailable(Exception):
+    """The face cannot be located (no landmarks at all): refuse rather than risk it."""
+
+
+def face_box(landmarks: dict | None, width: int, height: int) -> tuple[int, int, int, int] | None:
+    """Pixel box covering the face, generously (more upward, for forehead and hair).
+    None when the face points are not visible (face outside the frame): nothing to blur.
+    Raises BlurUnavailable when there are no landmarks at all."""
+    if not landmarks:
+        raise BlurUnavailable("No body detected in this photo, so its face cannot be blurred.")
+    pts = [
+        (v[0] * width, v[1] * height)
+        for n, v in landmarks["points"].items()
+        if n in FACE_POINTS and v[2] >= MIN_SCORE
+    ]
+    if len(pts) < 2:
+        return None
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    # Face size from the ear span or eye-to-nose distance, whichever is larger.
+    size = max(max(xs) - min(xs), (max(ys) - min(ys)) * 1.5, height * 0.04)
+    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    left, right = cx - 1.0 * size, cx + 1.0 * size
+    top, bottom = cy - 1.3 * size, cy + 1.2 * size
+    return (
+        max(0, int(left)),
+        max(0, int(top)),
+        min(width, int(right)),
+        min(height, int(bottom)),
+    )
+
+
+def blur_face(image: Image.Image, landmarks: dict | None) -> Image.Image:
+    box = face_box(landmarks, image.width, image.height)
+    if box is None:
+        return image
+    image = image.copy()
+    region = image.crop(box)
+    w, h = region.size
+    # About 6 blocks across a box twice the face's width (3 across the face itself), then a
+    # strong blur: at this size even a familiar face is not recognisable.
+    blocks_x = 6
+    blocks_y = max(1, round(blocks_x * h / w))
+    small = region.resize((blocks_x, blocks_y), Image.Resampling.BOX)
+    region = small.resize((w, h), Image.Resampling.NEAREST).filter(ImageFilter.GaussianBlur(w / 12))
+    image.paste(region, box)
+    return image
+
+
+def source_image(photo: Photo, user_id: int, blur: bool) -> Image.Image:
+    path = storage.variant_path(user_id, photo.file_id, "full")
+    image = Image.open(path).convert("RGB")
+    return blur_face(image, photo.landmarks) if blur else image
+
+
+def render_aligned(
+    image: Image.Image, matrix: np.ndarray, ref_aspect: float, height: int
+) -> Image.Image:
+    """matrix maps the photo's canonical frame to the reference frame (as in the viewer)."""
+    width = round(ref_aspect * height)
+    out_to_in = compose(
+        canonical_to_pixel(image.height), compose(invert(matrix), pixel_to_canonical(height))
+    )
+    return image.transform(
+        (width, height),
+        Image.Transform.AFFINE,
+        pillow_affine_data(out_to_in),
+        resample=Image.Resampling.BICUBIC,
+        fillcolor=STAGE,
+    )
+
+
+def font(size: int) -> ImageFont.ImageFont:
+    return ImageFont.load_default(size=size)
+
+
+def caption(image: Image.Image, lines: list[str]) -> Image.Image:
+    """Date and weight on a light band under the photo."""
+    size = max(14, image.height // 40)
+    band = int(size * (1.6 + 1.35 * len(lines)))
+    out = Image.new("RGB", (image.width, image.height + band), (255, 255, 255))
+    out.paste(image, (0, 0))
+    draw = ImageDraw.Draw(out)
+    y = image.height + size * 0.8
+    for i, line in enumerate(lines):
+        draw.text(
+            (size, y),
+            line,
+            fill=(17, 20, 24) if i == 0 else (107, 114, 128),
+            font=font(size if i == 0 else int(size * 0.8)),
+        )
+        y += size * 1.35
+    return out
+
+
+def side_by_side(left: Image.Image, right: Image.Image, gap: int = 16) -> Image.Image:
+    height = max(left.height, right.height)
+    out = Image.new("RGB", (left.width + gap + right.width, height), (255, 255, 255))
+    out.paste(left, (0, 0))
+    out.paste(right, (left.width + gap, 0))
+    return out

@@ -90,9 +90,17 @@ def _to_srgb(image: Image.Image) -> Image.Image:
 
 
 def _encode(image: Image.Image, quality: int) -> bytes:
-    buffer = io.BytesIO()
     # No exif= and no icc_profile= arguments: the output carries no metadata.
-    image.save(buffer, "JPEG", quality=quality, optimize=True, progressive=True, subsampling=0)
+    options = {"quality": quality, "subsampling": 0}
+    buffer = io.BytesIO()
+    try:
+        image.save(buffer, "JPEG", optimize=True, progressive=True, **options)
+    except OSError:
+        # Optimized and progressive JPEGs need the whole file in a buffer that Pillow sizes
+        # at width x height bytes; a very detailed image at 4:4:4 can exceed it. The plain
+        # encoder streams and always works.
+        buffer = io.BytesIO()
+        image.save(buffer, "JPEG", **options)
     return buffer.getvalue()
 
 

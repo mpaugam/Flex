@@ -1,0 +1,263 @@
+"""Before/after image and timelapse rendering, shared by the export routes and share links.
+
+Timelapses run in a background thread (one at a time: they use every core the container
+has). Results are cached on disk by a key over the photos, their alignment and the options,
+so asking twice for the same video is instant. Files older than a week are removed.
+"""
+
+import hashlib
+import io
+import json
+import logging
+import subprocess
+import threading
+import time
+import uuid
+from dataclasses import dataclass, field
+from datetime import date
+from pathlib import Path
+
+from fastapi import HTTPException, status
+from sqlalchemy.orm import Session
+
+from app import render
+from app.alignment_service import final_matrix, reference_of, slot_key, slot_photos
+from app.config import get_settings
+from app.models import Photo, Slot, User
+from app.schemas import LB_PER_KG
+
+log = logging.getLogger(__name__)
+
+COMPARE_HEIGHT = 1200
+GIF_HEIGHT = 720
+MP4_HEIGHT = 1080
+KEEP_DAYS = 7
+_render_lock = threading.Lock()
+
+
+def exports_dir(user_id: int) -> Path:
+    path = get_settings().data_dir / "exports" / str(int(user_id))
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def prune(user_id: int) -> None:
+    cutoff = time.time() - KEEP_DAYS * 86400
+    for f in exports_dir(user_id).iterdir():
+        if f.stat().st_mtime < cutoff:
+            f.unlink(missing_ok=True)
+
+
+def day_text(day: date) -> str:
+    return f"{day.day} {day.strftime('%B %Y')}"
+
+
+def weight_text(photo: Photo, user: User) -> str:
+    kg = photo.entry.weight_kg
+    if kg is None:
+        return ""
+    if user.weight_unit.value == "lb":
+        return f"{kg * LB_PER_KG:.1f} lb"
+    return f"{kg:.1f} kg"
+
+
+def timeline_of(db: Session, user: User, photo: Photo) -> tuple[list[Photo], Photo | None]:
+    slot, label = slot_key(photo)
+    photos = slot_photos(db, user.id, slot, label)
+    return photos, reference_of(photos)
+
+
+def aligned_frame(photo: Photo, reference: Photo | None, user: User, blur: bool, height: int):
+    try:
+        source = render.source_image(photo, user.id, blur)
+    except render.BlurUnavailable as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    ref_aspect = (reference or photo).width / (reference or photo).height
+    return render.render_aligned(source, final_matrix(photo, reference), ref_aspect, height)
+
+
+def compare_png(db: Session, user: User, a: Photo, b: Photo, blur: bool) -> bytes:
+    if slot_key(a) != slot_key(b):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Both photos must be the same slot"
+        )
+    _, reference = timeline_of(db, user, a)
+    panels = []
+    for photo in (a, b):
+        frame = aligned_frame(photo, reference, user, blur, COMPARE_HEIGHT)
+        lines = [day_text(photo.entry.taken_on)]
+        if weight := weight_text(photo, user):
+            lines.append(weight)
+        panels.append(render.caption(frame, lines))
+    out = io.BytesIO()
+    render.side_by_side(*panels).save(out, "PNG", optimize=True)
+    return out.getvalue()
+
+
+# --- Timelapse jobs ---
+
+
+@dataclass
+class Job:
+    id: str
+    user_id: int
+    path: Path
+    status: str = "pending"  # pending, running, done, failed
+    progress: float = 0.0
+    error: str | None = None
+    created: float = field(default_factory=time.time)
+
+
+_jobs: dict[str, Job] = {}
+
+
+def timelapse_photos(
+    db: Session, user: User, slot: Slot, label: str | None, start: date | None, end: date | None
+) -> tuple[list[Photo], Photo | None]:
+    photos = slot_photos(db, user.id, slot, label.lower() if label else None)
+    reference = reference_of(photos)
+    chosen = [
+        p
+        for p in photos
+        if (start is None or p.entry.taken_on >= start) and (end is None or p.entry.taken_on <= end)
+    ]
+    if len(chosen) < 2:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "A timelapse needs at least two photos"
+        )
+    return chosen, reference
+
+
+def start_timelapse(
+    db: Session,
+    user: User,
+    photos: list[Photo],
+    reference: Photo | None,
+    fmt: str,
+    fps: int,
+    blur: bool,
+) -> Job:
+    if blur:
+        missing = [p for p in photos if not p.landmarks]
+        if missing:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                f"No body detected on {len(missing)} photo(s), so faces cannot be blurred",
+            )
+    # Cache key: everything that changes the pixels.
+    key_data = {
+        "photos": [[p.id, p.file_id, list(final_matrix(p, reference).reshape(-1))] for p in photos],
+        "ref": reference.id if reference else None,
+        "fmt": fmt,
+        "fps": fps,
+        "blur": blur,
+        "unit": user.weight_unit.value,
+        "weights": [p.entry.weight_kg for p in photos],
+    }
+    key = hashlib.sha256(json.dumps(key_data, sort_keys=True, default=str).encode()).hexdigest()[
+        :24
+    ]
+    prune(user.id)
+    path = exports_dir(user.id) / f"timelapse-{key}.{fmt}"
+    job = Job(id=str(uuid.uuid4()), user_id=user.id, path=path)
+    _jobs[job.id] = job
+    if path.exists():
+        job.status, job.progress = "done", 1.0
+        return job
+
+    # Everything the thread needs, detached from the database session.
+    frames = [
+        {
+            "file_id": p.file_id,
+            "landmarks": p.landmarks,
+            "matrix": final_matrix(p, reference),
+            "lines": [day_text(p.entry.taken_on), weight_text(p, user)],
+        }
+        for p in photos
+    ]
+    ref = reference or photos[0]
+    ref_aspect = ref.width / ref.height
+    threading.Thread(
+        target=_render_timelapse, args=(job, frames, ref_aspect, fmt, fps, blur), daemon=True
+    ).start()
+    return job
+
+
+def _render_timelapse(
+    job: Job, frames: list[dict], ref_aspect: float, fmt: str, fps: int, blur: bool
+):
+    from PIL import Image
+
+    from app import storage
+
+    tmp = job.path.with_suffix(".part")
+    try:
+        with _render_lock:
+            job.status = "running"
+            height = GIF_HEIGHT if fmt == "gif" else MP4_HEIGHT
+            images = []
+            for i, frame in enumerate(frames):
+                source = Image.open(
+                    storage.variant_path(job.user_id, frame["file_id"], "full")
+                ).convert("RGB")
+                if blur:
+                    source = render.blur_face(source, frame["landmarks"])
+                image = render.render_aligned(source, frame["matrix"], ref_aspect, height)
+                image = render.caption(image, [line for line in frame["lines"] if line])
+                images.append(image)
+                job.progress = (i + 1) / (len(frames) + 1)
+            if fmt == "gif":
+                images[0].save(
+                    tmp,
+                    "GIF",
+                    save_all=True,
+                    append_images=images[1:],
+                    duration=round(1000 / fps),
+                    loop=0,
+                    optimize=True,
+                )
+            else:
+                _encode_mp4(images, fps, tmp)
+            tmp.replace(job.path)
+            job.status, job.progress = "done", 1.0
+    except Exception as exc:
+        log.exception("Timelapse %s failed", job.id)
+        job.status, job.error = "failed", str(exc)[:200]
+        tmp.unlink(missing_ok=True)
+
+
+def _encode_mp4(images, fps: int, out: Path) -> None:
+    import imageio_ffmpeg
+
+    width, height = images[0].size
+    width, height = width - width % 2, height - height % 2  # yuv420p needs even sizes
+    cmd = [
+        imageio_ffmpeg.get_ffmpeg_exe(),
+        "-hide_banner",
+        "-loglevel", "error",
+        "-y",
+        "-f", "rawvideo",
+        "-pix_fmt", "rgb24",
+        "-s", f"{width}x{height}",
+        "-r", str(fps),
+        "-i", "-",
+        "-c:v", "libx264",
+        "-pix_fmt", "yuv420p",
+        "-crf", "20",
+        "-movflags", "+faststart",
+        "-f", "mp4",
+        str(out),
+    ]  # fmt: skip
+    process = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)  # noqa: S603
+    for image in images:
+        process.stdin.write(image.crop((0, 0, width, height)).tobytes())
+    process.stdin.close()
+    if process.wait() != 0:
+        raise RuntimeError(process.stderr.read().decode(errors="replace")[-200:])
+
+
+def get_job(job_id: str, user_id: int) -> Job:
+    job = _jobs.get(job_id)
+    if job is None or job.user_id != user_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Export not found")
+    return job

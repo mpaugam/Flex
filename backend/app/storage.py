@@ -50,3 +50,4 @@ def delete_variants(user_id: int, file_id: str) -> None:
 def delete_user_files(user_id: int) -> None:
     shutil.rmtree(user_dir(user_id), ignore_errors=True)
     shutil.rmtree(get_settings().imports_dir / str(int(user_id)), ignore_errors=True)
+    shutil.rmtree(get_settings().data_dir / "exports" / str(int(user_id)), ignore_errors=True)

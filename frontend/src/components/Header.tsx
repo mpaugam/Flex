@@ -42,6 +42,13 @@ export default function Header() {
       <nav className={styles.actions}>
         <button
           className="btn btn-ghost"
+          aria-current={path === "/" ? "page" : undefined}
+          onClick={() => navigate("/")}
+        >
+          {strings.nav.home}
+        </button>
+        <button
+          className="btn btn-ghost"
           aria-current={path === "/compare" ? "page" : undefined}
           onClick={() => navigate("/compare")}
         >

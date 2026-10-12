@@ -13,3 +13,4 @@ pillow==12.3.0
 pillow-heif==1.8.1
 numpy==2.5.4
 onnxruntime==1.31.0
+imageio-ffmpeg==0.6.0

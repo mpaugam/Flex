@@ -7,18 +7,21 @@ import re
 import tempfile
 import zipfile
 from datetime import date
+from typing import Literal
 
 from fastapi import APIRouter, Depends
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 from starlette.background import BackgroundTask
 
-from app import storage
+from app import exports, storage
 from app.config import get_settings
 from app.db import get_db
 from app.deps import get_current_user
 from app.models import Entry, Slot, User
+from app.photo_service import get_owned_photo
 from app.schemas import LB_PER_KG
 
 router = APIRouter(prefix="/api", tags=["export"])
@@ -85,4 +88,85 @@ def export_zip(user: User = Depends(get_current_user), db: Session = Depends(get
         filename=filename,
         headers={"Cache-Control": "no-store"},
         background=BackgroundTask(os.unlink, tmp.name),
+    )
+
+
+@router.get("/export/compare.png")
+def compare_image(
+    a: int,
+    b: int,
+    blur_face: bool = False,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Side by side before/after, both photos aligned, date and weight under each."""
+    photo_a, photo_b = get_owned_photo(db, user, a), get_owned_photo(db, user, b)
+    png = exports.compare_png(db, user, photo_a, photo_b, blur_face)
+    name = f"flex-{photo_a.entry.taken_on}-vs-{photo_b.entry.taken_on}.png"
+    return Response(
+        png,
+        media_type="image/png",
+        headers={
+            "Content-Disposition": f'attachment; filename="{name}"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+class TimelapseIn(BaseModel):
+    slot: Slot
+    label: str | None = Field(default=None, max_length=64)
+    start: date | None = None
+    end: date | None = None
+    format: Literal["gif", "mp4"] = "mp4"
+    fps: int = Field(default=4, ge=1, le=30)
+    blur_face: bool = False
+
+
+class TimelapseJob(BaseModel):
+    id: str
+    status: str
+    progress: float
+    error: str | None = None
+    url: str | None = None
+
+
+def _job_out(job: exports.Job) -> TimelapseJob:
+    url = f"/api/export/timelapse/{job.id}/file" if job.status == "done" else None
+    return TimelapseJob(
+        id=job.id, status=job.status, progress=round(job.progress, 3), error=job.error, url=url
+    )
+
+
+@router.post("/export/timelapse", response_model=TimelapseJob, status_code=202)
+def start_timelapse(
+    body: TimelapseIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    photos, reference = exports.timelapse_photos(
+        db, user, body.slot, body.label, body.start, body.end
+    )
+    job = exports.start_timelapse(
+        db, user, photos, reference, body.format, body.fps, body.blur_face
+    )
+    return _job_out(job)
+
+
+@router.get("/export/timelapse/{job_id}", response_model=TimelapseJob)
+def timelapse_status(job_id: str, user: User = Depends(get_current_user)):
+    return _job_out(exports.get_job(job_id, user.id))
+
+
+@router.get("/export/timelapse/{job_id}/file")
+def timelapse_file(job_id: str, user: User = Depends(get_current_user)):
+    job = exports.get_job(job_id, user.id)
+    if job.status != "done" or not job.path.is_file():
+        from fastapi import HTTPException
+
+        raise HTTPException(404, "Not ready")
+    media = "image/gif" if job.path.suffix == ".gif" else "video/mp4"
+    return FileResponse(
+        job.path,
+        media_type=media,
+        filename=f"flex-timelapse{job.path.suffix}",
+        headers={"Cache-Control": "no-store"},
     )

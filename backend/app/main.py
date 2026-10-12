@@ -3,7 +3,17 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app import __version__
 from app.config import get_settings
-from app.routers import admin, alignment, auth, entries, export, health, imports, photos
+from app.routers import (
+    admin,
+    alignment,
+    auth,
+    entries,
+    export,
+    health,
+    imports,
+    photos,
+    reminders,
+)
 from app.security import get_secret_key
 
 
@@ -34,6 +44,7 @@ def create_app() -> FastAPI:
     app.include_router(alignment.router)
     app.include_router(imports.router)
     app.include_router(export.router)
+    app.include_router(reminders.router)
     return app
 
 

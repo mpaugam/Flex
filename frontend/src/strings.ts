@@ -24,6 +24,7 @@ export const strings = {
   },
 
   nav: {
+    home: "Home",
     add: "Add entry",
     import: "Import",
     review: "Review",
