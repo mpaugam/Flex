@@ -428,22 +428,24 @@ def self_test(folder: Path, slot: str, tta: str, prior: str, copies: int, seed: 
         pts = canonical_points(base_lm, aspect)
         ref_height = body_height(pts)
         names = [n for n in EVAL_POINTS if n in pts and pts[n][2] >= MIN_SCORE]
+        # The copy is drawn on a canvas larger than the photo, so the body never leaves the
+        # frame: a body cut by the edge makes the model invent the missing part, which
+        # measures the framing, not the algorithm (seen on tightly framed side photos).
+        cw, ch = round(original.width * 1.3), round(h * 1.3)
         for _ in range(copies):
             scale = rng.uniform(0.85, 1.15)
             rot = np.radians(rng.uniform(-3, 3))
-            # Known map original canonical -> copy canonical: about the image center.
-            center = np.array([aspect / 2, 0.5])
-            shift = rng.uniform(-0.04, 0.04, 2)
+            # Known map, in pixels: original -> copy, about the centers, plus a shift.
+            shift = rng.uniform(-0.04, 0.04, 2) * h
             c, s = np.cos(rot) * scale, np.sin(rot) * scale
             linear = np.array([[c, -s], [s, c]])
-            truth = np.hstack([linear, (center + shift - linear @ center)[:, None]])
-            out_to_in = compose(
-                canonical_to_pixel(h), compose(invert(truth), pixel_to_canonical(h))
-            )
+            src_center = np.array([original.width - 1, h - 1]) / 2
+            dst_center = np.array([cw - 1, ch - 1]) / 2
+            truth_px = np.hstack([linear, (dst_center + shift - linear @ src_center)[:, None]])
             copy = original.transform(
-                original.size,
+                (cw, ch),
                 Image.Transform.AFFINE,
-                pillow_affine_data(out_to_in),
+                pillow_affine_data(invert(truth_px)),
                 resample=Image.Resampling.BICUBIC,
                 fillcolor=(235, 235, 235),
             )
@@ -454,9 +456,11 @@ def self_test(folder: Path, slot: str, tta: str, prior: str, copies: int, seed: 
             if result is None:
                 errors.append(np.nan)
                 continue
-            fit = align(result.to_json(), aspect, base_lm, aspect, slot, False, PRIORS[prior])
+            fit = align(result.to_json(), cw / ch, base_lm, aspect, slot, False, PRIORS[prior])
             p = np.array([pts[n][:2] for n in names])
-            back = apply(fit.transform.matrix, apply(truth, p))
+            # Original canonical -> pixels -> copy pixels -> copy canonical -> fit back.
+            to_copy = compose(pixel_to_canonical(ch), compose(truth_px, canonical_to_pixel(h)))
+            back = apply(fit.transform.matrix, apply(to_copy, p))
             err = np.linalg.norm(back - p, axis=1) / ref_height
             errors.append(float(np.sqrt(np.mean(err**2))) * 100)
         recent = errors[-copies:]
