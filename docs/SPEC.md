@@ -1,6 +1,6 @@
 # Flex: product and technical spec
 
-Self-hosted, multi-user web app to track body changes with photos. Each entry has up to 4 photos (front, back, side, one bonus such as a flexed biceps), a weight and a date. Photos are auto-aligned so a before/after comparison is pixel-comparable, and a vertical timeline on the right lets the user scrub through time and watch the body evolve.
+Self-hosted, multi-user web app to track body changes with photos. Each entry has up to 4 photos (front, back, side, and one bonus pose called **Extra** in the UI), a weight and a date. Photos are auto-aligned so a before/after comparison is pixel-comparable, and a vertical timeline on the right lets the user scrub through time and watch the body evolve.
 
 The repo will be public on GitHub, so everything must be user agnostic: no hardcoded names, paths or secrets, configuration by environment variables, English only for code, README and UI for now (keep UI strings in one module so i18n can be added later).
 
@@ -13,12 +13,12 @@ The most important feature of Flex is that photos of the same slot line up preci
 - **Align on rigid anchors, never on silhouette overlap.** Use skeleton joints (ankles, knees, hips, shoulders, ears, nose), head and feet. Never optimize mask or silhouette overlap: the body is supposed to change, and an overlap optimizer would hide exactly the changes the user wants to see. Exclude elbows and wrists from the fit (arms move, especially in the bonus photo).
 - **Robust fitting:** weighted least squares with outlier rejection (iteratively reweighted or RANSAC) so one bad landmark cannot shift a photo. Weights come from landmark visibility.
 - **Reduce landmark jitter:** run the pose model on the full resolution image with its most accurate variant, and average landmarks over a few small crops or scales (test-time augmentation). Keep the detector behind an interface (`PoseDetector`) so another model (RTMW, ViTPose, future models) can be swapped in, and choose by measured residuals in the alignment lab, not by feel.
-- **Quality score per photo:** RMS residual of the fit divided by body height. Status: `good` (under about 1%), `review` (about 1 to 2.5%), `poor` (over about 2.5% or too few landmarks), `manual` (adjusted by hand). The UI shows "Aligned", "Check alignment" or "Adjusted by hand", and a review queue lists photos that need a look.
-- **Consistency across entries:** flag an entry whose transform differs from both neighbors by more than a threshold, and flag a probable change of camera distance or angle (skeleton proportions such as shoulder width to torso length shifting between entries). Hint: "Camera distance or angle looks different".
+- **Quality score per photo:** RMS residual of the fit divided by body height. Status: `good`, `review`, `poor` (thresholds in "Display" below: 2% and 4%; poor also means too few landmarks or a rejected fit), `manual` (adjusted by hand). The UI shows "Aligned", "Check alignment" or "Adjusted by hand", and a review queue lists photos that need a look.
+- **Consistency across entries:** flag an entry whose anchors move by more than 2.5% of body height against both neighbours (`jump`), and flag a probable change of camera distance or angle (skeleton proportions such as shoulder width to torso length shifting between entries). Hint: "Camera distance or angle looks different".
 - **Side view:** detect facing direction (nose against ears) and offer a horizontal flip so every side photo faces the same way as the reference. Use the visible side only (ear, shoulder, hip, knee, ankle).
 - **Rendering quality:** always resample once from the original pixels (never compound transforms), bicubic or Lanczos, sub-pixel precision, work from the full or display variant, never from thumbnails.
-- **Manual correction is first class.** In the adjust dialog: drag to move, arrow keys (1 px and 5 px steps), numeric fields for scale and rotation, ghost overlay of the reference with adjustable opacity, horizontal guide lines through head top, shoulders, hips, knees and feet that persist across the timeline, a flicker toggle between this photo and the reference, "copy adjustment from previous entry", and "re-run auto". Also let the user drag the detected joints (shoulders, hips, ankles) to fix a misdetection: the alignment then recomputes from the corrected landmarks, which is better than nudging the transform alone.
-- **The capture protocol is the biggest lever on quality** and belongs in the README as a one page guide: same distance and camera height (lens about chest to navel height, parallel to the floor), same lighting and time of day, tape marks on the floor for the feet, fitted clothing, full body in frame with margin, phone on a tripod or leaned on something stable, with the timer. Later, an in-app capture helper with a silhouette overlay and a level indicator from the device orientation sensors.
+- **Manual correction is first class.** In the adjust dialog: drag to move, arrow keys (1 px and 5 px steps), numeric fields for scale and rotation, ghost overlay of the reference with adjustable opacity, horizontal guide lines through head top, shoulders, hips, knees and feet that persist across the timeline, a flicker toggle between this photo and the reference, and "re-run auto". Also let the user drag the detected joints (shoulders, hips, ankles) to fix a misdetection: the alignment then recomputes from the corrected landmarks, which is better than nudging the transform alone.
+- **The capture protocol is the biggest lever on quality** and belongs in the README as a one page guide: same distance and camera height (lens about chest to navel height, parallel to the floor), same lighting and time of day, tape marks on the floor for the feet, fitted clothing, full body in frame with margin, phone on a tripod or leaned on something stable, with the timer. An in-app capture helper (silhouette overlay, level indicator) is on the roadmap.
 
 ## Decisions already made
 
@@ -27,15 +27,15 @@ The most important feature of Flex is that photos of the same slot line up preci
 - **Auth:** local accounts (username + password, argon2), session in an httpOnly SameSite=Lax cookie (JWT) for the web app. The same JWT is also accepted as an `Authorization: Bearer` token (the login endpoint can return it on request), so the future native app can authenticate without backend changes. Optional OIDC login (authlib), enabled only if `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` are set.
 - The first registered account becomes admin. The admin has a small admin screen to open or close registration (`ALLOW_REGISTRATION` is only the default, the DB setting wins once set) and to delete accounts.
 - **Alignment:** automatic by pose detection (RTMPose through onnxruntime, see Alignment) with a manual adjustment fallback.
-- **Deployment:** docker compose (backend, frontend), one named volume for `/data` (db + photos).
-- Web app only for now (Docker). No native app. It must be responsive and installable as a PWA so it works well on a phone.
+- **Deployment:** docker compose (backend, frontend), one named volume for `/data` (db + photos). The same images can join an existing compose stack (`deploy/compose.shared-example.yml`, `scripts/deploy.ps1`: build locally, copy and `docker load` over SSH; the start, which needs sudo, is typed by the operator).
+- Web app only (Docker), **desktop first**. A phone layout and an installable PWA come later (see Mobile layout), only when asked for. No native app.
 
 ## Data model
 
 - **User:** id, username, password_hash (nullable for OIDC), oidc_sub (nullable), weight_unit (kg or lb), is_admin (bool, true for the first registered account), reminder_interval (weekly, biweekly, monthly or off, default monthly), show_bonus (bool, default true), height_cm (nullable, optional profile field, shown in ft/in if the user prefers imperial), token_version (int, bumped on password change or "log out everywhere" to revoke every JWT), created_at.
 - **ShareLink:** id, user_id, token (`secrets.token_urlsafe(32)`, unique), kind (compare or timelapse), params (JSON: slot, entry ids or range, blur_face), created_at, expires_at (required), revoked_at (nullable).
 - **Entry:** id, user_id, taken_on (date), weight_kg (nullable, always stored in kg), body_fat_pct (nullable, optional, percent), note.
-- **Photo:** id, entry_id, slot (front, back, side, bonus), bonus_label (nullable), file_id (uuid), width, height, exif_taken_at, landmarks (JSON: `{"model": ..., "points": {name: [x, y, score, spread]}, "edited": [names]}`, x and y normalized to [0, 1), spread = test-time augmentation standard deviation as a fraction of the image height, editable by the user), facing (left, right or null, side slot), align_residual (RMS fit error as a fraction of body height), align_status (pending until detection has run, then good, review, poor or manual), adj_dx, adj_dy, adj_scale, adj_rot, adj_reference_id (manual adjustment and the reference it was made against), flip (bool, side slot), is_reference (bool).
+- **Photo:** id, entry_id, slot (front, back, side, bonus), bonus_label (nullable, unused by the UI), file_id (uuid), width, height, exif_taken_at, landmarks (JSON: `{"model": ..., "points": {name: [x, y, score, spread]}, "edited": [names]}`, x and y normalized to [0, 1), spread = test-time augmentation standard deviation as a fraction of the image height, editable by the user), facing (left, right or null, side slot), align_residual (RMS fit error as a fraction of body height), align_status (pending until detection has run, then good, review, poor or manual), adj_dx, adj_dy, adj_scale, adj_rot, adj_reference_id (manual adjustment and the reference it was made against), flip (bool, side slot), is_reference (bool), and the alignment cache: align_matrix, align_reason, align_stretch, align_flags (see Transforms).
 - **AppSetting:** key, value (instance settings such as registration_open, editable by the admin).
 - Unique (entry_id, slot). Only one reference per user and slot (and per label for bonus). `bonus_label` is trimmed and compared case-insensitively.
 - Deleting a photo, an entry or an account also deletes its files on disk and kills the share links that cover it.
@@ -58,7 +58,7 @@ This section supersedes any older wording elsewhere in this file. Decisions were
 - **Body frame (internal, per slot):** every photo can be mapped to a fixed body frame defined from its own landmarks (mid-ankle at a fixed point near the bottom, head top to mid-ankle span equal to a fixed fraction of the frame height, vertical body axis). This needs no reference photo and no user height.
 - **Reference alignment (what the user sees):** the timeline is displayed in the frame of the reference photo of the slot (the user-chosen one, else the earliest). The photo-to-reference transform is fitted directly on landmark pairs (photo landmarks to reference landmarks), which is more precise than going through the body frame. The body frame is used to initialise the robust fit, for sanity checks and for the reference-free mode.
 - **Manual adjustment** (`adj_dx`, `adj_dy`, `adj_scale`, `adj_rot`, a similarity about the stage center) is composed after the auto transform and stored with `adj_reference_id`, the reference it was made against. If the reference changes, the adjustment is ignored (not deleted), the photo falls back to its auto status, and switching back to the old reference restores it. The reference itself cannot be adjusted.
-- **Transforms are derived, not stored.** Only landmarks, manual adjustments and quality results are stored. Fitted transforms are cached per (photo, reference, landmarks version) and invalidated when the reference or any landmarks change.
+- **Transforms are derived data.** The source of truth is landmarks, manual adjustments and the reference choice. The fitted matrix, status, residual, reason, stretch and flags are cached on the photo and recomputed for the whole slot by `realign_slot()` whenever anything in it changes (upload, replace, delete, reference, landmarks). When the rules change (`ALIGNMENT_RULES` in `alignment_service.py`), every slot is refitted once at startup.
 
 ### Fit
 
@@ -70,8 +70,8 @@ This section supersedes any older wording elsewhere in this file. Decisions were
 - **Perspective is never corrected** (decided with the user on 2026-10-12): the rendered transform is always a similarity, because a perspective or affine warp distorts the body. Perspective is only measured: the stretch of stage 1 is reported, and above 8% the photo gets the hint "Camera distance or angle looks different".
 - **Minimum of 4 inlier anchors** for a `good` or `review` status. Fewer means `poor` (a 2 point fit has zero residual and proves nothing).
 - **Reject** (fall back to identity, centered, status `poor`) if rotation exceeds about 20 degrees, scale is outside 0.5 to 2, or the points are degenerate.
-- **Quality score:** RMS residual of the inliers divided by the reference body height (head top to mid-ankle). Thresholds as in "Top priority". When the residual is above 1% but the stretch model explains it (its own residual is under 1%), the status is `review` with the camera hint rather than `poor`: the alignment is as good as it can be without distorting the body.
-- **Default reference:** the user-chosen one, else the earliest photo. The lab showed that the earliest photo is often the least representative (older phone, setup not yet settled), which inflates every residual. The review screen should therefore suggest a reference: the medoid, the photo whose alignment to all the others has the smallest total residual (`medoid()` in the lab).
+- **Quality score:** RMS residual of the inliers divided by the reference body height (head top to mid-ankle). `good` up to 2%. Above that, when the stretch exceeds 8% and the stretch model explains the photo (its own residual is under 2%), the status is `review` with the camera hint rather than `poor`: the alignment is as good as it can be without distorting the body. Otherwise `review` up to 4%, `poor` above.
+- **Default reference:** the user-chosen one, else the earliest photo. The lab showed that the earliest photo is often the least representative (older phone, setup not yet settled), which inflates every residual. The review screen therefore suggests a reference (from 3 photos): the medoid, the photo whose alignment to all the others has the smallest total residual.
 
 ### Display (decided 2026-10-12, after using the app on real histories)
 
@@ -85,8 +85,7 @@ This section supersedes any older wording elsewhere in this file. Decisions were
 | Model | Keypoints | Input | Licence | Verdict |
 |---|---|---|---|---|
 | RTMPose-x body7, Halpe26 | 26 (incl. head top, neck, heels, toes) | 384x288 | Apache 2.0 | **Default.** Highest body AP of the open models that run well on CPU (80.0 on Halpe), and it has exactly the rigid anchors we need (head top and feet). |
-| RTMW-x | 133 (COCO-WholeBody) | 384x288 | Apache 2.0 | Second candidate, to compare in the lab (better face points for face blur). |
-| MediaPipe PoseLandmarker heavy | 33 | 256x256 | Apache 2.0 | Baseline only. Low internal resolution, likely too coarse for the 1% bar. |
+| RTMW-x | 133 (COCO-WholeBody) | 384x288 | Apache 2.0 | Possible later swap (more face points for face blur), only if the lab shows no loss. |
 | Sapiens2 (Meta, April 2026) | 308 | 1024x768 | Sapiens2 License | **Not used.** Most accurate, but the licence forbids biometric processing and inferring health data, it is not open source, and it needs PyTorch and about 1.6 GB of weights. |
 | YOLO pose (Ultralytics) | 17 | | AGPL-3.0 | Not used (licence incompatible with an MIT repo). |
 
@@ -94,16 +93,17 @@ This section supersedes any older wording elsewhere in this file. Decisions were
 - We write our own thin ONNX wrapper (preprocessing, SimCC decoding) instead of depending on `rtmlib`, which downloads models at runtime (a third-party call) and has no recent release. Model files are downloaded at Docker build time from pinned URLs and verified by SHA-256. Verify the Halpe26 keypoint order against the mmpose config before use.
 - **Precision tricks**, each kept only if it improves residuals in the alignment lab: tight crop on the detected person from the full resolution image, test-time augmentation (horizontal flip, 2 or 3 crop scales, small shifts), averaging in the original image frame.
 - Everything stays behind the `PoseDetector` interface. A detector returns named keypoints (`{"name": [x, y, score]}`), never model-specific indices, so models can be swapped and compared.
-- **Experimental second anchor, scene registration:** when the user follows the capture protocol (tripod, tape marks), the background is rigid and the feet stand at the same place, so matching background features (OpenCV SIFT with RANSAC, body masked out) can give a sub-pixel camera alignment. Evaluate it in the lab as a refinement or cross-check, never as a replacement for the skeleton fit.
 
 ### Alignment lab results (2026-10-12)
 
-`python -m app.align_check <folder>` on a private set of 35 real photos (4 slots, 12 sessions over 3.5 years, 3 different rooms, 2 phones, camera height not controlled). Aggregate numbers only; the photos stay out of git.
+`python -m app.align_check <folder>` on two private sets: 35 photos of one person (4 slots, 12 sessions over 3.5 years, 3 rooms, 2 phones, camera height not controlled) and 111 photos of a second person (31 sessions over 3 years). Aggregate numbers only; the photos stay out of git.
 
 - **Algorithm error alone** (`--self-test`: each photo re-shot virtually with a known random similarity and JPEG re-encode, then aligned back): median 0.02 to 0.04% of body height depending on the slot, worst 0.5%. The detector and the fit are 25 to 50 times inside the 1% bar.
 - **Detector jitter** (test-time augmentation spread): about 0.1% of the image height per keypoint.
 - **Real series, medoid reference**: median residual 0.7 to 1.1% depending on the slot; sessions shot in one consistent setup are all under 1% (acceptance bar met). Median jump between consecutive entries: 0.6 to 1.4%, which includes the real body change between sessions.
 - **What remains is the capture setup**: between setups the vertical stretch reaches 10 to 20% (legs over upper body ratio from 0.69 to 0.81 for the same person). No similarity can absorb that, and correcting it would distort the body. Hence the capture guide and the camera hint.
+- **Second set, with the 2% / 4% thresholds:** 95 of 111 photos `good`, the rest `review` or `poor`, mostly sessions with a different camera height.
+- Tried and dropped: restricting the side fit to the joints of the visible side only (no gain, slightly worse). The self-test pads the canvas, because a cropped re-shot made the model invent feet and inflated the error.
 - Weightings compared (default, uniform, torso-heavy): within 0.1% of each other once the two-stage fit was in place, so the default prior is kept.
 - Detector settings kept: antialiased crop from the full resolution image, sub-bin SimCC refinement, second pass on a box rebuilt from the keypoints, test-time augmentation (2 paddings x 3 shifts x flip). About 2 s per photo on a desktop CPU, run in a background task after the upload.
 - Preprocessing detail checked against each model's `pipeline.json`: RTMPose expects RGB input (`to_rgb: true`), YOLOX expects BGR. A widely used wrapper feeds BGR to RTMPose; we do not.
@@ -140,7 +140,8 @@ Pose detection is optional at runtime: if the model is missing or fails, store n
 - `GET /api/alignment/review` (photos with status review or poor, or with consistency flags, newest first, with reason, flags and thumbnail URL).
 - `GET /api/timeline/slots` (the timelines that exist: one per slot and one per bonus label, with photo counts).
 - `GET /api/timeline?slot=front&label=` returns `ref_aspect`, `reference_id`, `reference_is_chosen`, `suggested_reference_id` (the medoid, from 3 photos) and items with entry id, date, weight, body fat, aspect, `matrix` (SVG order, manual adjustment included), align status, residual, reason, flags (`camera`, `jump`), `mirrored`, `is_reference`, `adjust` (when it applies) and image URLs. It only reads the alignment cache (`align_matrix`, `align_reason`, `align_stretch`, `align_flags` on Photo), which `realign_slot()` refreshes whenever anything in the slot changes (about 10 ms per photo).
-- `GET /api/export` (ZIP of photos + CSV), `GET /api/health`, `GET /api/reminders/status` (due, last_entry_on, next_due_on)
+- `GET /api/export` (ZIP of photos + CSV), `GET /api/health` (status and version), `GET /api/reminders/status` (due, last_entry_on, next_due_on)
+- Admin: list accounts, delete an account (with its files), open or close registration.
 - `GET /api/export/compare.png?a=&b=&slot=&blur_face=`: side by side before/after image, both photos aligned, date and weight drawn on it.
 - `POST /api/export/timelapse` (slot, range, format gif or mp4, fps, blur_face) as a background job, with a status endpoint and a cached result. Frames are rendered server side with Pillow by applying the same alignment matrix (use the inverse matrix with `Image.transform` AFFINE, output canvas = reference aspect at a fixed height such as 1080). MP4 needs ffmpeg in the backend image.
 - Share links: `POST`, `GET` and `DELETE /api/shares` (create, list, revoke), and public read-only `GET /api/public/shares/{token}` plus its images (see Security and privacy).
@@ -159,20 +160,22 @@ Requested on 2026-10-12, for users who arrive with a photo history.
 
 - **Right side:** vertical timeline scrubber like Google Photos. Ticks proportional to time, month and year labels, draggable thumb that snaps to the nearest entry, click on a tick, keyboard up and down, mouse wheel over the viewer.
 - **Center:** grid of the slots present for the current entry. The snapshot at a date is the hero: the date is the largest text, and weight and body fat are small secondary metadata right under it (both optional), with their change since the first entry in a smaller line.
-- **Bonus photos toggle:** an eye button with the label "Bonus photos" hides or shows every photo that is not front, back or side (in the timeline grid and in compare mode). It is a persisted per-user setting (show_bonus), and hiding it never deletes anything. On mobile it is an icon-only eye button next to the slot control.
+- **Extra photos toggle:** an eye button labelled "Extra photos" hides or shows the Extra panel (in the timeline grid and in compare mode). It is a persisted per-user setting (show_bonus), and hiding it never deletes anything.
+- **Each panel** shows "Replace" and "Adjust" on hover; an empty panel offers "Add photo" for the current entry. Under the date, "Add this session's weight" (or "Edit") sets the weight and body fat of the entry in place.
+- **Header:** Home, Compare, Review, Add entry, the reminder bell, and a round avatar menu (Settings, Admin for admins, Sign out).
 - **Compare mode:** pick date A and date B, wipe slider (before/after), optionally opacity blend.
 - **Trends card** under the photos, collapsed by default (secondary): a switch between Weight and Body fat, a minimal line chart with one point per entry, a marker that follows the scrubber, click a point to jump to that entry. Not shown on mobile in v1.
 - **Export menu:** before/after image (from compare mode), timelapse GIF or video, and a share link action (choose an expiry). Each of these has a "Blur face" toggle (see Security and privacy).
-- **Add entry:** four drop zones, weight, date prefilled from EXIF, bonus label.
+- **Add entry:** four drop zones (Front, Back, Side, Extra), weight, body fat, note, date prefilled from EXIF, and a link to the ZIP import.
 - **Adjust dialog:** see "Manual correction is first class" in Top priority (single source for its features). Flag photos where auto alignment failed.
-- **Settings:** kg or lb, theme (system, light, dark), photo reminder frequency (weekly, biweekly, monthly by default, or off), change password, export.
+- **Settings:** kg or lb, theme (system, light, dark), height, photo reminder frequency (weekly, biweekly, monthly by default, or off), change password, sign out everywhere, active share links (revoke), export of all data.
 - **Reminder bell** in the header: shows a small badge when a new photo session is due. Due means today is past the last entry date plus the chosen interval (7 days, 14 days, or the same day next month). With no entries yet, the bell invites the user to add the first one. The state is derived from the data (no notification storage), and the setting is the only thing persisted. No email and no push in v1.
 
-### Mobile layout
+### Mobile layout (deferred)
 
-Four photos at once do not fit on a phone, so below a tablet breakpoint:
+Not built yet: the app is desktop first until this is asked for. The plan: four photos at once do not fit on a phone, so below a tablet breakpoint:
 
-- Show one slot at a time, with a segmented control (Front, Back, Side, Bonus) above the stage and horizontal swipe to change slot. The slot control hides the Bonus pill when bonus photos are hidden.
+- Show one slot at a time, with a segmented control (Front, Back, Side, Extra) above the stage and horizontal swipe to change slot. The slot control hides the Extra pill when Extra photos are hidden.
 - The timeline scrubber becomes a horizontal bar at the bottom (thumb-friendly, large touch target), with the date and weight above it.
 - Compare mode shows the wipe slider on one slot at a time.
 - Add entry: file inputs use `accept="image/*"` so the phone offers the camera or the library. An in-app camera with a silhouette overlay is a possible later step (needs HTTPS for getUserMedia).
@@ -189,13 +192,15 @@ Sober, clean, modern. The photos are the content, the interface stays out of the
 - **Timeline scrubber:** minimal hairline rail, small ticks, month and year labels in small gray text, a small round thumb with a subtle ring.
 - **Motion:** short and subtle (150 to 200 ms), none while scrubbing so photo changes feel instant.
 - **Photos:** displayed on a plain white or very light gray stage with rounded corners, no frames. Keep the same stage size for every photo so alignment changes are what the eye sees.
+- **Icon:** Lucide "biceps-flexed" as logo and favicon.
 
 ## Security and privacy
 
 - Body photos are sensitive: self-hosted only, no third-party calls, no analytics.
 - **Share links** are optional and off by default (`SHARE_LINKS_ENABLED=false`). When enabled, a user creates a read-only link for one specific comparison or timelapse, with a mandatory expiry (for example 1 day, 7 days, 30 days) and the ability to revoke it. Unguessable token, public endpoints serve only the photos covered by that link, show no username or account info, send noindex and no-store headers, and are rate limited. Revoking or deleting the source entry kills the link.
 - **Face blur** (optional per export, compare image, timelapse and share link): use the stored face landmarks (head top, nose, eyes, ears, plus mouth if the detector has it) to build a face region, expanded generously (more upward, to cover the forehead and hair), and apply a strong blur or pixelation on the source image before alignment and rendering. For share links, serve only the blurred variant (generated server side and cached), so the unblurred photo never leaves. If a photo has no landmarks at all (detection failed), refuse the blurred export with a clear message instead of risking an unblurred face. If landmarks exist but the face points are not visible (face outside the frame), there is nothing to blur. The README must say blur is not a guarantee of anonymity (body features, tattoos, background).
-- Secret key from `SECRET_KEY`, else generated once and persisted in the data volume.
+- Secret key from `SECRET_KEY`, else generated once and persisted in the data volume (mode 600).
+- onnxruntime telemetry is disabled (`ORT_DISABLE_TELEMETRY=1` in the image, and set again before onnxruntime is imported).
 - `COOKIE_SECURE` for HTTPS deployments, `MAX_UPLOAD_MB` limit, validate image types with Pillow (not by extension), per-user ownership checks on every query.
 - Document that the app should sit behind a reverse proxy with HTTPS, and that login rate limiting is minimal.
 
@@ -203,18 +208,14 @@ Sober, clean, modern. The photos are the content, the interface stays out of the
 
 README (quick start with docker compose, env vars table, capture tips, limits, and a backup and restore guide: back up the `/data` volume, use `sqlite3 .backup` or stop the container for a consistent copy, plus the per-user ZIP export; no built-in backup job), `.env.example`, `.gitignore` (data, node_modules, .env), LICENSE (MIT), backend tests with pytest, GitHub Actions for tests and the frontend build.
 
-## Suggested build order
+## Status
 
-1. Backend skeleton, models, Alembic setup, auth, health, docker compose.
-2. Photo pipeline (EXIF, variants, storage) and entry CRUD.
-3. Alignment lab first (CLI overlays and residual metrics), then alignment math with unit tests, pose detection, robust fitting and quality scoring. **Do not move on until the acceptance bar above is met on a real test set.**
-4. Timeline endpoint.
-5. Frontend: auth, add entry, viewer with SVG, timeline scrubber.
-6. Compare mode, weight curve, adjust dialog, data export (ZIP + CSV), dark theme, mobile layout and PWA manifest.
-7. Before/after image and timelapse exports, face blur, share links, reminder bell, admin screen.
-8. README and CI.
+The original build order (backend, photo pipeline, alignment lab and fit, timeline, viewer, compare, adjust, exports, share links, reminders, admin, README, CI) is done, except the mobile layout and the PWA manifest, which are deferred.
 
 ## Roadmap (later)
 
+- Mobile layout and installable PWA (see Mobile layout).
+- Real-world measurements from the optional height (see Optional user height).
+- Scene registration as a cross-check of the skeleton fit: when the capture protocol is followed (tripod, tape marks), matching background features (SIFT with RANSAC, body masked out) could give a sub-pixel camera alignment. Lab only, never a replacement for the skeleton fit.
 - A real native mobile app. Keep the API clean and documented (OpenAPI) so a mobile client can reuse it as is.
 - In-app camera with a silhouette overlay.

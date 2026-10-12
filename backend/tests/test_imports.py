@@ -156,6 +156,40 @@ def test_photo_without_date_needs_one(alice):
     assert alice.get("/api/entries").json()[0]["taken_on"] == "2023-01-02"
 
 
+def test_an_id_sent_twice_is_handled_once(alice, data_dir):
+    batch = upload(alice, {"a.jpg": photo("2024-03-01")}).json()
+    item = batch["items"][0]["id"]
+    response = alice.post(
+        f"/api/imports/{batch['batch']}/commit",
+        json={"assignments": [{"id": item, "slot": "front"}, {"id": item, "slot": None}]},
+    )
+    assert response.json()["photos"] == 1
+    assert response.json()["skipped"] == 0
+    front = alice.get("/api/entries").json()[0]["photos"][0]
+    assert alice.get(front["urls"]["full"]).status_code == 200  # its files were kept
+    assert photo_files(data_dir) == 3
+
+
+def test_discard_during_processing_leaves_no_files(alice, data_dir, monkeypatch):
+    """The user discards an import while the background task is still processing it."""
+    from app import import_service
+
+    monkeypatch.setattr(import_service, "process_batch_task", lambda *args: None)
+    batch = upload(alice, {"a.jpg": photo("2024-03-01"), "b.jpg": photo("2024-03-02")}).json()
+    monkeypatch.undo()
+
+    process_item = import_service._process_item
+
+    def process_then_discard(db, item, data):
+        process_item(db, item, data)
+        assert alice.delete(f"/api/imports/{batch['batch']}").status_code == 204
+
+    monkeypatch.setattr(import_service, "_process_item", process_then_discard)
+    import_service.process_batch_task(batch["batch"], 1)
+    assert photo_files(data_dir) == 0
+    assert alice.get("/api/imports").json() == []
+
+
 def test_discard_deletes_everything(alice, data_dir):
     batch = upload(alice, {"a.jpg": photo("2024-03-01")}).json()
     assert photo_files(data_dir) == 3

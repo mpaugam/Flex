@@ -97,7 +97,7 @@ def store_new_photos(
             _fill(photo, image, file_id)
             photo.bonus_label = clean_bonus_label(bonus_label) if slot == Slot.bonus else None
             entry.photos.append(photo)
-    except OSError:
+    except Exception:
         discard_files(user.id, file_ids)
         raise
     return file_ids
@@ -106,14 +106,33 @@ def store_new_photos(
 def replace_photo_file(
     db: Session, user: User, photo: Photo, image: ProcessedImage
 ) -> tuple[str, str]:
-    """Point an existing photo at a new image. Returns (new_file_id, old_file_id)."""
+    """Point an existing photo at a new image. Returns (new_file_id, old_file_id).
+
+    The swap is claimed with a conditional UPDATE on the old file id, so of two concurrent
+    replaces of the same photo only one wins; the other gets a 409 and its files are
+    deleted, instead of being left on disk with no row pointing to them."""
     old_file_id = photo.file_id
     new_file_id = storage.save_variants(user.id, image.variants)
-    _fill(photo, image, new_file_id)
-    # Manual adjustments made against the old image of this reference no longer apply.
-    db.execute(
-        update(Photo).where(Photo.adj_reference_id == photo.id).values(adj_reference_id=None)
-    )
+    try:
+        claimed = db.execute(
+            update(Photo)
+            .where(Photo.id == photo.id, Photo.file_id == old_file_id)
+            .values(file_id=new_file_id)
+            .execution_options(synchronize_session=False)
+        ).rowcount
+        if claimed != 1:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT, "This photo was changed meanwhile, try again"
+            )
+        _fill(photo, image, new_file_id)
+        # Manual adjustments made against the old image of this reference no longer apply.
+        db.execute(
+            update(Photo).where(Photo.adj_reference_id == photo.id).values(adj_reference_id=None)
+        )
+    except Exception:
+        db.rollback()
+        discard_files(user.id, [new_file_id])
+        raise
     return new_file_id, old_file_id
 
 

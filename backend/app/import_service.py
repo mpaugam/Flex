@@ -22,6 +22,7 @@ from fastapi import HTTPException, UploadFile, status
 from PIL import Image
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import StaleDataError
 
 from app import alignment_service, storage
 from app.alignment.anchors import facing
@@ -121,8 +122,8 @@ def process_batch_task(batch: str, user_id: int) -> None:
     path = archive_path(user_id, batch)
     max_bytes = get_settings().max_upload_mb * CHUNK
     with get_sessionmaker()() as db:
-        items = db.scalars(
-            select(ImportItem)
+        item_ids = db.scalars(
+            select(ImportItem.id)
             .where(ImportItem.batch == batch, ImportItem.status == ImportStatus.pending)
             .order_by(ImportItem.position)
         ).all()
@@ -132,7 +133,10 @@ def process_batch_task(batch: str, user_id: int) -> None:
             log.exception("Import archive %s is gone", batch)
             return
         with archive:
-            for item in items:
+            for item_id in item_ids:
+                item = db.get(ImportItem, item_id)
+                if item is None:
+                    continue  # the import was discarded meanwhile
                 try:
                     with archive.open(item.original_name) as member:
                         data = member.read(max_bytes + 1)
@@ -146,7 +150,13 @@ def process_batch_task(batch: str, user_id: int) -> None:
                 except Exception:
                     log.exception("Import of %s failed", item.original_name)
                     item.status, item.error = ImportStatus.failed, "Processing failed"
-                db.commit()
+                new_file_id = item.file_id
+                try:
+                    db.commit()
+                except StaleDataError:  # discarded while this photo was processed
+                    db.rollback()
+                    if new_file_id:
+                        storage.delete_variants(user_id, new_file_id)
     path.unlink(missing_ok=True)
 
 
@@ -227,7 +237,9 @@ def commit(db: Session, user: User, batch: str, assignments: list[Assignment]) -
     updated: set[int] = set()
 
     for a in assignments:
-        item = items.get(a.item_id)
+        # pop: an id sent twice is handled once, so a photo can never be both placed and
+        # dropped (its files deleted under it) or placed twice.
+        item = items.pop(a.item_id, None)
         if item is None:
             continue
         if a.slot is None:

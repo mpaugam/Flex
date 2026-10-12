@@ -2,15 +2,25 @@
 
 Self-hosted, multi-user web app to track body changes with photos.
 
-Each entry holds up to four photos (front, back, side and one bonus pose), a weight and a date. Photos are aligned automatically on the skeleton (head, shoulders, hips, knees, feet), so scrubbing through the timeline shows only the body changing, not the camera.
+Each entry holds up to four photos (front, back, side and one extra pose), a weight, an optional body fat percentage and a date. Photos are aligned automatically on the skeleton (head, shoulders, hips, knees, feet), so scrubbing through the timeline shows only the body changing, not the camera.
 
-> **Status: early development.** Accounts, photo upload and automatic alignment work on the server side. The web interface (timeline viewer) is being built. Do not rely on it for real data yet.
+> **Status: beta, desktop first.** Everything below works and is used on real photo histories. The phone layout is basic for now, and there is no installable app (PWA) yet.
+
+## Features
+
+- **Timeline viewer**: the four slots side by side, all panels the same size with the body at the same place, a Google Photos style scrubber, keyboard and mouse wheel navigation, optional guide lines (head, shoulders, hips, knees, feet), weight and body fat trends.
+- **Automatic alignment** with a quality status per photo (Aligned, Check alignment, Adjusted by hand) and a **review page** for the photos that need a look, which also suggests the best reference photo.
+- **Adjust dialog**: move, scale and rotate by hand against a ghost of the reference, flicker toggle, or drag the detected joints to fix a misdetection and let the alignment recompute.
+- **Compare** two dates with a wipe or blend, and **export** a before/after image, a timelapse (GIF or MP4) or a read-only share link with an expiry, each with an optional face blur.
+- **Import a ZIP** of an existing photo history: you see each photo and choose Front, Back, Side or Extra; photos of the same day become one entry.
+- Add or replace a single photo, or a session's weight, straight from the viewer.
+- **Export all your data** (ZIP of photos and a CSV of entries), photo reminders (a bell in the header), kg or lb, light and dark themes, an admin screen (registration, accounts), optional single sign-on (OIDC).
 
 ## Principles
 
-- **Your photos stay on your server.** No third-party calls, no analytics, no external fonts or CDNs. Photos are only served to their owner, after an ownership check.
+- **Your photos stay on your server.** No third-party calls, no analytics, no external fonts or CDNs. Photos are only served to their owner, after an ownership check. Uploaded photos are re-encoded without metadata (EXIF, GPS, XMP, colour profiles are dropped).
 - **Alignment on rigid anchors, never on the silhouette.** The body is supposed to change; an algorithm that maximises silhouette overlap would hide exactly what you want to see.
-- **Open models only.** Pose detection uses Apache 2.0 models (RTMPose and YOLOX from OpenMMLab) run locally on the CPU. They are downloaded and checksum-verified when the Docker image is built, so the backend image is about 1.2 GB. Detection takes about 2 seconds per photo and runs in the background after an upload.
+- **Open models only.** Pose detection uses Apache 2.0 models (RTMPose and YOLOX from OpenMMLab) run locally on the CPU. They are downloaded and checksum-verified when the Docker image is built, so the backend image is about 1.2 GB. Detection runs in the background after an upload: about 2 seconds per photo on a desktop CPU, about 5 seconds with 4 cores.
 - **No distortion.** Photos are only moved, scaled and rotated, never warped. A change of camera height or distance cannot be undone without distorting the body, so Flex tells you when it detects one instead.
 
 ## Quick start
@@ -26,7 +36,7 @@ docker compose up -d --build
 
 Open http://localhost:8080. **The first account you create becomes the administrator.** The admin can close registration afterwards.
 
-Already have progress photos? Use **Import** to upload a ZIP of them: you will see each photo and choose Front, Back, Side or Extra, and photos taken the same day become one entry.
+Already have progress photos? Use **Add entry → Import a ZIP**.
 
 ## Configuration
 
@@ -44,6 +54,7 @@ All settings are environment variables, read from `.env` next to `docker-compose
 | `MAX_IMPORT_MB` | `2048` | Maximum size of a ZIP archive imported at once. |
 | `MAX_IMPORT_FILES` | `1000` | Maximum number of photos in one ZIP archive. |
 | `SHARE_LINKS_ENABLED` | `false` | Allow read-only public share links with an expiry. |
+| `FLEX_THREADS` | CPU quota | Threads used by pose detection. By default, the container's CPU limit (`cpus:`), else every core. |
 | `PUBLIC_URL` | | Public URL of the app, needed for single sign-on redirects. |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | | Optional OpenID Connect login. Enabled only when all three are set. Redirect URI: `<PUBLIC_URL>/api/auth/oidc/callback`. |
 | `OIDC_SCOPES` | `openid profile` | Scopes requested from the OIDC provider. |
@@ -53,7 +64,12 @@ All settings are environment variables, read from `.env` next to `docker-compose
 - Put Flex behind a reverse proxy that terminates HTTPS (Caddy, Traefik, nginx), then set `COOKIE_SECURE=true`. Body photos are sensitive: do not expose the app over plain HTTP.
 - The backend is not published; only the frontend container listens, on `127.0.0.1` by default.
 - Login rate limiting is minimal (per process, in memory). Add rate limiting or fail2ban at the reverse proxy if the app is reachable from the internet.
-- Containers run as non-root users.
+- Share links are off by default. When enabled, they only work where the app is reachable: a link made on a home network does not open from outside.
+- Containers run as non-root users. Pose detection is CPU heavy while it runs; a `cpus:` limit on the backend keeps the host responsive.
+
+### Adding Flex to an existing compose stack
+
+If you already run a `docker-compose.yml` with other services, `deploy/compose.shared-example.yml` shows the two services to add (backend with a bind-mounted data folder owned by the container user, frontend with `FLEX_API_HOST` pointing to the backend service). `scripts/deploy.ps1` builds both images locally, copies them to the host over SSH and loads them; see the comments at the top of the script and `deploy/deploy.local.example.json`.
 
 ## Taking good photos
 
@@ -69,9 +85,9 @@ Alignment fixes position, scale and tilt, but it cannot fix a change of perspect
 
 ## Backup and restore
 
-All data (database and photos) lives in the `flex-data` Docker volume. There is no built-in backup job.
+All data (database and photos) lives in `/data` inside the backend container: the `flex-data` Docker volume with the default compose file. There is no built-in backup job.
 
-- **Consistent copy:** stop the stack (`docker compose stop`), copy the volume, start it again:
+- **Consistent copy:** stop the stack, copy the volume, start it again:
   ```sh
   docker compose stop
   docker run --rm -v flex_flex-data:/data -v "$PWD":/backup alpine tar czf /backup/flex-backup.tgz -C /data .
@@ -79,12 +95,12 @@ All data (database and photos) lives in the `flex-data` Docker volume. There is 
   ```
   The volume name is `<project>_flex-data`, where the project is the folder name by default. Check it with `docker volume ls`.
 - **Restore:** stop the stack, extract the archive into an empty volume with the same command using `tar xzf`, start again.
-- Each user can also download a ZIP of their own photos and a CSV of their entries from the settings (coming soon).
+- Each user can also download a ZIP of their photos and a CSV of their entries from **Settings → Your data**.
 
 ## Limits
 
 - Alignment corrects scale, rotation and position, not perspective: a different camera distance or height changes the proportions and cannot be fully undone.
-- Face blur on exports and share links (coming soon) is not a guarantee of anonymity: body features, tattoos and the background can still identify someone.
+- Face blur on exports and share links is not a guarantee of anonymity: body features, tattoos and the background can still identify someone. A photo where no person was detected cannot be blurred, so it cannot be exported with blur.
 
 ## Development
 
@@ -119,4 +135,4 @@ The first command writes overlays, residuals, a contact sheet and flipbooks (ali
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The app icon is Lucide's "biceps-flexed" (ISC, see `frontend/public/LICENSE-lucide.txt`).

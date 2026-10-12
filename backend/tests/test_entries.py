@@ -170,6 +170,35 @@ def test_add_and_replace_slot_photo(alice, data_dir):
     assert slots == ["front", "back"]
 
 
+def test_concurrent_replaces_leave_no_orphan_files(alice, data_dir):
+    """Two replaces of the same photo that both read the old row: the second one must lose
+    cleanly (409, its files deleted) instead of leaving the first one's files orphaned."""
+    from fastapi import HTTPException
+
+    from app.db import get_sessionmaker
+    from app.imaging import process_upload
+    from app.models import Photo, User
+    from app.photo_service import commit_or_discard, discard_files, replace_photo_file
+
+    entry = create_entry(alice).json()
+    photo_id = entry["photos"][0]["id"]
+    image = process_upload(make_image())
+    sessions = get_sessionmaker()
+    with sessions() as first, sessions() as second:
+        user_a, user_b = first.get(User, 1), second.get(User, 1)
+        photo_a, photo_b = first.get(Photo, photo_id), second.get(Photo, photo_id)
+        new_id, old_id = replace_photo_file(first, user_a, photo_a, image)
+        commit_or_discard(first, user_a.id, [new_id])
+        discard_files(user_a.id, [old_id])
+        with pytest.raises(HTTPException) as lost:
+            replace_photo_file(second, user_b, photo_b, image)
+        assert lost.value.status_code == 409
+
+    files = photo_files(data_dir)
+    assert len(files) == 3
+    assert all(path.name.startswith(new_id) for path in files)
+
+
 def test_replace_bonus_label(alice):
     entry = create_entry(alice, files={"bonus": jpeg()}, bonus_label="Biceps").json()
     url = f"/api/entries/{entry['id']}/photos/bonus"

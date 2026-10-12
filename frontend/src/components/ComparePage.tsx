@@ -29,27 +29,43 @@ export default function ComparePage() {
   const [split, setSplit] = useState(0.5);
   const [opacity, setOpacity] = useState(0.5);
   const [showGuides, setShowGuides] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api.timelineSlots().then((list) => {
-      setSlots(list);
-      const wanted = search.get("slot");
-      const first = list.find((s) => s.slot === wanted && s.count > 1) ?? list.find((s) => s.count > 1);
-      if (first) setCurrent(keyOf(first));
-    });
+    api
+      .timelineSlots()
+      .then((list) => {
+        setSlots(list);
+        const wanted = search.get("slot");
+        const first = list.find((s) => s.slot === wanted && s.count > 1) ?? list.find((s) => s.count > 1);
+        if (first) setCurrent(keyOf(first));
+      })
+      .catch(() => setError(strings.errors.generic));
     // Read the URL once, on arrival.
   }, []);
 
   useEffect(() => {
     const chosen = slots.find((s) => keyOf(s) === current);
     if (!chosen) return;
-    api.timeline(chosen.slot, chosen.label).then((t) => {
-      setTimeline(t);
-      const entryB = Number(search.get("b"));
-      const bItem = t.items.find((i) => i.entry_id === entryB) ?? t.items[t.items.length - 1];
-      setA(t.items[0]?.photo_id ?? null);
-      setB(bItem?.photo_id ?? null);
-    });
+    // A slow answer for a slot the user already left must not replace the current one.
+    let stale = false;
+    api
+      .timeline(chosen.slot, chosen.label)
+      .then((t) => {
+        if (stale) return;
+        setTimeline(t);
+        setError(null);
+        const entryB = Number(search.get("b"));
+        const bItem = t.items.find((i) => i.entry_id === entryB) ?? t.items[t.items.length - 1];
+        setA(t.items[0]?.photo_id ?? null);
+        setB(bItem?.photo_id ?? null);
+      })
+      .catch(() => {
+        if (!stale) setError(strings.errors.generic);
+      });
+    return () => {
+      stale = true;
+    };
   }, [current, slots]);
 
   const itemA = timeline?.items.find((i) => i.photo_id === a);
@@ -93,7 +109,8 @@ export default function ComparePage() {
 
       {!timeline ? (
         <p className={styles.message}>
-          {slots.length && !slots.some((s) => s.count > 1) ? strings.compare.needTwo : strings.viewer.loading}
+          {error ??
+            (slots.length && !slots.some((s) => s.count > 1) ? strings.compare.needTwo : strings.viewer.loading)}
         </p>
       ) : (
         <div className={styles.body}>

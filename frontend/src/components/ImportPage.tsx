@@ -256,7 +256,8 @@ function Start({
                 <button
                   className="btn btn-ghost"
                   onClick={async () => {
-                    await api.discardImport(u.batch);
+                    // On failure the refreshed list shows the import is still there.
+                    await api.discardImport(u.batch).catch(() => {});
                     refresh();
                   }}
                 >

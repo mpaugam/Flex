@@ -14,6 +14,7 @@ import numpy as np
 from PIL import Image
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import StaleDataError
 
 from app import storage
 from app.alignment.align import align, body_height, canonical_points, needs_mirror
@@ -47,20 +48,27 @@ def get_detector() -> PoseDetector | None:
         return None
 
 
-def detect_photo(db: Session, photo: Photo, user_id: int) -> None:
+def detect_photo(db: Session, photo: Photo, user_id: int) -> bool:
+    """Detect the landmarks of a photo. Returns False, writing nothing, when the photo was
+    replaced or deleted while the detector ran: its landmarks would belong to another image."""
     detector = get_detector()
     result = None
     if detector is not None:
-        path = storage.variant_path(user_id, photo.file_id, "full")
+        file_id = photo.file_id
+        path = storage.variant_path(user_id, file_id, "full")
         image = np.asarray(Image.open(io.BytesIO(path.read_bytes())).convert("RGB"))
         with detect_lock:
             result = detector.detect(image)
+        current = db.scalar(select(Photo.file_id).where(Photo.id == photo.id))
+        if current != file_id:
+            return False
     photo.landmarks = result.to_json() if result else None
     is_side = photo.slot == Slot.side and photo.landmarks
     photo.facing = facing(photo.landmarks["points"]) if is_side else None
     if photo.landmarks is None:
         photo.align_status = AlignStatus.poor
         photo.align_residual = None
+    return True
 
 
 def detect_photos_task(photo_ids: list[int], user_id: int) -> None:
@@ -71,16 +79,18 @@ def detect_photos_task(photo_ids: list[int], user_id: int) -> None:
             photo = db.get(Photo, photo_id)
             if photo is None:
                 continue  # deleted meanwhile
-            file_id = photo.file_id
             try:
-                detect_photo(db, photo, user_id)
+                if not detect_photo(db, photo, user_id):
+                    db.rollback()
+                    continue  # replaced or deleted meanwhile: its own task handles it
             except Exception:
                 log.exception("Pose detection failed for photo %s", photo_id)
                 photo.landmarks, photo.align_status = None, AlignStatus.poor
-            db.commit()
-            db.refresh(photo)
-            if photo.file_id != file_id:
-                continue  # replaced meanwhile: its own task will handle it
+            try:
+                db.commit()
+            except StaleDataError:  # deleted between the check and the commit
+                db.rollback()
+                continue
             slots.add(slot_key(photo))
         for slot, label in slots:
             realign_slot(db, user_id, slot, label)
