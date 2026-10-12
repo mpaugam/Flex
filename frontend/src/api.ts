@@ -1,6 +1,8 @@
 import type {
+  Adjust,
   AuthConfig,
   Entry,
+  PhotoAlignment,
   ReviewItem,
   Slot,
   Timeline,
@@ -75,6 +77,16 @@ export const api = {
     return request<Timeline>(`/timeline?${params}`);
   },
   review: () => request<ReviewItem[]>("/alignment/review"),
+
+  // Alignment of one photo
+  photoAlignment: (id: number) => request<PhotoAlignment>(`/photos/${id}/alignment`),
+  adjust: (id: number, adjust: Adjust) => request<void>(`/photos/${id}/adjust`, json("PATCH", adjust)),
+  resetAdjust: (id: number) => request<void>(`/photos/${id}/adjust`, { method: "DELETE" }),
+  setReference: (id: number) => request<void>(`/photos/${id}/reference`, { method: "POST" }),
+  unsetReference: (id: number) => request<void>(`/photos/${id}/reference`, { method: "DELETE" }),
+  correctLandmarks: (id: number, points: Record<string, [number, number]>) =>
+    request<void>(`/photos/${id}/landmarks`, json("PUT", { points })),
+  realign: (id: number) => request<void>(`/photos/${id}/realign`, { method: "POST" }),
 };
 
 export type { WeightUnit };

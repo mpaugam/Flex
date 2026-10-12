@@ -1,3 +1,4 @@
+import numpy as np
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -7,6 +8,7 @@ from app.alignment.transforms import is_identity_adjustment
 from app.alignment_service import (
     detect_photos_task,
     final_matrix,
+    guides,
     realign_slot,
     reference_of,
     slot_key,
@@ -21,6 +23,8 @@ from app.pose.base import HALPE26
 from app.schemas import (
     AdjustIn,
     LandmarksIn,
+    PhotoAlignment,
+    PhotoReference,
     ReviewItem,
     TimelineItem,
     TimelineOut,
@@ -109,7 +113,62 @@ def timeline(
         reference_id=reference.id if reference else None,
         reference_is_chosen=bool(reference and reference.is_reference),
         suggested_reference_id=suggested.id if suggested else None,
+        guides=guides(reference),
         items=items,
+    )
+
+
+def _adjust_of(photo: Photo, reference: Photo | None) -> AdjustIn | None:
+    if reference is None or photo.adj_reference_id != reference.id:
+        return None
+    return AdjustIn(dx=photo.adj_dx, dy=photo.adj_dy, scale=photo.adj_scale, rot=photo.adj_rot)
+
+
+@router.get("/photos/{photo_id}/alignment", response_model=PhotoAlignment)
+def photo_alignment(
+    photo_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    photo = get_owned_photo(db, user, photo_id)
+    slot, label = slot_key(photo)
+    photos = slot_photos(db, user.id, slot, label)
+    reference = reference_of(photos)
+    index = next(i for i, p in enumerate(photos) if p.id == photo.id)
+    previous = photos[index - 1] if index > 0 else None
+    landmarks = None
+    if photo.landmarks:
+        landmarks = {n: v[:3] for n, v in photo.landmarks["points"].items() if n in HALPE26}
+    auto = (
+        np.array(photo.align_matrix).reshape(2, 3)
+        if photo.align_matrix
+        else final_matrix(photo, None)
+    )
+    return PhotoAlignment(
+        photo_id=photo.id,
+        entry_id=photo.entry_id,
+        taken_on=photo.entry.taken_on,
+        slot=photo.slot,
+        label=photo.bonus_label if photo.slot == Slot.bonus else None,
+        aspect=photo.width / photo.height,
+        urls=photo_out(photo).urls,
+        landmarks=landmarks,
+        edited=(photo.landmarks or {}).get("edited", []),
+        auto_matrix=svg_matrix(auto),
+        adjust=_adjust_of(photo, reference),
+        previous_adjust=_adjust_of(previous, reference) if previous else None,
+        align_status=photo.align_status,
+        align_residual=photo.align_residual,
+        align_reason=photo.align_reason,
+        flags=photo.align_flags or [],
+        is_reference=photo is reference,
+        reference=PhotoReference(
+            photo_id=reference.id,
+            taken_on=reference.entry.taken_on,
+            aspect=reference.width / reference.height,
+            urls=photo_out(reference).urls,
+        )
+        if reference
+        else None,
+        guides=guides(reference),
     )
 
 

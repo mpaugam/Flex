@@ -20,6 +20,11 @@
   gap: 16px;
 }
 
+.tools {
+  display: flex;
+  gap: 6px;
+}
+
 .hero {
   min-width: 0;
 }

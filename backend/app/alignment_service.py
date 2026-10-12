@@ -250,3 +250,28 @@ def suggested_reference(photos: list[Photo]) -> Photo | None:
     names = JUMP_POINTS if aligned[0].slot != Slot.side else ANY_POINTS
     index = medoid_index([aligned_points(p, names) for p in aligned], names)
     return None if index is None else aligned[index]
+
+
+GUIDE_POINTS = {
+    "head": ("head",),
+    "shoulders": ("left_shoulder", "right_shoulder"),
+    "hips": ("left_hip", "right_hip"),
+    "knees": ("left_knee", "right_knee"),
+    "feet": ("left_heel", "right_heel", "left_ankle", "right_ankle"),
+}
+
+
+def guides(reference: Photo | None) -> dict[str, float]:
+    """Heights (canonical y, reference frame) of the horizontal guide lines, from the
+    reference's landmarks. They are the same for the whole timeline."""
+    if reference is None or not reference.landmarks:
+        return {}
+    pts = canonical_points(reference.landmarks, reference.width / reference.height)
+    out = {}
+    for name, keys in GUIDE_POINTS.items():
+        if name == "feet":  # heels if visible, else ankles
+            keys = [k for k in keys[:2] if k in pts and pts[k][2] >= MIN_SCORE] or keys[2:]
+        ys = [pts[k][1] for k in keys if k in pts and pts[k][2] >= MIN_SCORE]
+        if ys:
+            out[name] = float(np.mean(ys))
+    return out

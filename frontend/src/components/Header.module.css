@@ -21,6 +21,24 @@
   gap: 6px;
 }
 
+.badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--stage);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.actions [aria-current="page"] {
+  color: var(--text);
+}
+
 @media (max-width: 520px) {
   .header {
     padding: 0 12px;

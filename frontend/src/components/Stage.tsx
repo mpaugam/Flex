@@ -2,6 +2,7 @@ import { useMemo, useRef } from "react";
 
 import { strings } from "../strings";
 import type { Timeline, TimelineItem } from "../types";
+import Guides from "./Guides";
 import styles from "./Stage.module.css";
 
 // Images kept mounted around the current one, so scrubbing never waits for a download or
@@ -14,6 +15,8 @@ interface Props {
   entryId: number | null;
   width: number;
   height: number;
+  showGuides?: boolean;
+  onAdjust?: (photoId: number) => void;
 }
 
 /**
@@ -21,7 +24,15 @@ interface Props {
  * viewBox "0 0 refAspect 1", each photo an <image> of size aspect x 1 placed with the
  * alignment matrix from the API. The browser resamples once, from the display variant.
  */
-export default function Stage({ title, timeline, entryId, width, height }: Props) {
+export default function Stage({
+  title,
+  timeline,
+  entryId,
+  width,
+  height,
+  showGuides,
+  onAdjust,
+}: Props) {
   const items = timeline?.items ?? [];
   const index = items.findIndex((item) => item.entry_id === entryId);
   const current: TimelineItem | undefined = items[index];
@@ -60,6 +71,7 @@ export default function Stage({ title, timeline, entryId, width, height }: Props
               visibility={item === current ? "visible" : "hidden"}
             />
           ))}
+          {showGuides && <Guides guides={timeline.guides} width={refAspect} />}
         </svg>
       )}
       {!current && <span className={styles.empty}>{strings.viewer.noPhoto}</span>}
@@ -69,6 +81,11 @@ export default function Stage({ title, timeline, entryId, width, height }: Props
         {current?.is_reference && <span className="chip">{strings.hints.reference}</span>}
       </figcaption>
       {current && <StatusChip item={current} />}
+      {current && onAdjust && (
+        <button className={`chip ${styles.adjust}`} onClick={() => onAdjust(current.photo_id)}>
+          {strings.adjust.open}
+        </button>
+      )}
     </figure>
   );
 }

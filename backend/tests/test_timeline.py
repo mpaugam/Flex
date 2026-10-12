@@ -255,3 +255,42 @@ def test_timeline_is_private(client, fake):
         body = {"points": {"head": [0.5, 0.5]}} if method == "put" else {}
         assert getattr(client, method)(url, json=body).status_code == 404
     assert client.get("/api/alignment/review").json() == []
+
+
+def test_guides_come_from_the_reference(alice, fake):
+    fake(Similarity())
+    add(alice, "2024-01-01")
+    guides = timeline(alice)["guides"]
+    assert list(guides) == ["head", "shoulders", "hips", "knees", "feet"]
+    assert guides["head"] == pytest.approx(BODY["head"][1], abs=1e-3)
+    assert guides["feet"] == pytest.approx(BODY["left_heel"][1], abs=1e-3)
+    assert guides["head"] < guides["shoulders"] < guides["hips"] < guides["knees"] < guides["feet"]
+
+
+def test_photo_alignment_detail(alice, fake):
+    fake(Similarity(), Similarity(), Similarity(1.1, 0, 0, 0))
+    a = add(alice, "2024-01-01")
+    b = add(alice, "2024-02-01")
+    c = add(alice, "2024-03-01")
+    alice.patch(f"/api/photos/{b['id']}/adjust", json={"dx": 0.02})
+
+    detail = alice.get(f"/api/photos/{c['id']}/alignment").json()
+    assert detail["reference"]["photo_id"] == a["id"]
+    assert detail["previous_adjust"] == {"dx": 0.02, "dy": 0.0, "scale": 1.0, "rot": 0.0}
+    assert detail["adjust"] is None
+    assert detail["is_reference"] is False
+    assert len(detail["landmarks"]) == len(BODY)
+    assert all(len(v) == 3 for v in detail["landmarks"].values())
+    assert detail["auto_matrix"][0] == pytest.approx(1 / 1.1, abs=1e-4)
+    assert set(detail["guides"]) == {"head", "shoulders", "hips", "knees", "feet"}
+
+    ref = alice.get(f"/api/photos/{a['id']}/alignment").json()
+    assert ref["is_reference"] is True
+    assert ref["previous_adjust"] is None
+
+
+def test_photo_alignment_without_landmarks(alice):
+    photo = add(alice, "2024-01-01")
+    detail = alice.get(f"/api/photos/{photo['id']}/alignment").json()
+    assert detail["landmarks"] is None
+    assert detail["auto_matrix"] == pytest.approx([1, 0, 0, 1, 0, 0])

@@ -17,6 +17,7 @@
   --danger: #c2410c;
   --chip-bg: rgb(255 255 255 / 0.86);
   --header-h: 56px;
+  --guide: rgb(47 91 234 / 0.55);
 
   --radius-card: 14px;
   --radius-control: 10px;
@@ -42,6 +43,7 @@
   --warn: #f5b04a;
   --danger: #fb8a5c;
   --chip-bg: rgb(18 21 25 / 0.82);
+  --guide: rgb(109 141 255 / 0.6);
 
   color-scheme: dark;
 }
@@ -62,6 +64,7 @@
     --warn: #f5b04a;
     --danger: #fb8a5c;
     --chip-bg: rgb(18 21 25 / 0.82);
+    --guide: rgb(109 141 255 / 0.6);
 
     color-scheme: dark;
   }

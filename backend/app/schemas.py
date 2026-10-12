@@ -172,6 +172,8 @@ class TimelineOut(BaseModel):
     reference_id: int | None
     reference_is_chosen: bool
     suggested_reference_id: int | None
+    # Horizontal guide lines from the reference (canonical y): head, shoulders, hips, knees, feet.
+    guides: dict[str, float]
     items: list[TimelineItem]
 
 
@@ -198,3 +200,35 @@ class ReviewItem(BaseModel):
     align_reason: str | None
     flags: list[str]
     thumb: str
+
+
+class PhotoReference(BaseModel):
+    photo_id: int
+    taken_on: date
+    aspect: float
+    urls: PhotoUrls
+
+
+class PhotoAlignment(BaseModel):
+    """Everything the adjust dialog needs for one photo."""
+
+    photo_id: int
+    entry_id: int
+    taken_on: date
+    slot: Slot
+    label: str | None
+    aspect: float
+    urls: PhotoUrls
+    # Normalized [x, y, score] per keypoint, and the names corrected by hand.
+    landmarks: dict[str, list[float]] | None
+    edited: list[str]
+    auto_matrix: list[float]  # SVG order, without the manual adjustment
+    adjust: AdjustIn | None
+    previous_adjust: AdjustIn | None  # the previous entry's, for "copy from previous"
+    align_status: AlignStatus
+    align_residual: float | None
+    align_reason: str | None
+    flags: list[str]
+    is_reference: bool
+    reference: PhotoReference | None
+    guides: dict[str, float]

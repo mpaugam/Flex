@@ -86,6 +86,7 @@ export interface Timeline {
   reference_id: number | null;
   reference_is_chosen: boolean;
   suggested_reference_id: number | null;
+  guides: Guides;
   items: TimelineItem[];
 }
 
@@ -106,4 +107,29 @@ export interface ReviewItem {
   align_reason: string | null;
   flags: AlignFlag[];
   thumb: string;
+}
+
+/** Heights (canonical y in the reference frame) of the horizontal guide lines. */
+export type Guides = Partial<Record<"head" | "shoulders" | "hips" | "knees" | "feet", number>>;
+
+export interface PhotoAlignment {
+  photo_id: number;
+  entry_id: number;
+  taken_on: string;
+  slot: Slot;
+  label: string | null;
+  aspect: number;
+  urls: PhotoUrls;
+  landmarks: Record<string, [number, number, number]> | null;
+  edited: string[];
+  auto_matrix: [number, number, number, number, number, number];
+  adjust: Adjust | null;
+  previous_adjust: Adjust | null;
+  align_status: AlignStatus;
+  align_residual: number | null;
+  align_reason: string | null;
+  flags: AlignFlag[];
+  is_reference: boolean;
+  reference: { photo_id: number; taken_on: string; aspect: number; urls: PhotoUrls } | null;
+  guides: Guides;
 }

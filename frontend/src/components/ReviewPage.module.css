@@ -1,0 +1,101 @@
+.page {
+  width: min(1100px, 100%);
+  margin: 0 auto;
+  padding: 24px 20px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.message,
+.empty {
+  margin: 0;
+  padding: 40px 0;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px;
+}
+
+.suggestionText {
+  flex: 1;
+  min-width: 0;
+}
+
+.suggestionText h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.suggestionText p {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+}
+
+.hint {
+  font-size: 12px;
+  color: var(--text-faint) !important;
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  gap: 14px;
+  width: 100%;
+  padding: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--motion);
+}
+
+.item:hover {
+  border-color: var(--text-faint);
+}
+
+.thumb {
+  width: 72px;
+  height: 96px;
+  flex: none;
+  object-fit: cover;
+  border-radius: var(--radius-control);
+  background: var(--stage);
+}
+
+.itemText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.slot {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.reason {
+  font-size: 12px;
+  color: var(--text-muted);
+}

@@ -1,10 +1,32 @@
+import { useEffect, useState } from "react";
+
+import { api } from "../api";
 import { useAuth } from "../auth";
-import { navigate } from "../router";
+import { navigate, usePath } from "../router";
 import { strings } from "../strings";
 import styles from "./Header.module.css";
 
 export default function Header() {
   const { user, signOut } = useAuth();
+  const path = usePath();
+  const [toReview, setToReview] = useState(0);
+
+  // Count of photos that need a look; refreshed on navigation and after changes.
+  useEffect(() => {
+    const refresh = () =>
+      api
+        .review()
+        .then((items) => setToReview(items.length))
+        .catch(() => {});
+    refresh();
+    window.addEventListener("flex:changed", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.removeEventListener("flex:changed", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [path]);
+
   return (
     <header className={styles.header}>
       <a
@@ -18,6 +40,14 @@ export default function Header() {
         {strings.appName}
       </a>
       <nav className={styles.actions}>
+        <button
+          className="btn btn-ghost"
+          aria-current={path === "/review" ? "page" : undefined}
+          onClick={() => navigate("/review")}
+        >
+          {strings.nav.review}
+          {toReview > 0 && <span className={styles.badge}>{toReview}</span>}
+        </button>
         <button className="btn btn-primary" onClick={() => navigate("/add")}>
           <PlusIcon />
           <span className={styles.addLabel}>{strings.nav.add}</span>

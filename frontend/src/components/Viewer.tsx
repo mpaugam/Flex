@@ -7,6 +7,7 @@ import { navigate, useSearch } from "../router";
 import { strings } from "../strings";
 import type { Entry, Slot, Timeline } from "../types";
 import { SLOTS } from "../types";
+import AdjustDialog from "./AdjustDialog";
 import Scrubber from "./Scrubber";
 import Stage from "./Stage";
 import styles from "./Viewer.module.css";
@@ -31,6 +32,8 @@ export default function Viewer() {
   const [timelines, setTimelines] = useState<Record<string, Timeline>>({});
   const [index, setIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [showGuides, setShowGuides] = useState(false);
+  const [adjusting, setAdjusting] = useState<{ photoId: number; title: string } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -128,7 +131,7 @@ export default function Viewer() {
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement;
-      if (target.closest("input, textarea, select, [role='slider']")) return;
+      if (adjusting || target.closest("input, textarea, select, [role='slider']")) return;
       if (event.key === "ArrowUp") select(index + 1);
       else if (event.key === "ArrowDown") select(index - 1);
       else return;
@@ -136,7 +139,7 @@ export default function Viewer() {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [index, select]);
+  }, [index, select, adjusting]);
   const wheel = useRef(0);
   function onWheel(event: React.WheelEvent) {
     wheel.current += event.deltaY;
@@ -172,6 +175,14 @@ export default function Viewer() {
       <section className={styles.main} onWheel={onWheel}>
         <div className={styles.heroRow}>
           <Hero entries={entries} index={index} />
+          <div className={styles.tools}>
+            <button
+              className="btn btn-ghost"
+              aria-pressed={showGuides}
+              onClick={() => setShowGuides((v) => !v)}
+            >
+              {strings.nav.guides}
+            </button>
           {hasBonus && (
             <button
               className="btn btn-ghost"
@@ -183,6 +194,7 @@ export default function Viewer() {
               {strings.viewer.bonusPhotos}
             </button>
           )}
+          </div>
         </div>
         <div ref={area} className={styles.stages}>
           {columns.map((column, i) => (
@@ -193,11 +205,26 @@ export default function Viewer() {
               entryId={entry?.id ?? null}
               width={stageHeight * aspects[i]}
               height={stageHeight}
+              showGuides={showGuides}
+              onAdjust={(photoId) => setAdjusting({ photoId, title: column.title })}
             />
           ))}
         </div>
       </section>
       <Scrubber days={entries.map((e) => e.taken_on)} index={index} onChange={select} />
+      {adjusting && (
+        <AdjustDialog
+          photoId={adjusting.photoId}
+          title={adjusting.title}
+          onClose={(changed) => {
+            setAdjusting(null);
+            if (changed) {
+              load();
+              window.dispatchEvent(new Event("flex:changed"));
+            }
+          }}
+        />
+      )}
     </div>
   );
 }
