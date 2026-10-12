@@ -75,6 +75,16 @@
   cursor: ew-resize;
 }
 
+/* Focusable for the arrow keys: show the ring for keyboard focus only. */
+.stage:focus {
+  outline: none;
+}
+
+.stage:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .backdrop {
   fill: var(--stage);
 }
