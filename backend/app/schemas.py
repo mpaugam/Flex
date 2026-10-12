@@ -232,3 +232,54 @@ class PhotoAlignment(BaseModel):
     is_reference: bool
     reference: PhotoReference | None
     guides: dict[str, float]
+
+
+# --- Archive import ---
+
+
+class ImportItemOut(BaseModel):
+    id: int
+    name: str  # file name inside the archive, without folders
+    status: str  # pending, ready or failed
+    error: str | None
+    aspect: float | None
+    taken_on: date | None  # EXIF capture date
+    urls: PhotoUrls | None
+
+
+class ImportBatchOut(BaseModel):
+    batch: str
+    done: bool  # nothing left to process
+    items: list[ImportItemOut]
+
+
+class ImportBatchSummary(BaseModel):
+    batch: str
+    created_at: datetime
+    total: int
+    ready: int
+
+
+class ImportAssignmentIn(BaseModel):
+    id: int
+    slot: Slot | None  # None: skip this photo
+    taken_on: date | None = None  # overrides the EXIF date
+    bonus_label: str | None = Field(default=None, max_length=BONUS_LABEL_MAX)
+
+
+class ImportCommitIn(BaseModel):
+    assignments: list[ImportAssignmentIn]
+
+
+class ImportConflict(BaseModel):
+    id: int
+    name: str
+    reason: str
+
+
+class ImportCommitOut(BaseModel):
+    created_entries: int
+    updated_entries: int
+    photos: int
+    skipped: int
+    conflicts: list[ImportConflict]

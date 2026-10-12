@@ -2,6 +2,7 @@ import { AuthProvider, useAuth } from "./auth";
 import AddEntry from "./components/AddEntry";
 import AuthScreen from "./components/AuthScreen";
 import Header from "./components/Header";
+import ImportPage from "./components/ImportPage";
 import ReviewPage from "./components/ReviewPage";
 import Viewer from "./components/Viewer";
 import { usePath } from "./router";
@@ -22,7 +23,15 @@ function Shell() {
   return (
     <>
       <Header />
-      {path === "/add" ? <AddEntry /> : path === "/review" ? <ReviewPage /> : <Viewer />}
+      {path === "/add" ? (
+        <AddEntry />
+      ) : path === "/import" ? (
+        <ImportPage />
+      ) : path === "/review" ? (
+        <ReviewPage />
+      ) : (
+        <Viewer />
+      )}
     </>
   );
 }

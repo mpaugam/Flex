@@ -138,6 +138,16 @@ Pose detection is optional at runtime: if the model is missing or fails, store n
 - `POST /api/export/timelapse` (slot, range, format gif or mp4, fps, blur_face) as a background job, with a status endpoint and a cached result. Frames are rendered server side with Pillow by applying the same alignment matrix (use the inverse matrix with `Image.transform` AFFINE, output canvas = reference aspect at a fixed height such as 1080). MP4 needs ffmpeg in the backend image.
 - Share links: `POST`, `GET` and `DELETE /api/shares` (create, list, revoke), and public read-only `GET /api/public/shares/{token}` plus its images (see Security and privacy).
 
+## Archive import (ZIP)
+
+Requested on 2026-10-12, for users who arrive with a photo history.
+
+- `POST /api/imports` (multipart `file`): the archive is streamed to `DATA_DIR/imports/<user_id>/` with a size cap (`MAX_IMPORT_MB`, default 2048), then checked before anything is read: at most `MAX_IMPORT_FILES` photos (default 1000), image extensions only, `__MACOSX` and hidden files ignored, each member under `MAX_UPLOAD_MB`, and a compression ratio above 200 refused (zip bombs). Member names are never used as paths on disk. Every photo is then processed exactly like an upload (EXIF date, metadata stripped, variants) and detected, in a background task; `GET /api/imports/{batch}` is polled.
+- **The user sorts every photo by hand**: the sorting screen shows one photo at a time with four buttons, Front, Back, Side, Extra (keys 1 to 4), plus Skip (0) and Previous. The app never guesses the slot (decided with the user: "it is not for the app to decide"). The date comes from EXIF; without one, the previous photo's date is offered and must be confirmed. One label applies to every Extra photo of the import.
+- `POST /api/imports/{batch}/commit` turns the choices into entries grouped by date. A photo joins an existing entry of that date when its slot is free; otherwise it stays in the import and is reported as a conflict, to be sorted again. The files are moved, not copied (same `file_id`), and the landmarks detected at import are reused. Skipped photos are deleted.
+- Unfinished imports are listed (`GET /api/imports`) and can be resumed (choices are kept in the browser) or discarded (`DELETE /api/imports/{batch}`); they are forgotten after 7 days.
+- The UI says **Extra** for the bonus slot (the user's word); the API and the database keep `bonus`.
+
 ## UI
 
 - **Right side:** vertical timeline scrubber like Google Photos. Ticks proportional to time, month and year labels, draggable thumb that snaps to the nearest entry, click on a tick, keyboard up and down, mouse wheel over the viewer.

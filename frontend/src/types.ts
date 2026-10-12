@@ -133,3 +133,41 @@ export interface PhotoAlignment {
   reference: { photo_id: number; taken_on: string; aspect: number; urls: PhotoUrls } | null;
   guides: Guides;
 }
+
+export interface ImportItem {
+  id: number;
+  name: string;
+  status: "pending" | "ready" | "failed";
+  error: string | null;
+  aspect: number | null;
+  taken_on: string | null;
+  urls: PhotoUrls | null;
+}
+
+export interface ImportBatch {
+  batch: string;
+  done: boolean;
+  items: ImportItem[];
+}
+
+export interface ImportSummary {
+  batch: string;
+  created_at: string;
+  total: number;
+  ready: number;
+}
+
+export interface ImportAssignment {
+  id: number;
+  slot: Slot | null;
+  taken_on?: string | null;
+  bonus_label?: string | null;
+}
+
+export interface ImportResult {
+  created_entries: number;
+  updated_entries: number;
+  photos: number;
+  skipped: number;
+  conflicts: { id: number; name: string; reason: string }[];
+}

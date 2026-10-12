@@ -29,7 +29,7 @@ from app.pose.base import PoseDetector, mirrored_name
 log = logging.getLogger(__name__)
 # Side photos: one visible side, whichever it is, so compare every rigid point.
 ANY_POINTS = tuple(PRIOR)
-_detect_lock = threading.Lock()  # one detection at a time: the model already uses all cores
+detect_lock = threading.Lock()  # one detection at a time: the model already uses all cores
 
 
 @lru_cache
@@ -53,7 +53,7 @@ def detect_photo(db: Session, photo: Photo, user_id: int) -> None:
     if detector is not None:
         path = storage.variant_path(user_id, photo.file_id, "full")
         image = np.asarray(Image.open(io.BytesIO(path.read_bytes())).convert("RGB"))
-        with _detect_lock:
+        with detect_lock:
             result = detector.detect(image)
     photo.landmarks = result.to_json() if result else None
     is_side = photo.slot == Slot.side and photo.landmarks

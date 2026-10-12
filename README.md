@@ -26,6 +26,8 @@ docker compose up -d --build
 
 Open http://localhost:8080. **The first account you create becomes the administrator.** The admin can close registration afterwards.
 
+Already have progress photos? Use **Import** to upload a ZIP of them: you will see each photo and choose Front, Back, Side or Extra, and photos taken the same day become one entry.
+
 ## Configuration
 
 All settings are environment variables, read from `.env` next to `docker-compose.yml`.
@@ -39,6 +41,8 @@ All settings are environment variables, read from `.env` next to `docker-compose
 | `SESSION_DAYS` | `30` | Session lifetime. |
 | `ALLOW_REGISTRATION` | `true` | Default for "registration open". The first account can always register. Once the admin changes it in the app, the app setting wins. |
 | `MAX_UPLOAD_MB` | `25` | Maximum size of one uploaded photo. |
+| `MAX_IMPORT_MB` | `2048` | Maximum size of a ZIP archive imported at once. |
+| `MAX_IMPORT_FILES` | `1000` | Maximum number of photos in one ZIP archive. |
 | `SHARE_LINKS_ENABLED` | `false` | Allow read-only public share links with an expiry. |
 | `PUBLIC_URL` | | Public URL of the app, needed for single sign-on redirects. |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | | Optional OpenID Connect login. Enabled only when all three are set. Redirect URI: `<PUBLIC_URL>/api/auth/oidc/callback`. |

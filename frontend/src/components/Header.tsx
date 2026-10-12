@@ -48,6 +48,13 @@ export default function Header() {
           {strings.nav.review}
           {toReview > 0 && <span className={styles.badge}>{toReview}</span>}
         </button>
+        <button
+          className="btn btn-ghost"
+          aria-current={path === "/import" ? "page" : undefined}
+          onClick={() => navigate("/import")}
+        >
+          {strings.nav.import}
+        </button>
         <button className="btn btn-primary" onClick={() => navigate("/add")}>
           <PlusIcon />
           <span className={styles.addLabel}>{strings.nav.add}</span>

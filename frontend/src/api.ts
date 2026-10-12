@@ -2,6 +2,10 @@ import type {
   Adjust,
   AuthConfig,
   Entry,
+  ImportAssignment,
+  ImportBatch,
+  ImportResult,
+  ImportSummary,
   PhotoAlignment,
   ReviewItem,
   Slot,
@@ -87,6 +91,29 @@ export const api = {
   correctLandmarks: (id: number, points: Record<string, [number, number]>) =>
     request<void>(`/photos/${id}/landmarks`, json("PUT", { points })),
   realign: (id: number) => request<void>(`/photos/${id}/realign`, { method: "POST" }),
+
+  // Archive import
+  imports: () => request<ImportSummary[]>("/imports"),
+  importBatch: (batch: string) => request<ImportBatch>(`/imports/${batch}`),
+  commitImport: (batch: string, assignments: ImportAssignment[]) =>
+    request<ImportResult>(`/imports/${batch}/commit`, json("POST", { assignments })),
+  discardImport: (batch: string) => request<void>(`/imports/${batch}`, { method: "DELETE" }),
+  /** XMLHttpRequest rather than fetch, for the upload progress of a large archive. */
+  uploadArchive: (file: File, onProgress: (fraction: number) => void) =>
+    new Promise<ImportBatch>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "/api/imports");
+      xhr.responseType = "json";
+      xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) resolve(xhr.response);
+        else reject(new ApiError(xhr.status, xhr.response?.detail ?? xhr.statusText));
+      };
+      xhr.onerror = () => reject(new ApiError(0, "Network error"));
+      const form = new FormData();
+      form.append("file", file);
+      xhr.send(form);
+    }),
 };
 
 export type { WeightUnit };

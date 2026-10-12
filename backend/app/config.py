@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     session_days: int = 30
     max_upload_mb: int = 25
+    # Archive import (ZIP of photos to sort): size of the archive and number of photos.
+    max_import_mb: int = 2048
+    max_import_files: int = 1000
     share_links_enabled: bool = False
 
     # Public base URL (for example https://flex.example.org). Only needed for OIDC redirects.
@@ -40,6 +43,10 @@ class Settings(BaseSettings):
     @property
     def photos_dir(self) -> Path:
         return self.data_dir / "photos"
+
+    @property
+    def imports_dir(self) -> Path:
+        return self.data_dir / "imports"
 
     @property
     def oidc_enabled(self) -> bool:

@@ -161,6 +161,34 @@ class Photo(Base):
     entry: Mapped[Entry] = relationship(back_populates="photos")
 
 
+class ImportStatus(enum.StrEnum):
+    pending = "pending"  # extracted from the archive, not processed yet
+    ready = "ready"  # processed (variants stored, detection done), waiting to be sorted
+    failed = "failed"  # not a readable image
+
+
+class ImportItem(Base):
+    """A photo from an uploaded archive, waiting for the user to sort it into a slot (the app
+    never guesses the slot). Committing moves its files to a Photo (same file_id, no copy);
+    discarding deletes them."""
+
+    __tablename__ = "import_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    batch: Mapped[str] = mapped_column(String(36), index=True)
+    position: Mapped[int] = mapped_column(Integer)  # order inside the archive
+    original_name: Mapped[str] = mapped_column(String(255))
+    status: Mapped[ImportStatus] = mapped_column(_enum(ImportStatus), default=ImportStatus.pending)
+    error: Mapped[str | None] = mapped_column(String(255))
+    file_id: Mapped[str | None] = mapped_column(String(36), unique=True)
+    width: Mapped[int | None] = mapped_column(Integer)
+    height: Mapped[int | None] = mapped_column(Integer)
+    exif_taken_at: Mapped[datetime | None] = mapped_column(DateTime)
+    landmarks: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class ShareLink(Base):
     __tablename__ = "share_links"
 
