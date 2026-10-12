@@ -1,0 +1,133 @@
+.card {
+  padding: 6px 14px;
+  flex: none;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 34px;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chevron {
+  display: inline-block;
+  transition: transform var(--motion);
+}
+
+.chevron[data-open="true"] {
+  transform: rotate(90deg);
+}
+
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.segmented button {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: none;
+  color: var(--text-muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.segmented button[aria-pressed="true"] {
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.chart {
+  position: relative;
+  cursor: pointer;
+}
+
+.chart svg {
+  display: block;
+}
+
+.grid {
+  stroke: var(--border);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.tick {
+  fill: var(--text-faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.line {
+  fill: none;
+  stroke: var(--chart);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* Markers carry a ring in the surface colour so they stay legible on the line. */
+.dot {
+  fill: var(--chart);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.dotCurrent {
+  stroke-width: 2.5;
+}
+
+.cursor {
+  stroke: var(--text-faint);
+  stroke-width: 1;
+  stroke-dasharray: none;
+  opacity: 0.5;
+}
+
+.crosshair {
+  stroke: var(--text-muted);
+  stroke-width: 1;
+}
+
+.tooltip {
+  position: absolute;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  font-size: 12px;
+  color: var(--text-muted);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.tooltip strong {
+  color: var(--text);
+  font-size: 13px;
+}
+
+.empty {
+  margin: 6px 0 10px;
+  color: var(--text-faint);
+  font-size: 13px;
+}

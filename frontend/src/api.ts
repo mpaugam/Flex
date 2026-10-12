@@ -58,7 +58,12 @@ export const api = {
   register: (username: string, password: string) =>
     request<{ user: User }>("/auth/register", json("POST", { username, password })),
   logout: () => request<void>("/auth/logout", { method: "POST" }),
-  updateMe: (patch: Partial<Pick<User, "weight_unit" | "show_bonus" | "height_cm">>) =>
+  logoutAll: () => request<void>("/auth/logout-all", { method: "POST" }),
+  changePassword: (current_password: string, new_password: string) =>
+    request<{ user: User }>("/auth/password", json("POST", { current_password, new_password })),
+  updateMe: (
+    patch: Partial<Pick<User, "weight_unit" | "show_bonus" | "height_cm" | "reminder_interval">>,
+  ) =>
     request<User>("/auth/me", json("PATCH", patch)),
 
   // Entries

@@ -10,6 +10,7 @@ import { SLOTS } from "../types";
 import AdjustDialog from "./AdjustDialog";
 import Scrubber from "./Scrubber";
 import Stage from "./Stage";
+import TrendsCard from "./TrendsCard";
 import styles from "./Viewer.module.css";
 
 const GAP = 12;
@@ -210,6 +211,12 @@ export default function Viewer() {
             />
           ))}
         </div>
+        <TrendsCard
+          entries={entries}
+          index={index}
+          unit={user?.weight_unit ?? "kg"}
+          onSelect={select}
+        />
       </section>
       <Scrubber days={entries.map((e) => e.taken_on)} index={index} onChange={select} />
       {adjusting && (

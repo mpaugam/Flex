@@ -7,7 +7,7 @@ import { strings } from "../strings";
 import styles from "./Header.module.css";
 
 export default function Header() {
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
   const path = usePath();
   const [toReview, setToReview] = useState(0);
 
@@ -42,6 +42,13 @@ export default function Header() {
       <nav className={styles.actions}>
         <button
           className="btn btn-ghost"
+          aria-current={path === "/compare" ? "page" : undefined}
+          onClick={() => navigate("/compare")}
+        >
+          {strings.nav.compare}
+        </button>
+        <button
+          className="btn btn-ghost"
           aria-current={path === "/review" ? "page" : undefined}
           onClick={() => navigate("/review")}
         >
@@ -59,8 +66,13 @@ export default function Header() {
           <PlusIcon />
           <span className={styles.addLabel}>{strings.nav.add}</span>
         </button>
-        <button className="btn btn-ghost" onClick={signOut} title={user?.username}>
-          {strings.nav.signOut}
+        <button
+          className="btn btn-ghost"
+          aria-current={path === "/settings" ? "page" : undefined}
+          onClick={() => navigate("/settings")}
+          title={user?.username}
+        >
+          {strings.nav.settings}
         </button>
       </nav>
     </header>

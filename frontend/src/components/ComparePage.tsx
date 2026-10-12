@@ -1,0 +1,263 @@
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+
+import { api } from "../api";
+import { useAuth } from "../auth";
+import { formatDay, formatDelta, formatWeight, kgToUnit } from "../format";
+import { useSearch } from "../router";
+import { strings } from "../strings";
+import type { Slot, Timeline, TimelineItem, TimelineSlot } from "../types";
+import Guides from "./Guides";
+import styles from "./ComparePage.module.css";
+
+type Mode = "wipe" | "blend";
+
+const keyOf = (s: { slot: Slot; label: string | null }) => `${s.slot}:${s.label ?? ""}`;
+
+/** Before/after of one slot: two aligned photos in the reference frame, compared with a
+ * wipe line or an opacity blend. */
+export default function ComparePage() {
+  const { user } = useAuth();
+  const unit = user?.weight_unit ?? "kg";
+  const search = useSearch();
+  const [slots, setSlots] = useState<TimelineSlot[]>([]);
+  const [current, setCurrent] = useState<string | null>(null);
+  const [timeline, setTimeline] = useState<Timeline | null>(null);
+  const [a, setA] = useState<number | null>(null);
+  const [b, setB] = useState<number | null>(null);
+  const [mode, setMode] = useState<Mode>("wipe");
+  const [split, setSplit] = useState(0.5);
+  const [opacity, setOpacity] = useState(0.5);
+  const [showGuides, setShowGuides] = useState(false);
+
+  useEffect(() => {
+    api.timelineSlots().then((list) => {
+      setSlots(list);
+      const wanted = search.get("slot");
+      const first = list.find((s) => s.slot === wanted && s.count > 1) ?? list.find((s) => s.count > 1);
+      if (first) setCurrent(keyOf(first));
+    });
+    // Read the URL once, on arrival.
+  }, []);
+
+  useEffect(() => {
+    const chosen = slots.find((s) => keyOf(s) === current);
+    if (!chosen) return;
+    api.timeline(chosen.slot, chosen.label).then((t) => {
+      setTimeline(t);
+      const entryB = Number(search.get("b"));
+      const bItem = t.items.find((i) => i.entry_id === entryB) ?? t.items[t.items.length - 1];
+      setA(t.items[0]?.photo_id ?? null);
+      setB(bItem?.photo_id ?? null);
+    });
+  }, [current, slots]);
+
+  const itemA = timeline?.items.find((i) => i.photo_id === a);
+  const itemB = timeline?.items.find((i) => i.photo_id === b);
+  const refAspect = timeline?.ref_aspect ?? 0.6;
+
+  return (
+    <main className={styles.page}>
+      <div className={styles.toolbar}>
+        <div className={styles.segmented} role="tablist">
+          {slots
+            .filter((s) => s.count > 1)
+            .map((s) => (
+              <button
+                key={keyOf(s)}
+                role="tab"
+                aria-selected={keyOf(s) === current}
+                className={keyOf(s) === current ? styles.active : ""}
+                onClick={() => setCurrent(keyOf(s))}
+              >
+                {s.slot === "bonus" && s.label ? s.label : strings.slots[s.slot]}
+              </button>
+            ))}
+        </div>
+        <div className={styles.segmented}>
+          {(["wipe", "blend"] as Mode[]).map((m) => (
+            <button key={m} className={mode === m ? styles.active : ""} onClick={() => setMode(m)}>
+              {strings.compare[m]}
+            </button>
+          ))}
+        </div>
+        <button className="btn btn-ghost" aria-pressed={showGuides} onClick={() => setShowGuides((v) => !v)}>
+          {strings.nav.guides}
+        </button>
+      </div>
+
+      {!timeline ? (
+        <p className={styles.message}>
+          {slots.length && !slots.some((s) => s.count > 1) ? strings.compare.needTwo : strings.viewer.loading}
+        </p>
+      ) : (
+        <div className={styles.body}>
+          <Side label={strings.compare.before} items={timeline.items} value={a} onChange={setA} align="left" unit={unit} item={itemA} />
+          <Stage
+            refAspect={refAspect}
+            a={itemA}
+            b={itemB}
+            mode={mode}
+            split={split}
+            opacity={opacity}
+            onSplit={setSplit}
+            guides={showGuides ? timeline.guides : null}
+          />
+          <Side label={strings.compare.after} items={timeline.items} value={b} onChange={setB} align="right" unit={unit} item={itemB} />
+        </div>
+      )}
+
+      {timeline && itemA && itemB && (
+        <div className={styles.footer}>
+          {mode === "blend" ? (
+            <label className={styles.slider}>
+              <span>{strings.compare.blend}</span>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.01}
+                value={opacity}
+                onChange={(e) => setOpacity(Number(e.target.value))}
+              />
+            </label>
+          ) : (
+            <span className={styles.hint}>{strings.compare.wipeHint}</span>
+          )}
+          <Delta a={itemA} b={itemB} unit={unit} />
+        </div>
+      )}
+    </main>
+  );
+}
+
+function Side({
+  label,
+  items,
+  value,
+  onChange,
+  align,
+  unit,
+  item,
+}: {
+  label: string;
+  items: TimelineItem[];
+  value: number | null;
+  onChange: (id: number) => void;
+  align: "left" | "right";
+  unit: "kg" | "lb";
+  item?: TimelineItem;
+}) {
+  return (
+    <div className={`${styles.side} ${align === "right" ? styles.right : ""}`}>
+      <span className="field-label">{label}</span>
+      <select className="input tabular" value={value ?? ""} onChange={(e) => onChange(Number(e.target.value))}>
+        {items.map((i) => (
+          <option key={i.photo_id} value={i.photo_id}>
+            {formatDay(i.taken_on)}
+          </option>
+        ))}
+      </select>
+      {item?.weight_kg != null && (
+        <span className={`${styles.weight} tabular`}>{formatWeight(item.weight_kg, unit)}</span>
+      )}
+    </div>
+  );
+}
+
+function Delta({ a, b, unit }: { a: TimelineItem; b: TimelineItem; unit: "kg" | "lb" }) {
+  const parts: string[] = [];
+  const days = Math.round((Date.parse(b.taken_on) - Date.parse(a.taken_on)) / 86400000);
+  parts.push(`${Math.abs(days)} ${strings.compare.days}`);
+  if (a.weight_kg != null && b.weight_kg != null) {
+    parts.push(formatDelta(kgToUnit(b.weight_kg - a.weight_kg, unit), unit));
+  }
+  if (a.body_fat_pct != null && b.body_fat_pct != null) {
+    parts.push(formatDelta(b.body_fat_pct - a.body_fat_pct, "%"));
+  }
+  return <span className={`${styles.delta} tabular`}>{parts.join(" · ")}</span>;
+}
+
+function Stage({
+  refAspect,
+  a,
+  b,
+  mode,
+  split,
+  opacity,
+  onSplit,
+  guides,
+}: {
+  refAspect: number;
+  a?: TimelineItem;
+  b?: TimelineItem;
+  mode: Mode;
+  split: number;
+  opacity: number;
+  onSplit: (value: number) => void;
+  guides: Timeline["guides"] | null;
+}) {
+  const svg = useRef<SVGSVGElement>(null);
+  const dragging = useRef(false);
+  const clipId = useMemo(() => `wipe-${Math.random().toString(36).slice(2)}`, []);
+
+  function move(event: PointerEvent<SVGSVGElement>) {
+    const box = svg.current?.getBoundingClientRect();
+    if (!box) return;
+    onSplit(Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)));
+  }
+
+  const image = (item: TimelineItem, extra: Record<string, unknown> = {}) => (
+    <image
+      href={item.urls.display}
+      width={item.aspect}
+      height={1}
+      preserveAspectRatio="none"
+      transform={`matrix(${item.matrix.join(" ")})`}
+      {...extra}
+    />
+  );
+
+  const x = split * refAspect;
+  return (
+    <svg
+      ref={svg}
+      className={`${styles.stage} ${mode === "wipe" ? styles.wipe : ""}`}
+      style={{ aspectRatio: refAspect }}
+      viewBox={`0 0 ${refAspect} 1`}
+      tabIndex={0}
+      role="img"
+      aria-label={a && b ? `${formatDay(a.taken_on)} / ${formatDay(b.taken_on)}` : undefined}
+      onPointerDown={(e) => {
+        if (mode !== "wipe") return;
+        dragging.current = true;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        move(e);
+      }}
+      onPointerMove={(e) => dragging.current && move(e)}
+      onPointerUp={() => (dragging.current = false)}
+      onKeyDown={(e) => {
+        if (mode !== "wipe") return;
+        const step = e.shiftKey ? 0.1 : 0.02;
+        if (e.key === "ArrowLeft") onSplit(Math.max(0, split - step));
+        if (e.key === "ArrowRight") onSplit(Math.min(1, split + step));
+      }}
+    >
+      <defs>
+        <clipPath id={clipId}>
+          <rect x={x} y={0} width={refAspect - x} height={1} />
+        </clipPath>
+      </defs>
+      <rect width={refAspect} height={1} className={styles.backdrop} />
+      {a && image(a)}
+      {b && mode === "wipe" && image(b, { clipPath: `url(#${clipId})` })}
+      {b && mode === "blend" && image(b, { opacity })}
+      {guides && <Guides guides={guides} width={refAspect} />}
+      {mode === "wipe" && (
+        <g pointerEvents="none">
+          <line x1={x} x2={x} y1={0} y2={1} stroke="#fff" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+          <circle cx={x} cy={0.5} r={0.018} fill="#fff" stroke="rgb(0 0 0 / 0.25)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+        </g>
+      )}
+    </svg>
+  );
+}

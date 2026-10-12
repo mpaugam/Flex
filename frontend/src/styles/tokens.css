@@ -18,6 +18,7 @@
   --chip-bg: rgb(255 255 255 / 0.86);
   --header-h: 56px;
   --guide: rgb(47 91 234 / 0.55);
+  --chart: #2f5bea;
 
   --radius-card: 14px;
   --radius-control: 10px;
@@ -44,6 +45,8 @@
   --danger: #fb8a5c;
   --chip-bg: rgb(18 21 25 / 0.82);
   --guide: rgb(109 141 255 / 0.6);
+  /* Chart marks: validated against the dark surface (lightness band). */
+  --chart: #6587fb;
 
   color-scheme: dark;
 }
@@ -65,6 +68,7 @@
     --danger: #fb8a5c;
     --chip-bg: rgb(18 21 25 / 0.82);
     --guide: rgb(109 141 255 / 0.6);
+    --chart: #6587fb;
 
     color-scheme: dark;
   }

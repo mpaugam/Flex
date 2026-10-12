@@ -1,0 +1,231 @@
+import { useState, type FormEvent, type ReactNode } from "react";
+
+import { api, ApiError } from "../api";
+import { useAuth } from "../auth";
+import { strings } from "../strings";
+import { getTheme, setTheme, type Theme } from "../theme";
+import type { ReminderInterval, User, WeightUnit } from "../types";
+import styles from "./SettingsPage.module.css";
+
+export default function SettingsPage() {
+  const { user, setUser, signOut } = useAuth();
+  const [theme, setThemeState] = useState<Theme>(getTheme());
+  const [error, setError] = useState<string | null>(null);
+  if (!user) return null;
+
+  async function update(patch: Parameters<typeof api.updateMe>[0]) {
+    setError(null);
+    try {
+      setUser(await api.updateMe(patch));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : strings.errors.generic);
+    }
+  }
+
+  return (
+    <main className={styles.page}>
+      <h1 className={styles.title}>{strings.settings.title}</h1>
+
+      <Section title={strings.settings.display}>
+        <Row label={strings.settings.units}>
+          <Choice<WeightUnit>
+            value={user.weight_unit}
+            options={[
+              ["kg", "kg"],
+              ["lb", "lb"],
+            ]}
+            onChange={(weight_unit) => update({ weight_unit })}
+          />
+        </Row>
+        <Row label={strings.settings.theme}>
+          <Choice<Theme>
+            value={theme}
+            options={[
+              ["system", strings.settings.themeSystem],
+              ["light", strings.settings.themeLight],
+              ["dark", strings.settings.themeDark],
+            ]}
+            onChange={(next) => {
+              setTheme(next);
+              setThemeState(next);
+            }}
+          />
+        </Row>
+      </Section>
+
+      <Section title={strings.settings.profile}>
+        <Row label={strings.settings.height} hint={strings.settings.heightHint}>
+          <HeightInput user={user} onSave={(height_cm) => update({ height_cm })} />
+        </Row>
+        <Row label={strings.settings.reminder} hint={strings.settings.reminderHint}>
+          <select
+            className="input"
+            value={user.reminder_interval}
+            onChange={(e) =>
+              update({ reminder_interval: e.target.value as ReminderInterval })
+            }
+          >
+            {(["weekly", "biweekly", "monthly", "off"] as ReminderInterval[]).map((r) => (
+              <option key={r} value={r}>
+                {strings.settings.reminders[r]}
+              </option>
+            ))}
+          </select>
+        </Row>
+      </Section>
+
+      {user.has_password && (
+        <Section title={strings.settings.password}>
+          <PasswordForm onDone={setUser} />
+        </Section>
+      )}
+
+      <Section title={strings.settings.data}>
+        <Row label={strings.settings.export} hint={strings.settings.exportHint}>
+          <a className="btn" href="/api/export" download>
+            {strings.settings.download}
+          </a>
+        </Row>
+      </Section>
+
+      <Section title={strings.settings.session}>
+        <div className={styles.actions}>
+          <button className="btn" onClick={signOut}>
+            {strings.nav.signOut}
+          </button>
+          <button
+            className="btn btn-ghost"
+            onClick={async () => {
+              await api.logoutAll();
+              await signOut().catch(() => undefined);
+            }}
+          >
+            {strings.settings.signOutAll}
+          </button>
+        </div>
+        <p className="field-hint">
+          {strings.settings.signedInAs} {user.username}
+        </p>
+      </Section>
+
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </main>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className={`card ${styles.section}`}>
+      <h2>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <div className={styles.row}>
+      <div>
+        <div className={styles.label}>{label}</div>
+        {hint && <div className="field-hint">{hint}</div>}
+      </div>
+      <div className={styles.control}>{children}</div>
+    </div>
+  );
+}
+
+function Choice<T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T;
+  options: [T, string][];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div className={styles.segmented} role="radiogroup">
+      {options.map(([v, label]) => (
+        <button key={v} role="radio" aria-checked={v === value} onClick={() => onChange(v)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function HeightInput({ user, onSave }: { user: User; onSave: (cm: number | null) => void }) {
+  const [value, setValue] = useState(user.height_cm != null ? String(user.height_cm) : "");
+  return (
+    <span className="input-group">
+      <input
+        className="input tabular"
+        type="number"
+        inputMode="decimal"
+        min={51}
+        max={271}
+        step={0.5}
+        value={value}
+        placeholder="—"
+        onChange={(e) => setValue(e.target.value)}
+        onBlur={() => onSave(value ? Number(value) : null)}
+      />
+      <span className="input-suffix">cm</span>
+    </span>
+  );
+}
+
+function PasswordForm({ onDone }: { onDone: (user: User) => void }) {
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    try {
+      const { user } = await api.changePassword(current, next);
+      onDone(user);
+      setCurrent("");
+      setNext("");
+      setMessage({ ok: true, text: strings.settings.passwordChanged });
+    } catch (e) {
+      setMessage({ ok: false, text: e instanceof ApiError ? e.message : strings.errors.generic });
+    }
+  }
+
+  return (
+    <form className={styles.password} onSubmit={submit}>
+      <label className="field">
+        <span className="field-label">{strings.settings.currentPassword}</span>
+        <input
+          className="input"
+          type="password"
+          autoComplete="current-password"
+          required
+          value={current}
+          onChange={(e) => setCurrent(e.target.value)}
+        />
+      </label>
+      <label className="field">
+        <span className="field-label">{strings.settings.newPassword}</span>
+        <input
+          className="input"
+          type="password"
+          autoComplete="new-password"
+          minLength={8}
+          required
+          value={next}
+          onChange={(e) => setNext(e.target.value)}
+        />
+      </label>
+      <button className="btn" type="submit">
+        {strings.settings.changePassword}
+      </button>
+      {message && <p className={message.ok ? "field-hint" : "error"}>{message.text}</p>}
+    </form>
+  );
+}

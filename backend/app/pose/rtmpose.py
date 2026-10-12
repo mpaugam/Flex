@@ -16,6 +16,7 @@ Precision measures, each one switchable so the alignment lab can measure it:
   merged with a robust weighted mean. The spread of the estimates is kept per keypoint.
 """
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -77,6 +78,24 @@ TTA_DEFAULT = TTAConfig(
 )
 
 
+def cpu_threads() -> int:
+    """Threads for onnxruntime: FLEX_THREADS if set, else the container's CPU quota, else
+    every core. onnxruntime sizes its pool from the host's cores; under a smaller cgroup
+    quota the extra threads get throttled and inference ran twice as slow in production
+    (9.9 s with 6 threads against 4.8 s with 4, for a 4-CPU quota)."""
+    forced = os.environ.get("FLEX_THREADS")
+    if forced and forced.isdigit() and int(forced) > 0:
+        return int(forced)
+    cores = os.cpu_count() or 1
+    try:
+        quota, period = Path("/sys/fs/cgroup/cpu.max").read_text().split()[:2]
+        if quota != "max":
+            return max(1, min(cores, int(int(quota) / int(period))))
+    except (OSError, ValueError):
+        pass
+    return cores
+
+
 def _session(path: Path):
     import onnxruntime as ort
 
@@ -84,6 +103,7 @@ def _session(path: Path):
     ort.disable_telemetry_events()
     options = ort.SessionOptions()
     options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+    options.intra_op_num_threads = cpu_threads()
     return ort.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])
 
 

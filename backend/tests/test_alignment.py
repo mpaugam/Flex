@@ -292,3 +292,12 @@ def test_robust_mean_ignores_a_stray_estimate():
     mean, spread = robust_mean(values, np.ones(5))
     assert mean == pytest.approx([10.05, 10.0], abs=0.1)
     assert spread < 0.3
+
+
+def test_cpu_threads_follow_the_override_and_the_quota(monkeypatch, tmp_path):
+    from app.pose import rtmpose
+
+    monkeypatch.setenv("FLEX_THREADS", "3")
+    assert rtmpose.cpu_threads() == 3
+    monkeypatch.delenv("FLEX_THREADS")
+    assert 1 <= rtmpose.cpu_threads() <= (__import__("os").cpu_count() or 1)
