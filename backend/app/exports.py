@@ -39,6 +39,7 @@ from app.schemas import LB_PER_KG
 log = logging.getLogger(__name__)
 
 COMPARE_HEIGHT = 1200
+CARD_HEIGHT = 1300  # photo height rendered for an animated card frame
 GIF_HEIGHT = 720
 MP4_HEIGHT = 1080
 KEEP_DAYS = 7
@@ -313,7 +314,24 @@ def social_png(
     target = colour_target_for(db, user, [a, b], look)
     height = 1100 if kind == "story" else 760
     before, after = (aligned_frame(p, reference, user, look, height, target) for p in (a, b))
-    ea, eb = a.entry, b.entry
+    headline, tiles = change_summary(a.entry, b.entry, user)
+    subtitle = f"{day_text(a.entry.taken_on)} – {day_text(b.entry.taken_on)}"
+    card = render.social(
+        before,
+        after,
+        (day_text(a.entry.taken_on), day_text(b.entry.taken_on)),
+        headline,
+        subtitle,
+        tiles,
+        kind,
+    )
+    out = io.BytesIO()
+    card.save(out, "PNG", optimize=True)
+    return out.getvalue()
+
+
+def change_summary(ea: Entry, eb: Entry, user: User) -> tuple[str, list[tuple[str, str]]]:
+    """The headline of a card (the weight change, else the days) and up to three tiles."""
     days = (eb.taken_on - ea.taken_on).days
     lb = user.weight_unit == WeightUnit.lb
     tiles = []
@@ -329,19 +347,7 @@ def social_png(
         tiles.append(("Waist", _signed(change, "in" if lb else "cm")))
     if len(tiles) < 3 and headline.endswith(("kg", "lb")):
         tiles.append(("Days", str(days)))
-    subtitle = f"{day_text(ea.taken_on)} – {day_text(eb.taken_on)}"
-    card = render.social(
-        before,
-        after,
-        (day_text(ea.taken_on), day_text(eb.taken_on)),
-        headline,
-        subtitle,
-        tiles[:3],
-        kind,
-    )
-    out = io.BytesIO()
-    card.save(out, "PNG", optimize=True)
-    return out.getvalue()
+    return headline, tiles[:3]
 
 
 # --- Timelapse jobs ---
@@ -395,7 +401,10 @@ def start_timelapse(
     fmt: str,
     seconds: float,
     look: render.Look,
+    card: str | None = None,
 ) -> Job:
+    """A timelapse video or GIF; with card ("story" or "post"), an animated Instagram card:
+    the photos one after the other in the card's layout."""
     if look.blur_face:
         missing = [p for p in photos if not p.landmarks]
         if missing:
@@ -417,6 +426,8 @@ def start_timelapse(
         # Where the blur goes: a corrected face point must not keep serving the old video.
         "faces": [p.landmarks for p in photos] if look.blur_face else None,
         "gains": None,
+        "card": card,
+        "metrics": [metrics_text(p.entry, user) for p in photos] if card else None,
     }
     target = colour_target_for(db, user, photos, look)
     frame_gains = [gains(p.colour_stats, target) for p in photos]
@@ -451,14 +462,27 @@ def start_timelapse(
         for p, g in zip(photos, frame_gains, strict=True)
     ]
     frame = display_frame(reference or photos[0])
+    header = None
+    if card:
+        headline, _ = change_summary(photos[0].entry, photos[-1].entry, user)
+        span = f"{day_text(photos[0].entry.taken_on)} – {day_text(photos[-1].entry.taken_on)}"
+        header = (card, headline, span)
     threading.Thread(
-        target=_render_timelapse, args=(job, frames, frame, fmt, seconds, look), daemon=True
+        target=_render_timelapse,
+        args=(job, frames, frame, fmt, seconds, look, header),
+        daemon=True,
     ).start()
     return job
 
 
 def _render_timelapse(
-    job: Job, frames: list[dict], frame: tuple, fmt: str, seconds: float, look: render.Look
+    job: Job,
+    frames: list[dict],
+    frame: tuple,
+    fmt: str,
+    seconds: float,
+    look: render.Look,
+    header: tuple[str, str, str] | None = None,
 ):
     from PIL import Image
 
@@ -483,9 +507,20 @@ def _render_timelapse(
                         write_mask(job.user_id, item["file_id"], item["landmarks"])
                     mask = Image.open(mask_path) if mask_path.exists() else None
                 source = render.styled(source, item["landmarks"], look, item["gains"], mask)
-                image = render.render_aligned(source, item["matrix"], frame, height)
-                image = render.caption(image, item["lines"], logo=True)
+                if header:
+                    kind, headline, span = header
+                    image = render.render_aligned(source, item["matrix"], frame, CARD_HEIGHT)
+                    date, metrics = item["lines"]
+                    image = render.social_frame(
+                        image, headline, span, date, metrics, (i + 1, len(frames)), kind
+                    )
+                else:
+                    image = render.render_aligned(source, item["matrix"], frame, height)
+                    image = render.caption(image, item["lines"], logo=True)
                 images.append(image)
+            if header:
+                # Linger on the first and, longer, on the last session.
+                images = [images[0]] * 2 + images[1:] + [images[-1]] * 4
                 job.progress = (i + 1) / (len(frames) + 1)
             if fmt == "gif":
                 images[0].save(

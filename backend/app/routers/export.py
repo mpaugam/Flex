@@ -225,6 +225,8 @@ class TimelapseIn(BaseModel):
     end: date | None = None
     format: Literal["gif", "mp4"] = "mp4"
     seconds: float = Field(default=0.5, ge=0.1, le=5)  # per photo
+    # An animated Instagram card instead of the plain timelapse.
+    card: Literal["story", "post"] | None = None
     blur_face: bool = False
     blur_background: bool = False
     even_colours: bool = False
@@ -260,6 +262,7 @@ def start_timelapse(
         body.format,
         body.seconds,
         Look(body.blur_face, body.blur_background, body.even_colours),
+        body.card,
     )
     return _job_out(job)
 

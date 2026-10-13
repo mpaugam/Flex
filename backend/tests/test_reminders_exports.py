@@ -300,6 +300,28 @@ def test_timelapse(client, fake, fmt):
     assert again.json()["status"] == "done"
 
 
+@pytest.mark.parametrize("card,size", [("story", (1080, 1920)), ("post", (1080, 1350))])
+def test_animated_card(client, fake, card, size):
+    register(client)
+    fake(Similarity(), Similarity(1.02, 0, 0, 0), Similarity(0.98, 0, 0, 0))
+    for day, weight in (("2024-01-01", "80"), ("2024-02-01", "79"), ("2024-03-01", "78")):
+        client.post(
+            "/api/entries", data={"taken_on": day, "weight": weight}, files={"front": jpeg()}
+        )
+    body = {"slot": "front", "format": "gif", "seconds": 0.3, "card": card}
+    job = wait_for(client, client.post("/api/export/timelapse", json=body).json()["id"])
+    assert job["status"] == "done", job
+    gif = Image.open(io.BytesIO(client.get(job["url"]).content))
+    assert gif.size == size
+    # Three sessions; the first lingers twice as long and the last five times.
+    durations = []
+    for k in range(gif.n_frames):
+        gif.seek(k)
+        durations.append(gif.info["duration"])
+    assert durations == [600, 300, 1500]
+    assert client.post("/api/export/timelapse", json={**body, "card": "reel"}).status_code == 422
+
+
 def test_timelapse_validation_and_privacy(client, fake):
     register(client, "alice")
     fake(Similarity())

@@ -451,6 +451,20 @@ def _glow(out: Image.Image, centre: tuple[int, int], radius: int, colour, streng
     out.paste(Image.new("RGB", out.size, colour), (0, 0), layer)
 
 
+@lru_cache
+def _wordmark_night(height: int) -> Image.Image:
+    """The wordmark for dark backgrounds: the blue icon in the light accent, the name white."""
+    mark = _wordmark(height)
+    out = Image.new("RGBA", mark.size, (0, 0, 0, 0))
+    src, dst = mark.load(), out.load()
+    for x in range(mark.width):
+        for y in range(mark.height):
+            r, _, b, a = src[x, y]
+            if a:
+                dst[x, y] = (*(NIGHT_ACCENT if b > r + 40 else NIGHT_TEXT), a)
+    return out
+
+
 def social(
     before: Image.Image,
     after: Image.Image,
@@ -522,13 +536,64 @@ def social(
             draw.text((x + 28, y + 26), label.upper(), fill=NIGHT_MUTED, font=font(24, 700))
             draw.text((x + 28, y + 60), value, fill=NIGHT_TEXT, font=font(46, 800))
         y += tiles_block
-    mid = y + footer_h // 2
-    draw.text((margin, mid), "Flex", fill=NIGHT_TEXT, font=font(38, 800), anchor="lm")
-    draw.text(
-        (width - margin, mid),
-        "Aligned on the skeleton",
-        fill=NIGHT_MUTED,
-        font=font(26, 500),
-        anchor="rm",
+    mark = _wordmark_night(56)
+    out.paste(mark, (width - margin - mark.width, y + (footer_h - mark.height) // 2), mark)
+    return out
+
+
+def social_frame(
+    photo: Image.Image,
+    headline: str,
+    subtitle: str,
+    date: str,
+    metrics: str,
+    step: tuple[int, int],
+    kind: str = "story",
+) -> Image.Image:
+    """One frame of an animated card: the header of the still card, one big aligned photo
+    (the session of this frame), its date and numbers, and a progress bar through the
+    sessions. Every frame has the same layout, so only the body moves."""
+    width, height = SOCIAL_SIZES[kind]
+    story = kind == "story"
+    out = _vertical_gradient((width, height), NIGHT_TOP, NIGHT_BOTTOM)
+    margin = 64
+    safe_top, safe_bottom = (220, 280) if story else (64, 64)
+    headline_size = 112 if story else 84
+    header_h = 46 + round(headline_size * 1.25) + 50
+    under_h, footer_h = 150, 64
+    room_h = height - safe_top - safe_bottom - header_h - 48 - under_h - footer_h
+    scale = min((width - 2 * margin) / photo.width, room_h / photo.height)
+    image = photo.resize(
+        (round(photo.width * scale), round(photo.height * scale)), Image.Resampling.LANCZOS
     )
+    y = (
+        safe_top
+        + (height - safe_top - safe_bottom - (header_h + 48 + image.height + under_h + footer_h))
+        // 2
+    )
+    _glow(out, (width // 2, y + header_h + 48 + image.height // 2), int(width * 0.45), ACCENT, 70)
+    draw = ImageDraw.Draw(out)
+    draw.text((margin, y), "MY PROGRESS", fill=NIGHT_ACCENT, font=font(30, 700))
+    draw.text((margin, y + 46), headline, fill=NIGHT_TEXT, font=font(headline_size, 800))
+    draw.text((margin, y + header_h - 50), subtitle, fill=NIGHT_MUTED, font=font(34, 500))
+    y += header_h + 48
+    x = (width - image.width) // 2
+    out.paste(image, (x, y), _rounded(image, 36))
+    y += image.height + 34
+    # The session's date and numbers, then where it is in the series.
+    draw.text((margin, y), date, fill=NIGHT_TEXT, font=font(44, 700))
+    if metrics:
+        draw.text(
+            (width - margin, y + 8), metrics, fill=NIGHT_MUTED, font=font(32, 600), anchor="ra"
+        )
+    bar_y = y + 84
+    done, total = step
+    draw.rounded_rectangle((margin, bar_y, width - margin, bar_y + 8), 4, fill=NIGHT_CARD)
+    filled = margin + (width - 2 * margin) * (done / max(1, total))
+    draw.rounded_rectangle(
+        (margin, bar_y, max(margin + 8, filled), bar_y + 8), 4, fill=NIGHT_ACCENT
+    )
+    y = bar_y + under_h - 84
+    mark = _wordmark_night(56)
+    out.paste(mark, (width - margin - mark.width, y + (footer_h - mark.height) // 2), mark)
     return out

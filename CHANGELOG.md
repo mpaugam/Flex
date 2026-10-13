@@ -9,6 +9,10 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 ### Added
 - Android: **full-screen photo** from a button on the photo: the aligned photo edge to edge, the date, weight and body fat over it, the time control at the bottom; zoom and tap navigation work there too.
 - Android: **theme choice** in Settings (System, Light, Dark), like the web app.
+- **Animated Instagram cards**: the timelapse can render as a story or post card (`card` on `POST /api/export/timelapse`): one big photo going through every session between the two dates, with its date, numbers and a progress bar, lingering on the first and last. MP4 for Instagram.
+
+### Changed
+- Instagram cards end with the Flex logo at the bottom right instead of a tagline.
 
 ## [0.9.1] - 2026-10-13
 
