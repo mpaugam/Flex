@@ -10,6 +10,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import app.flex.mobile.ui.capture.CaptureScreen
+import app.flex.mobile.ui.compare.CompareScreen
 import app.flex.mobile.ui.login.LoginScreen
 import app.flex.mobile.ui.settings.SettingsScreen
 import app.flex.mobile.ui.theme.FlexTheme
@@ -49,8 +50,12 @@ class MainActivity : ComponentActivity() {
                             TimelineScreen(
                                 container,
                                 onCapture = { nav.navigate("capture") },
+                                onCompare = { nav.navigate("compare") },
                                 onSettings = { nav.navigate("settings") },
                             )
+                        }
+                        composable("compare") {
+                            CompareScreen(container, onBack = { nav.popBackStack() })
                         }
                         composable("capture") {
                             CaptureScreen(container, onDone = { nav.popBackStack() })

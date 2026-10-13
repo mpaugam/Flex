@@ -51,7 +51,7 @@ fun formatDay(day: String): String = LocalDate.parse(day).format(DAY)
 
 /** One slot at a time (tabs, or swipe), the aligned photo, a scrubber over the dates. */
 @Composable
-fun TimelineScreen(container: AppContainer, onCapture: () -> Unit, onSettings: () -> Unit) {
+fun TimelineScreen(container: AppContainer, onCapture: () -> Unit, onCompare: () -> Unit, onSettings: () -> Unit) {
     var slots by remember { mutableStateOf<List<TimelineSlot>>(emptyList()) }
     var slotIndex by remember { mutableIntStateOf(0) }
     var timeline by remember { mutableStateOf<Timeline?>(null) }
@@ -188,6 +188,7 @@ fun TimelineScreen(container: AppContainer, onCapture: () -> Unit, onSettings: (
                 }
                 Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = ghost, onClick = { ghost = !ghost }, label = { Text("Ghost") })
+                    FilterChip(selected = false, onClick = onCompare, label = { Text("Compare") })
                 }
             }
         }
