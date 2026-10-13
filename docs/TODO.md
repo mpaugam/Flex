@@ -12,7 +12,7 @@ What is next, most useful first. What is done is described in the README, `docs/
    - the Health Connect import;
    - the reminders;
    - backup to Google Drive and restore.
-2. **Android release signing.** Create the release keystore, keep it safe (updates need the same key), and add its four secrets to the repository (see `mobile/README.md`), so releases carry a signed APK instead of a debug build. Then a version check against the server, so the app can say when an update is out.
+2. **Android distribution.** Releases are signed with the release key (set up 2026-10-13). Next: an "Install the Android app" section in the README (Obtainium tracking the GitHub releases), and a version check against the server so the app can say when an update is out. Google's developer verification (global in 2027) may add an "advanced flow" step for installs outside the Play Store; revisit then (F-Droid is the free alternative to the Play Store).
 3. **Try the email setup on a real mail provider**: reset link and reminder delivered, not in spam (SPF and DKIM of the sender domain are the operator's).
 4. **Make the repository public**: last look at the history and the README, enable private vulnerability reporting (`SECURITY.md`), check the first release workflow run (images on GitHub Container Registry set to public, APK attached).
 5. **Android: framing hints right after an upload.** Poll the timeline until detection has run, then show the hints of each new photo.
