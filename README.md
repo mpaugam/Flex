@@ -13,7 +13,9 @@ Each entry holds up to four photos (front, back, side and one extra pose), a wei
 - **Adjust dialog**: move, scale and rotate by hand against a ghost of the reference, flicker toggle, or drag the detected joints to fix a misdetection and let the alignment recompute.
 - **Compare** two dates with a wipe or blend, and **export** a before/after image, a contact sheet of any dates, a timelapse (GIF or MP4, time per photo of your choice) or a read-only share link with an expiry, each with an optional face blur.
 - **Import a ZIP** of an existing photo history: you see each photo and choose Front, Back, Side or Extra; photos of the same day become one entry.
-- Add or replace a single photo, or a session's weight, straight from the viewer.
+- Add or replace a single photo, or a session's weight, body fat and tape measurements (waist, chest, arm, thigh), straight from the viewer. Mark training **phases** (bulk, cut, maintain, recovery): they show on the timeline and in the trends.
+- **Framing check**: each photo says how it was shot compared with the reference (farther, closer, tilted, off-centre, feet cut), so the next session is better. A **ghost** of the previous photo and a **difference** mode in Compare show what changed.
+- **Year in review** image, contact sheets of any dates, timelapses with the Flex wordmark.
 - **Export all your data** (ZIP of photos and a CSV of entries), photo reminders (a bell in the header), kg or lb, light and dark themes, an admin screen (registration, accounts), optional single sign-on (OIDC).
 
 ## Principles
@@ -55,6 +57,7 @@ All settings are environment variables, read from `.env` next to `docker-compose
 | `MAX_IMPORT_MB` | `2048` | Maximum size of a ZIP archive imported at once. |
 | `MAX_IMPORT_FILES` | `1000` | Maximum number of photos in one ZIP archive. |
 | `SHARE_LINKS_ENABLED` | `false` | Allow read-only public share links with an expiry. |
+| `BACKUP_KEEP` | `7` | Daily database snapshots kept in the data folder (`backups/`). `0` turns them off. |
 | `FLEX_THREADS` | CPU quota | Threads used by pose detection. By default, the container's CPU limit (`cpus:`), else every core. |
 | `PUBLIC_URL` | | Public URL of the app, needed for single sign-on redirects. |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | | Optional OpenID Connect login. Enabled only when all three are set. Redirect URI: `<PUBLIC_URL>/api/auth/oidc/callback`. |
@@ -86,7 +89,7 @@ Alignment fixes position, scale and tilt, but it cannot fix a change of perspect
 
 ## Backup and restore
 
-All data (database and photos) lives in `/data` inside the backend container: the `flex-data` Docker volume with the default compose file. There is no built-in backup job.
+All data (database and photos) lives in `/data` inside the backend container: the `flex-data` Docker volume with the default compose file. Every day Flex writes a consistent snapshot of the database in `/data/backups/` (the last `BACKUP_KEEP` are kept), so a plain copy of the data folder, even while the app runs, always holds a good database; listed on the Admin page. Copying the folder elsewhere is up to you.
 
 - **Consistent copy:** stop the stack, copy the volume, start it again:
   ```sh

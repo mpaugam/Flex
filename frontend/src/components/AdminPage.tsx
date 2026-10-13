@@ -11,13 +11,19 @@ export default function AdminPage() {
   const { user } = useAuth();
   const [open, setOpen] = useState<boolean | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
+  const [backups, setBackups] = useState<{ name: string; size: number }[]>([]);
   const [confirming, setConfirming] = useState<AdminUser | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const [settings, list] = await Promise.all([api.adminSettings(), api.adminUsers()]);
+    const [settings, list, snapshots] = await Promise.all([
+      api.adminSettings(),
+      api.adminUsers(),
+      api.adminBackups(),
+    ]);
     setOpen(settings.registration_open);
     setUsers(list);
+    setBackups(snapshots);
   }, []);
 
   useEffect(() => {
@@ -103,6 +109,18 @@ export default function AdminPage() {
         {confirming && (
           <p className="error">{strings.admin.confirm.replace("{name}", confirming.username)}</p>
         )}
+      </section>
+
+      <section className={`card ${styles.section}`}>
+        <h2>{strings.admin.backups}</h2>
+        <div className="field-hint">{strings.admin.backupsHint}</div>
+        {backups.length === 0 && <p className="field-hint">{strings.admin.noBackups}</p>}
+        {backups.map((b) => (
+          <div key={b.name} className={styles.row}>
+            <span className="tabular">{b.name}</span>
+            <span className="field-hint tabular">{(b.size / 1024 / 1024).toFixed(1)} MB</span>
+          </div>
+        ))}
       </section>
 
       {error && (

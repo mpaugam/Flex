@@ -195,6 +195,18 @@ Sober, clean, modern. The photos are the content, the interface stays out of the
 - **Photos:** displayed on a plain white or very light gray stage with rounded corners, no frames. Keep the same stage size for every photo so alignment changes are what the eye sees.
 - **Icon:** Lucide "biceps-flexed" as logo and favicon.
 
+## Tracking and analysis (0.8)
+
+- **Tape measurements** on entries (waist, chest, arm, thigh), stored in cm, shown in cm with kg and in inches with lb. Edited with weight and body fat in the viewer; in Trends and the CSV export.
+- **Phases** (bulk, cut, maintain, recovery): an entry can start one, which runs until the next start. A chip beside the date, bands beside the scrubber rail and behind the Trends chart.
+- **Framing hints** per timeline item (`framing: [{code, value}]`, `app/alignment/framing.py`), against the reference: farther or closer (scale beyond 10%), tilted (beyond 3 degrees), left or right (hips beyond 8% of the width), proportions (stretch beyond 8%), head or feet at the edge. Shown under the date for the current entry.
+- **Ghost** (viewer): the previous photo of each timeline at 35% over the current one. **Difference** (compare): the second photo with `mix-blend-mode: difference`.
+- **Reminder**: `usual_hour` from the capture times of the last photos (median, when most are within two hours of it).
+- **Import**: a photo without EXIF date takes the date written in its file or folder name.
+- **Year in review**: `GET /api/export/recap.png?year=&slot=` (first and last photo of the year, sessions, changes, weight curve, wordmark). Contact sheets can be shared (`photo_ids` on a compare share link).
+- **Database snapshots**: daily SQLite online backup in `DATA_DIR/backups`, `BACKUP_KEEP` kept, listed for the admin.
+- Not done on purpose: body measurements estimated from landmarks and height. Joint centres give skeletal distances, which do not change with muscle or fat.
+
 ## Security and privacy
 
 - Body photos are sensitive: self-hosted only, no third-party calls, no analytics.

@@ -1,8 +1,8 @@
 # TODO
 
-State on 2026-10-13. The `0.8.0` work below is committed but not yet released (versions still say 0.7.1).
+State on 2026-10-13. 0.8.0 is committed, checked in the browser, not yet deployed.
 
-## Done in this batch (committed, needs a browser check)
+## Done in 0.8.0
 
 **Backend (tested, 156 tests pass):**
 - Tape measurements (waist, chest, arm, thigh, in cm) and phases (bulk, cut, maintain, recovery) on entries, through one Alembic migration.
@@ -13,7 +13,7 @@ State on 2026-10-13. The `0.8.0` work below is committed but not yet released (v
 - Year in review image: `GET /api/export/recap.png`.
 - Contact sheet share links: `POST /api/shares` with `photo_ids`.
 
-**Frontend (typechecks and builds, NOT yet checked in a browser):**
+**Frontend (checked in the browser, no console error):**
 - New `Hero.tsx`:
   - phase chip next to the date;
   - measurements in the metrics line;
@@ -29,26 +29,11 @@ State on 2026-10-13. The `0.8.0` work below is committed but not yet released (v
 
 ## Next steps
 
-1. **Browser check of everything above.** Use the `ui-checker` agent, or the Playwright scripts in the session scratchpad, which don't survive the session, so rewrite them if needed. Check in particular:
-   - the hero edit form layout (4-column grid);
-   - the phase chip inside the h1;
-   - the framing line wording;
-   - the difference mode;
-   - the recap image layout (`render.recap`).
-2. Admin page: list `GET /api/admin/backups`. The API helper `api.adminBackups` exists; the UI does not.
-3. Docs:
-   - README: features list, `BACKUP_KEEP` env var, backups paragraph;
-   - SPEC: measurements, phases, framing, recap, backups, difference, ghost;
-   - `.env.example`: `BACKUP_KEEP`.
-4. Bump to 0.8.0 (`backend/app/__init__.py`, `backend/pyproject.toml`, `frontend/package.json`) and commit.
-5. Deploy:
-   - smoke-test the backend image locally first: `MSYS_NO_PATHCONV=1 docker run -d -e DATA_DIR=/tmp/data flex-backend:X`, then `/api/health`;
-   - check `.sh` files and Dockerfiles have no CRLF;
-   - then run `scripts/deploy.ps1 -Stage`; the user types the sudo command.
-6. **Design pass** (asked by the user: "still looking a bit cheap"):
+1. Deploy 0.8.0 (after 0.7.1 is running): smoke-test the backend image locally, check no CRLF in `.sh`, Dockerfiles, templates; `scripts/deploy.ps1 -Stage`; the user types the sudo command.
+2. **Design pass** (asked by the user: "still looking a bit cheap"):
    - run a design and UI review agent on the running app (screenshots in light and dark);
    - apply its improvements without asking: typography scale, spacing rhythm, header, cards, empty states, dialogs, buttons and chips consistency, photo stage framing, the compare page.
-7. Mobile app: follow `docs/MOBILE.md`.
+3. Mobile app: follow `docs/MOBILE.md`.
 
 ## Production
 

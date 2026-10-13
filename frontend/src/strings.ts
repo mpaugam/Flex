@@ -275,6 +275,10 @@ export const strings = {
     confirmButton: "Delete for good",
     cancel: "Cancel",
     since: "since",
+    backups: "Database snapshots",
+    backupsHint:
+      "A consistent copy of the database is written every day in the data folder (backups/), so a plain copy of that folder is always a good backup. Photos are plain files next to it.",
+    noBackups: "No snapshot yet: the first one is written a minute after the app starts.",
   },
 
   exportMenu: {
@@ -313,7 +317,7 @@ export const strings = {
     tilted: "phone tilted {v}°",
     left: "{v}% further left in the frame",
     right: "{v}% further right in the frame",
-    proportions: "camera height or angle differs ({v}% stretch)",
+    proportions: "camera height or angle differs",
     head_edge: "head touches the top edge",
     feet_edge: "feet touch the bottom edge",
   },
