@@ -6,6 +6,12 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 ## [Unreleased]
 
+### Added
+- **Instagram cards**: a before/after card sized for a story (9:16) or a post (4:5), dark, with the change in big type, both aligned photos and the weight, body fat and waist changes. In the web export menu (`GET /api/export/social.png`).
+
+### Changed
+- Android: the timeline's bottom is a time control with the first and last dates and an action bar (Overlay, Compare, camera); the whole app uses Flex's blue in light and dark.
+
 ## [0.9.0] - 2026-10-13
 
 ### Added
