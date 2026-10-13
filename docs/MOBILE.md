@@ -1,63 +1,87 @@
-# Mobile app plan (first pass)
+# Android app
 
-A real native Android app, a thin client of the existing API, reached over Tailscale. The web app stays desktop first.
+A native Android client of the Flex API, in `mobile/`. The web app stays desktop first; the phone gets the things a browser does badly: a camera with a ghost of the reference, a level, local reminders, and weight from Health Connect.
+
+How to build and install it: [`mobile/README.md`](../mobile/README.md).
 
 ## Stack
 
-Same as the maintainer's other apps:
 - Kotlin, Jetpack Compose, Material 3.
 - Retrofit 3, Moshi, OkHttp 5.
-- MVVM with manual dependency injection (an `AppContainer`), no local database (thin client).
-- WorkManager for reminders. minSdk 28, targetSdk 35.
-- CameraX for capture.
+- CameraX, WorkManager, Health Connect.
+- MVVM-style screens with manual dependency injection: one `AppContainer`, built in `FlexApp`.
+- No local database: it is a thin client of the server.
+- minSdk 28 (Android 9), targetSdk 35.
 
-It lives in `mobile/` in this repo. Public repo rules apply:
-- Signing secrets go in a git-ignored `mobile/keystore.properties`, never in `build.gradle.kts`.
-- No server address in the code. The user types it on first launch.
+The repo is public, so:
+- release signing secrets live in a git-ignored `mobile/keystore.properties`, never in `build.gradle.kts`;
+- no server address is in the code: the user types it at first launch.
 
-## Network: Tailscale
+## Network
 
-- The phone and the server are on the same tailnet. On the server, `tailscale serve --bg --https=443 http://127.0.0.1:<flex port>` publishes Flex at `https://<host>.<tailnet>.ts.net` with a valid certificate. Only tailnet devices can reach it; nothing is exposed to the internet.
-- HTTPS everywhere, so no cleartext exception. Set `COOKIE_SECURE=true` when Flex is used only through that URL.
-- The app's settings screen holds the server URL, with a "Test connection" button that calls `/api/health` and checks the version.
+The app talks to the user's own server, normally through Tailscale.
 
-## Auth
+- `https://` addresses and Tailscale addresses (`100.64.0.0/10`, `*.ts.net`) are encrypted on any network.
+- A home address over plain HTTP (`http://192.168.x.x:port`, `10.x`, `172.16-31.x`) works at home, and away through Tailscale subnet routes.
+  - The app accepts it in the foreground.
+  - Background work (Health Connect sync, reminders) runs only while a VPN is active, so the token is never sent in clear on someone else's network that happens to use the same address range.
+- Any other plain HTTP address shows a warning: photos would travel unencrypted.
 
-- `POST /api/auth/login` with `{"token": true}` returns the JWT. It is kept in EncryptedSharedPreferences and sent as `Authorization: Bearer`. The API already accepts it.
-- 401 sends the user back to the login screen. "Sign out everywhere" (token_version) also logs the phone out.
+Cleartext is allowed by the manifest so that home addresses work. The app's checks above decide when it is used.
 
-## First-pass screens
+## Authentication
 
-1. **Login + server URL.**
-2. **Timeline:**
-   - one slot at a time, with Front, Back, Side and Extra tabs and a swipe to change slot;
-   - a vertical scrubber on the right, same markers and phase bands as on the web;
-   - photos drawn with the API matrix (Compose `graphicsLayer` / `Matrix` on the display variant), so they are aligned exactly as on the web.
-3. **Capture (the reason for a native app):**
-   - CameraX preview with the slot's reference photo as a ghost overlay (adjustable opacity), reusing the timeline matrix and frame;
-   - a level indicator from the rotation vector sensor; the shutter is enabled only when the phone is level within about 2°;
-   - self-timer (3 or 10 s), front or back camera;
-   - shoot front, back, side and extra in a row, then one upload: `POST /api/entries` multipart, with the date from the capture;
-   - after upload, poll the timeline and show the framing hints (`items[].framing`) for each photo.
-4. **Add weight and measurements** of the current session (`PATCH /api/entries/{id}`).
-5. **Compare** two dates with a wipe.
-6. **Settings:** server, units (from `/api/auth/me`), reminder interval, sign out.
+- `POST /api/auth/login` with `{"username", "password", "return_token": true}` returns the JWT, sent as `Authorization: Bearer` afterwards.
+- The token is encrypted with an AES key that never leaves the Android Keystore. App data is excluded from cloud backups and device transfers (`res/xml/data_extraction_rules.xml`), so it is set again on a new phone. The password is never stored.
+- A 401 (expired token, password changed, "sign out everywhere") clears the token and returns to the sign-in screen.
 
-## Reminders
+## Screens
 
-WorkManager, daily: call `/api/reminders/status`. When `due`, send a local notification "Time for a new photo session", using `usual_hour` to fire around the usual time. No push server needed.
+**Sign in**
+- The server address and the account.
+- Warns about plain HTTP outside a home or Tailscale address.
 
-## Later
+**Timeline**
+- One slot at a time: tabs, or swipe.
+- Each photo is drawn with the alignment matrix and display frame from `/api/timeline`, exactly as on the web.
+- A slider over the dates, and "Overlay previous session" (ghost).
+- The framing hints of the photo.
+- The session's weight, body fat and waist, with an edit dialog (all tape measurements). Values are in the user's units: kg and cm, or lb and in. Only the fields that changed are sent.
+- Avatar menu: Settings, Sign out.
 
-- Offline queue for uploads made without network.
-- A home-screen widget showing the last photo and the days since.
-- Share sheet ("share to Flex" from the gallery).
+**New session (camera)**
+- The slot's reference photo as a ghost, with adjustable opacity. Without a reference yet, a generic silhouette with head and feet lines.
+- A level from the gravity sensor: green when the phone is upright and straight. It warns but never blocks the shutter.
+- Timer: none, 3 or 10 s. Back or front camera.
+- Front, Back, Side and Extra in a row, then one upload dated today.
+- Each shot is also copied to `Pictures/Flex/<date>/` before the upload, unless turned off in Settings. A failed upload loses nothing.
+- A retry after a failure puts the photos into the session if the first attempt reached the server, instead of creating a second one.
 
-## API needs (already there unless noted)
+**Compare**
+- Before and after of one slot, with a wipe line to drag.
 
-- Login with `token: true`, Bearer auth, `/api/auth/me`.
-- `/api/timeline/slots` and `/api/timeline` (matrix, frame, framing hints).
-- `POST /api/entries`, `PUT /api/entries/{id}/photos/{slot}`, `PATCH /api/entries/{id}`.
-- `/api/photos/{id}/img`.
-- `/api/reminders/status`.
-- To add: a small `GET /api/version` compatibility check (or reuse `/api/health`).
+**Settings**
+- Server and version, account, app version.
+- Health Connect import.
+- The gallery copy switch, with a note about cloud photo backups.
+
+## Background work
+
+**Reminders** (`ReminderWorker`)
+- Checks `/api/reminders/status` every few hours.
+- Posts one local notification a day when a session is due, not before the hour the user usually shoots at (`usual_hour`).
+- No push server.
+
+**Health Connect** (`HealthSync`, `HealthSyncWorker`)
+- Reads weight and body fat, with permission, and fills the sessions that have none: the reading of the same day, else the closest within 2 days.
+- Values typed in Flex are never overwritten. Readings the server would refuse are skipped.
+- It runs every time the app opens, and twice a day in the background when the background-read permission is granted.
+- It also asks for history access: without it, Health Connect only shares the last 30 days.
+
+## Next
+
+- Release signing and a versioned APK, possibly served by the Flex server for updates.
+- Framing hints right after an upload, once detection has run.
+- An offline queue for uploads made without network.
+- A home-screen widget (last photo, days since).
+- "Share to Flex" from the gallery.

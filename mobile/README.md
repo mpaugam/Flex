@@ -1,8 +1,6 @@
 # Flex for Android
 
-A native client of the Flex API, reached over Tailscale. The plan and the next steps are in `../docs/MOBILE.md`.
-
-Stack: Kotlin, Jetpack Compose, Material 3, Retrofit, Moshi, OkHttp, CameraX. minSdk 28.
+The native client of Flex: camera with a ghost of the reference, timeline, compare, weight and measurements, Health Connect import and reminders. Design and behaviour: [`docs/MOBILE.md`](../docs/MOBILE.md).
 
 ## Build
 
@@ -12,29 +10,23 @@ Requirements: Android Studio (or its bundled JDK) and the Android SDK 36.
 cd mobile
 # local.properties (git ignored): sdk.dir=<path to the Android SDK>
 ./gradlew assembleDebug    # app/build/outputs/apk/debug/Flex-<version>-debug.apk
-./gradlew assembleRelease  # signed if keystore.properties exists (git ignored)
+./gradlew assembleRelease  # signed when keystore.properties exists
 ```
 
-`keystore.properties` holds `storeFile`, `storePassword`, `keyAlias` and `keyPassword`. Never commit it or the keystore.
+For a signed release, create `mobile/keystore.properties` (git ignored) with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`. Never commit it or the keystore.
 
 ## First launch
 
-1. Install Tailscale on the phone and join the same tailnet as the server.
-2. In Flex, type the server address:
-   - `http://100.x.y.z:<port>`: the server's Tailscale IP. The traffic is encrypted by WireGuard.
-   - or `https://<host>.<tailnet>.ts.net`: run `tailscale serve` on the server.
-3. Sign in with your Flex account. The app keeps a session token, never the password.
+1. Install Tailscale on the phone and join the tailnet of the server. At home on the same Wi-Fi, this is optional.
+2. In Flex, type the server address. Any of these works:
+   - its home address, for example `http://192.168.1.10:8080`, reached through Tailscale subnet routes when away;
+   - its Tailscale address, `http://100.x.y.z:8080`;
+   - `https://<host>.<tailnet>.ts.net` if you use `tailscale serve`.
+3. Sign in with your Flex account. The app keeps an encrypted session token, never the password.
+4. Optional: **Settings → Import from Health Connect** to fill weight and body fat from your scale. After that, the sync runs on its own.
 
-## Screens (0.1)
+## Privacy notes
 
-- **Timeline:**
-  - one slot at a time (tabs or swipe), each photo aligned exactly as on the web;
-  - a slider over the dates;
-  - Ghost, to overlay the previous photo;
-  - the framing hints.
-- **New session:**
-  - the camera, with the slot's reference photo as an adjustable ghost;
-  - a level that turns green when the phone is straight;
-  - timer (3 or 10 s), front or back camera;
-  - Front, Back, Side and Extra in a row, then one upload dated today.
-- **Settings:** server, version, account, sign out.
+- **Gallery copies.** Shots are copied to `Pictures/Flex/<date>/` before the upload, so a failed upload loses nothing. If a cloud photo backup (Google Photos, for example) backs up that folder, exclude it there, or turn the copy off in Settings.
+- **Background work.** The Health Connect sync and the reminders only contact the server over HTTPS, a Tailscale address, or a home address while a VPN is on.
+- **Health Connect access** is read-only, and limited to weight and body fat.

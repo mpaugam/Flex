@@ -1,33 +1,68 @@
 # Flex
 
-Self-hosted, multi-user web app to track body changes with photos.
+Self-hosted, multi-user app to track body changes with photos.
 
-Each entry holds up to four photos (front, back, side and one extra pose), a weight, an optional body fat percentage and a date. Photos are aligned automatically on the skeleton (head, shoulders, hips, knees, feet), so scrubbing through the timeline shows only the body changing, not the camera.
+Each session holds up to four photos (front, back, side and one extra pose), with an optional weight, body fat, tape measurements and training phase. Photos are aligned automatically on the skeleton, so scrolling through the timeline shows only the body changing, not the camera.
 
-> **Status: beta, desktop first.** Everything below works and is used on real photo histories. The phone layout is basic for now, and there is no installable app (PWA) yet.
+There are two clients: a web app (desktop first) and a native Android app (`mobile/`) that reaches your server over Tailscale.
+
+> **Status: beta.** Used daily on real photo histories. Expect rough edges, especially in the Android app.
 
 ## Features
 
-- **Timeline viewer**: the four slots side by side, all panels the same size with the body at the same place, a Google Photos style scrubber, keyboard and mouse wheel navigation, optional guide lines (head, shoulders, hips, knees, feet), weight and body fat trends.
-- **Automatic alignment** with a quality status per photo (Aligned, Check alignment, Adjusted by hand) and a **review page** for the photos that need a look, which also suggests the best reference photo.
-- **Adjust dialog**: move, scale and rotate by hand against a ghost of the reference, flicker toggle, or drag the detected joints to fix a misdetection and let the alignment recompute.
-- **Compare** two dates with a wipe or blend, and **export** a before/after image, a contact sheet of any dates, a timelapse (GIF or MP4, time per photo of your choice) or a read-only share link with an expiry, each with an optional face blur.
-- **Import a ZIP** of an existing photo history: you see each photo and choose Front, Back, Side or Extra; photos of the same day become one entry.
-- Add or replace a single photo, or a session's weight, body fat and tape measurements (waist, chest, arm, thigh), straight from the viewer. Mark training **phases** (bulk, cut, maintain, recovery): they show on the timeline and in the trends.
-- **Framing check**: each photo says how it was shot compared with the reference (farther, closer, tilted, off-centre, feet cut), so the next session is better. A **ghost** of the previous photo and a **difference** mode in Compare show what changed.
-- **Year in review** image, contact sheets of any dates, timelapses with the Flex wordmark.
-- **Export all your data** (ZIP of photos and a CSV of entries), photo reminders (a bell in the header), kg or lb, light and dark themes, an admin screen (registration, accounts), optional single sign-on (OIDC).
+**Viewer**
+- The four photos of a session side by side, all the same size, with the body at the same place in every session.
+- A timeline on the right, with one marker per session and coloured bands for training phases.
+- Under the photos: weight, body fat and tape measurements, their change since the first or the previous session, and a trend chart.
+- Toggles:
+  - **Ghost**: the previous photo overlaid, faintly.
+  - **Even colours**: white balance and exposure matched across all photos, from the wall behind you.
+  - **Blur background**: the room blurred, the body sharp.
+  - **Guides**: horizontal lines through head, shoulders, hips, knees and feet.
+- Display only: your stored photos are never modified.
+
+**Alignment**
+- A quality status per photo (aligned, check, adjusted by hand) and a **review page** for the ones that need a look.
+- An **adjust dialog**: move, scale and rotate by hand against a ghost of the reference, or drag a misplaced joint and let the alignment recompute.
+- A **framing check** under each photo: farther or closer than the reference, phone tilted, off-centre, head or feet at the edge. It tells you how to shoot the next session better.
+
+**Compare and export**
+- **Compare** two sessions with a wipe, a blend or a difference view.
+- **Export**:
+  - a before/after image;
+  - a contact sheet of any dates;
+  - a year in review;
+  - a timelapse (MP4 or GIF, time per photo of your choice);
+  - read-only share links with an expiry.
+- Each export can use face blur, background blur and even colours.
+
+**Data**
+- **Import a ZIP** of an existing photo history. You sort each photo yourself (Front, Back, Side, Extra), and photos of the same day become one session. Dates come from EXIF, else from the file name.
+- **Export all your data** as a ZIP of photos plus a CSV.
+- Photo reminders, kg or lb (cm or in), light and dark themes, optional single sign-on (OIDC).
+- An admin page: accounts, registration, database snapshots.
+
+**Android app**
+- A camera with your reference photo as a ghost (or a generic silhouette for your first session), a level and a timer.
+- The four shots, then one upload.
+- Timeline, compare, and weight and measurements.
+- Weight and body fat imported from **Health Connect** (smart scales, Google Health).
+- Local reminders.
+
+See [`mobile/README.md`](mobile/README.md).
 
 ## Principles
 
-- **Your photos stay on your server.** No third-party calls, no analytics, no external fonts or CDNs. Photos are only served to their owner, after an ownership check. Uploaded photos are re-encoded without metadata (EXIF, GPS, XMP, colour profiles are dropped).
-- **Alignment on rigid anchors, never on the silhouette.** The body is supposed to change; an algorithm that maximises silhouette overlap would hide exactly what you want to see.
-- **Open models only.** Pose detection uses Apache 2.0 models (RTMPose and YOLOX from OpenMMLab) run locally on the CPU. They are downloaded and checksum-verified when the Docker image is built, so the backend image is about 1.2 GB. Detection runs in the background after an upload: about 2 seconds per photo on a desktop CPU, about 5 seconds with 4 cores.
-- **No distortion.** Photos are only moved, scaled and rotated, never warped. A change of camera height or distance cannot be undone without distorting the body, so Flex tells you when it detects one instead.
+- **Your photos stay on your server.** No analytics, no external fonts or CDNs, no calls to third parties at runtime. The models are downloaded once, when the Docker image is built. Photos are served only to their owner, and uploads are re-encoded without metadata (EXIF, GPS, XMP, colour profiles).
+- **Alignment on rigid anchors, never on the silhouette.** The body is supposed to change, so an algorithm that maximises silhouette overlap would hide exactly what you want to see. The person outline is only used to blur the background.
+- **No distortion.** Photos are only moved, scaled and rotated, never warped. A different camera height or distance cannot be undone without distorting the body, so Flex tells you instead.
+- **Open models, run locally on the CPU**, all Apache 2.0:
+  - RTMPose and YOLOX (OpenMMLab) for the pose, about 2 to 5 s per photo;
+  - U²-Net "human seg" for the person outline, about 0.5 s per photo.
 
 ## Quick start
 
-Requirements: Docker with the compose plugin.
+Requirements: Docker with the compose plugin, and about 2 GB of disk for the images (the backend image is about 1.6 GB, models included).
 
 ```sh
 git clone https://github.com/mpaugam/Flex.git flex
@@ -42,80 +77,88 @@ Already have progress photos? Use **Add entry → Import a ZIP**.
 
 ## Configuration
 
-All settings are environment variables, read from `.env` next to `docker-compose.yml`.
+All settings are environment variables, read from `.env` next to `docker-compose.yml`. `.env.example` lists them with comments.
 
 | Variable | Default | Description |
 |---|---|---|
 | `FLEX_BIND` | `127.0.0.1` | Interface the web app listens on. Keep the default behind a reverse proxy. |
 | `FLEX_PORT` | `8080` | Port the web app listens on. |
-| `FLEX_TRUSTED_PROXY` | `127.0.0.1/32` | Address or network of your reverse proxy. The client address it forwards is then used for rate limiting; from anyone else, the forwarded address is ignored. |
+| `FLEX_TRUSTED_PROXY` | `127.0.0.1/32` | Address or network of your reverse proxy. The client address it forwards is used for rate limiting; anyone else's forwarded address is ignored. |
 | `SECRET_KEY` | generated | Signs session tokens. If empty, a random key is created once and kept in the data volume. |
 | `COOKIE_SECURE` | `false` | Set to `true` when served over HTTPS. |
 | `SESSION_DAYS` | `30` | Session lifetime. |
 | `ALLOW_REGISTRATION` | `true` | Default for "registration open". The first account can always register. Once the admin changes it in the app, the app setting wins. |
-| `MAX_UPLOAD_MB` | `25` | Maximum size of one uploaded photo. |
-| `MAX_IMPORT_MB` | `2048` | Maximum size of a ZIP archive imported at once. |
+| `MAX_UPLOAD_MB` | `25` | Maximum size of one photo. The web server also caps a whole upload at 128 MB, enough for four photos at this limit. |
+| `MAX_IMPORT_MB` | `2048` | Maximum size of a ZIP archive. The web server caps imports at 2100 MB, so higher values have no effect without changing `frontend/templates/default.conf.template`. |
 | `MAX_IMPORT_FILES` | `1000` | Maximum number of photos in one ZIP archive. |
 | `SHARE_LINKS_ENABLED` | `false` | Allow read-only public share links with an expiry. |
 | `BACKUP_KEEP` | `7` | Daily database snapshots kept in the data folder (`backups/`). `0` turns them off. |
-| `FLEX_THREADS` | CPU quota | Threads used by pose detection. By default, the container's CPU limit (`cpus:`), else every core. |
+| `FLEX_THREADS` | CPU quota | Threads used by the models. By default, the container's CPU limit (`cpus:`), else every core. |
 | `PUBLIC_URL` | | Public URL of the app, needed for single sign-on redirects. |
-| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | | Optional OpenID Connect login. Enabled only when all three are set. Redirect URI: `<PUBLIC_URL>/api/auth/oidc/callback`. |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | | Optional OpenID Connect login, enabled only when all three are set. Redirect URI: `<PUBLIC_URL>/api/auth/oidc/callback`. |
 | `OIDC_SCOPES` | `openid profile` | Scopes requested from the OIDC provider. |
 
 ## Deployment and security
 
-- Put Flex behind a reverse proxy that terminates HTTPS (Caddy, Traefik, nginx), then set `COOKIE_SECURE=true`. Body photos are sensitive: do not expose the app over plain HTTP.
-- The backend is not published; only the frontend container listens, on `127.0.0.1` by default.
-- Login rate limiting is minimal (per process, in memory) and keyed on the client address: set `FLEX_TRUSTED_PROXY` when Flex sits behind a reverse proxy. Add rate limiting or fail2ban at the reverse proxy if the app is reachable from the internet.
-- Share links are off by default. When enabled, they only work where the app is reachable: a link made on a home network does not open from outside.
-- Containers run as non-root users. Pose detection is CPU heavy while it runs; a `cpus:` limit on the backend keeps the host responsive.
+- **HTTPS.** Put Flex behind a reverse proxy that terminates HTTPS (Caddy, Traefik, nginx), then set `COOKIE_SECURE=true`. Body photos are sensitive: don't expose the app over plain HTTP.
+- **Private access.** For use at home and on your own devices only, a VPN such as Tailscale is simpler and safer than exposing Flex to the internet. The Android app is designed for it.
+- **Containers.** Only the frontend container listens, on `127.0.0.1` by default; the backend isn't published. Both run as non-root users. The models are CPU heavy while they run, so a `cpus:` limit on the backend keeps the host responsive.
+- **Rate limiting.** Login rate limiting is minimal (per process, in memory) and keyed on the client address. If the app is reachable from the internet, add rate limiting or fail2ban at the reverse proxy.
+- **Share links.** They are off by default. When enabled, a link only opens where the app is reachable: a link made on a home network doesn't open from outside.
 
 ### Adding Flex to an existing compose stack
 
-If you already run a `docker-compose.yml` with other services, `deploy/compose.shared-example.yml` shows the two services to add (backend with a bind-mounted data folder owned by the container user, frontend with `FLEX_API_HOST` pointing to the backend service). `scripts/deploy.ps1` builds both images locally, copies them to the host over SSH and loads them; see the comments at the top of the script and `deploy/deploy.local.example.json`.
+`deploy/compose.shared-example.yml` shows the two services to add to an existing `docker-compose.yml`:
+- the backend, with a bind-mounted data folder owned by the container user;
+- the frontend, with `FLEX_API_HOST` pointing to the backend service.
+
+`scripts/deploy.ps1` builds both images locally, copies them to the host over SSH and loads them. The start, which needs sudo on most hosts, is yours to type. See the comments at the top of the script and `deploy/deploy.local.example.json`.
 
 ## Taking good photos
 
-Alignment fixes position, scale and tilt, but it cannot fix a change of perspective. The setup below matters more than any algorithm. Measured on a real series: the alignment itself is accurate to a few hundredths of a percent of body height, while a different camera height alone changed the apparent leg length by up to 18%.
+Alignment fixes position, scale and tilt, but it can't fix a change of perspective, so the setup matters more than any algorithm. On a real series, the alignment itself was accurate to a few hundredths of a percent of body height, while a different camera height alone changed the apparent leg length by up to 18%.
 
-1. **Same camera height, level.** This matters most. Lens at about chest to navel height, phone parallel to the floor (not tilted up or down). Mark the height (a book stack, a tripod setting) and reuse it.
-2. **Same place, same distance.** Put tape marks on the floor for your feet and for the camera.
-3. **Stable phone.** A tripod or the phone leaned on something stable, with the self-timer.
+1. **Same camera height, level.** This matters most. Lens at about chest to navel height, phone parallel to the floor. Mark the height and reuse it. The Android app's level helps.
+2. **Same place, same distance.** Tape marks on the floor for your feet and for the camera.
+3. **Stable phone.** A tripod, or the phone leaned on something, with the timer.
 4. **Whole body in frame**, with some margin above the head and below the feet.
-5. **Same light, same time of day.** Ideally the same room light, not a window that changes with the weather.
+5. **Same light, same time of day.** The reminder tells you the hour you usually shoot at.
 6. **Fitted clothing**, the same kind every time, so the joints are easy to detect.
-7. **Same poses.** Arms slightly away from the body, feet on the tape marks with the same spacing, face the camera squarely (or exactly sideways for the side photo, always facing the same way).
+7. **Same poses.** Arms slightly away from the body, feet on the marks, facing the camera squarely, or exactly sideways for the side photo, always the same way.
 
 ## Backup and restore
 
-All data (database and photos) lives in `/data` inside the backend container: the `flex-data` Docker volume with the default compose file. Every day Flex writes a consistent snapshot of the database in `/data/backups/` (the last `BACKUP_KEEP` are kept), so a plain copy of the data folder, even while the app runs, always holds a good database; listed on the Admin page. Copying the folder elsewhere is up to you.
+All data (database and photos) lives in `/data` in the backend container: the `flex-data` volume with the default compose file.
 
-- **Consistent copy:** stop the stack, copy the volume, start it again:
+- **Snapshots.** Every day Flex writes a consistent snapshot of the database in `/data/backups/` and keeps the last `BACKUP_KEEP`. A plain copy of the data folder, even while the app runs, therefore always holds a good database. Copying that folder somewhere else is up to you.
+- **Full copy, app stopped:**
   ```sh
   docker compose stop
   docker run --rm -v flex_flex-data:/data -v "$PWD":/backup alpine tar czf /backup/flex-backup.tgz -C /data .
   docker compose start
   ```
-  The volume name is `<project>_flex-data`, where the project is the folder name by default. Check it with `docker volume ls`.
-- **Restore:** stop the stack, extract the archive into an empty volume with the same command using `tar xzf`, start again.
-- Each user can also download a ZIP of their photos and a CSV of their entries from **Settings → Your data**.
+  The volume is named `<project>_flex-data`, where the project is the folder name by default (`docker volume ls`).
+- **Restore.** Stop the stack, extract the archive into an empty volume with `tar xzf`, then start again.
+- **Per user.** Each user can download a ZIP of their photos and a CSV of their sessions from **Settings → Your data**.
+- **Deleted accounts.** Deleting an account removes its photos at once. Its rows remain in the database snapshots until they rotate out, after `BACKUP_KEEP` days.
 
 ## Limits
 
-- Alignment corrects scale, rotation and position, not perspective: a different camera distance or height changes the proportions and cannot be fully undone.
-- Face blur on exports and share links is not a guarantee of anonymity: body features, tattoos and the background can still identify someone. A photo where no person was detected cannot be blurred, so it cannot be exported with blur.
+- **Perspective.** Alignment corrects scale, rotation and position, not perspective: a different camera distance or height changes the proportions.
+- **Even colours** assumes the photos are shot in front of the same wall.
+- **Background blur** depends on the person outline, which can miss a hand or include an object touching the body.
+- **Face blur is not anonymity.** Body features, tattoos and the background can still identify someone. A photo where no person was detected can't be exported with face blur.
 
 ## Development
 
-See `CLAUDE.md` for the commands, and `docs/SPEC.md` for the full product and technical spec.
+See `CLAUDE.md` for the commands and rules, `docs/SPEC.md` for the full product and technical spec, `docs/MOBILE.md` for the Android app, and `docs/TODO.md` for what is next.
 
 ```sh
 # Backend
 cd backend
 python -m venv .venv && . .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt -r requirements-dev.txt
-python scripts/fetch_models.py   # pose models, about 300 MB
+python scripts/fetch_models.py   # pose and segmentation models, about 480 MB
 pytest
 DATA_DIR=./data alembic upgrade head && DATA_DIR=./data uvicorn app.main:app --reload
 
@@ -135,8 +178,11 @@ python -m app.align_check ../testdata/private/front --reference medoid --out ../
 python -m app.align_check ../testdata/private/front --self-test 3
 ```
 
-The first command writes overlays, residuals, a contact sheet and flipbooks (aligned and raw) to `lab_output/`, which is ignored by git. The second measures the algorithm alone on synthetic re-shots of each photo.
+- The first command writes overlays, residuals, a contact sheet and flipbooks (aligned and raw) to `lab_output/`, which is ignored by git.
+- The second measures the algorithm alone, on synthetic re-shots of each photo.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The app icon is Lucide's "biceps-flexed" (ISC, see `frontend/public/LICENSE-lucide.txt`).
+MIT, see [LICENSE](LICENSE).
+- The app icon is Lucide's "biceps-flexed" (ISC, see `frontend/public/LICENSE-lucide.txt`).
+- The wordmark on exports uses Inter (SIL Open Font License).

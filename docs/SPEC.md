@@ -28,12 +28,12 @@ The most important feature of Flex is that photos of the same slot line up preci
 - The first registered account becomes admin. The admin has a small admin screen to open or close registration (`ALLOW_REGISTRATION` is only the default, the DB setting wins once set) and to delete accounts.
 - **Alignment:** automatic by pose detection (RTMPose through onnxruntime, see Alignment) with a manual adjustment fallback.
 - **Deployment:** docker compose (backend, frontend), one named volume for `/data` (db + photos). The same images can join an existing compose stack (`deploy/compose.shared-example.yml`, `scripts/deploy.ps1`: build locally, copy and `docker load` over SSH; the start, which needs sudo, is typed by the operator).
-- Web app only (Docker), **desktop first**. A phone layout and an installable PWA come later (see Mobile layout), only when asked for. No native app.
+- **Two clients.** The web app (Docker), desktop first. A native Android app (`mobile/`, see `docs/MOBILE.md`) for the phone: camera with a ghost of the reference, level, reminders, Health Connect. No phone layout or PWA for the web app.
 
 ## Data model
 
 - **User:** id, username, password_hash (nullable for OIDC), oidc_sub (nullable), weight_unit (kg or lb), is_admin (bool, true for the first registered account), reminder_interval (weekly, biweekly, monthly or off, default monthly), show_bonus (bool, default true), height_cm (nullable, optional profile field, shown in ft/in if the user prefers imperial), token_version (int, bumped on password change or "log out everywhere" to revoke every JWT), created_at.
-- **ShareLink:** id, user_id, token (`secrets.token_urlsafe(32)`, unique), kind (compare or timelapse), params (JSON: slot, entry ids or range, blur_face), created_at, expires_at (required), revoked_at (nullable).
+- **ShareLink:** id, user_id, token (`secrets.token_urlsafe(32)`, unique), kind (compare or timelapse), params (JSON: slot, photo_ids and their file_ids, dates or range, format and seconds for a timelapse, and the look: blur_face, blur_background, even_colours), created_at, expires_at (required), revoked_at (nullable).
 - **Entry:** id, user_id, taken_on (date), weight_kg (nullable, always stored in kg), body_fat_pct (nullable, optional, percent), note.
 - **Photo:** id, entry_id, slot (front, back, side, bonus), bonus_label (nullable, unused by the UI), file_id (uuid), width, height, exif_taken_at, landmarks (JSON: `{"model": ..., "points": {name: [x, y, score, spread]}, "edited": [names]}`, x and y normalized to [0, 1), spread = test-time augmentation standard deviation as a fraction of the image height, editable by the user), facing (left, right or null, side slot), align_residual (RMS fit error as a fraction of body height), align_status (pending until detection has run, then good, review, poor or manual), adj_dx, adj_dy, adj_scale, adj_rot, adj_reference_id (manual adjustment and the reference it was made against), flip (bool, side slot), is_reference (bool), and the alignment cache: align_matrix, align_reason, align_stretch, align_flags (see Transforms).
 - **AppSetting:** key, value (instance settings such as registration_open, editable by the admin).
@@ -45,6 +45,7 @@ The most important feature of Flex is that photos of the same slot line up preci
 - Apply EXIF orientation, read the capture date from EXIF (DateTimeOriginal), then re-save as JPEG without metadata. Never keep GPS.
 - Support HEIC (pillow-heif).
 - Store three variants under `DATA_DIR/photos/<user_id>/`: full (cap 3000 px long side), display (1200 px), thumb (360 px). A new uuid per upload, so responses can use `Cache-Control: private, immutable`.
+- Derived later, next to them with the same file id: `mask`, the person outline (grey JPEG at display size) used only for the background blur. It is computed after detection, or in the background for older photos, and deleted with the photo.
 - Photos are served only through the API after an ownership check, never as static files.
 - The entry date defaults to the EXIF date of the first photo, else today, and the user can always edit it. An endpoint `POST /api/exif` returns the date of an uploaded file so the form can prefill it.
 
@@ -132,7 +133,7 @@ Pose detection is optional at runtime: if the model is missing or fails, store n
 - `POST /api/exif`
 - `GET /api/entries`, `GET /api/entries/{id}`, `POST /api/entries` (multipart: taken_on, weight, unit, body_fat, note, bonus_label, front, back, side, bonus), `PATCH` and `DELETE /api/entries/{id}`
 - `PUT /api/entries/{id}/photos/{slot}`, `DELETE /api/photos/{id}`
-- `GET /api/photos/{id}/img?size=thumb|display|full`
+- `GET /api/photos/{id}/img?size=thumb|display|full|mask`
 - `PATCH` and `DELETE /api/photos/{id}/adjust` (body `{dx, dy, scale, rot}`: stage units, i.e. fractions of the stage height, and degrees clockwise; scale and rotate about the stage center, then shift; stored with the current reference, 400 on the reference itself).
 - `POST` and `DELETE /api/photos/{id}/reference` (choose the reference of the photo's timeline, or go back to the default).
 - `PUT /api/photos/{id}/landmarks` (body `{points: {name: [x, y]}}`, normalized; corrected joints get score 1 and are listed in `edited`; the slot is refitted).
@@ -142,8 +143,9 @@ Pose detection is optional at runtime: if the model is missing or fails, store n
 - `GET /api/timeline?slot=front&label=` returns `ref_aspect`, `reference_id`, `reference_is_chosen`, `suggested_reference_id` (the medoid, from 3 photos) and items with entry id, date, weight, body fat, aspect, `matrix` (SVG order, manual adjustment included), align status, residual, reason, flags (`camera`, `jump`), `mirrored`, `is_reference`, `adjust` (when it applies) and image URLs. It only reads the alignment cache (`align_matrix`, `align_reason`, `align_stretch`, `align_flags` on Photo), which `realign_slot()` refreshes whenever anything in the slot changes (about 10 ms per photo).
 - `GET /api/export` (ZIP of photos + CSV), `GET /api/health` (status and version), `GET /api/reminders/status` (due, last_entry_on, next_due_on)
 - Admin: list accounts, delete an account (with its files), open or close registration.
-- `GET /api/export/compare.png?a=&b=&blur_face=`: before/after image; `GET /api/export/sheet.png?ids=&blur_face=`: contact sheet of 2 to 36 photos of one timeline (photo ids, rendered oldest first). Both are a "sheet": every photo the same size in the timeline's display frame, a caption band of the same height under each (date, weight), the same white margin on every side; one row up to 6 photos, then balanced rows, an incomplete last row centred.
-- `POST /api/export/timelapse` (slot, range, format gif or mp4, `seconds` per photo, default 0.5, blur_face) as a background job, with a status endpoint and a cached result. Frames are rendered server side with Pillow by applying the same alignment matrix (use the inverse matrix with `Image.transform` AFFINE, output canvas = reference aspect at a fixed height such as 1080). MP4 needs ffmpeg in the backend image; it is written at 10 fps, each photo repeated to last its time. Every frame has the same caption band and the Flex wordmark at its bottom right (`app/assets/wordmark.png`).
+- Every export below takes the **look**: `blur_face`, `blur_background`, `even_colours` (query parameters, or fields of the JSON body), off by default. The web app's export menu starts from the viewer's toggles.
+- `GET /api/export/compare.png?a=&b=`: before/after image; `GET /api/export/sheet.png?ids=`: contact sheet of 2 to 36 photos of one timeline (photo ids, rendered oldest first). Both are a "sheet": every photo the same size in the timeline's display frame, a caption band of the same height under each (date, weight), the same white margin on every side; one row up to 6 photos, then balanced rows, an incomplete last row centred.
+- `POST /api/export/timelapse` (slot, range, format gif or mp4, `seconds` per photo, default 0.5, and the look) as a background job, with a status endpoint and a cached result. Frames are rendered server side with Pillow by applying the same alignment matrix (use the inverse matrix with `Image.transform` AFFINE, output canvas = reference aspect at a fixed height such as 1080). MP4 needs ffmpeg in the backend image; it is written at 10 fps, each photo repeated to last its time. Every frame has the same caption band and the Flex wordmark at its bottom right (`app/assets/wordmark.png`).
 - Share links: `POST`, `GET` and `DELETE /api/shares` (create, list, revoke), and public read-only `GET /api/public/shares/{token}` plus its images (see Security and privacy).
 
 ## Archive import (ZIP)
@@ -158,29 +160,48 @@ Requested on 2026-10-12, for users who arrive with a photo history.
 
 ## UI
 
-- **Right side:** vertical timeline scrubber like Google Photos. One accent-coloured marker per entry across the rail, placed proportionally to time, month and year labels, draggable thumb that snaps to the nearest entry, click on a tick, keyboard up and down, mouse wheel over the viewer.
-- **Center:** grid of the slots present for the current entry. The snapshot at a date is the hero: the date is the largest text, and weight and body fat are small secondary metadata right under it (both optional), with their change in a smaller line, "since [first entry | previous entry]" (a small switch, remembered in the browser).
-- **Compare this** (next to Guides): marks the current entry; scrub to another date and press "Compare with" to open Compare on those two dates (`/compare?slot=&a=&b=`, entry ids, on the first slot with a photo on both).
-- **Extra photos toggle:** an eye button inside the "Extra" label of the panel hides it; the panel then folds into a narrow dashed column at the same place, with the label and a crossed eye that shows it again. It is a persisted per-user setting (show_bonus), and hiding it never deletes anything.
-- **Each panel** shows "Replace" and "Adjust" on hover; an empty panel offers "Add photo" for the current entry. Under the date, "Add this session's weight" (or "Edit") sets the weight and body fat of the entry in place.
-- **Header:** Home, Compare, Review, Add entry, the reminder bell, and a round avatar menu (Settings, Admin for admins, Sign out).
-- **Compare mode:** pick date A and date B, wipe slider (before/after), optionally opacity blend.
-- **Trends card** under the photos, collapsed by default (secondary): a switch between Weight and Body fat, a minimal line chart with one point per entry, a marker that follows the scrubber, click a point to jump to that entry. Not shown on mobile in v1.
-- **Export menu:** before/after image (from compare mode), contact sheet (tick any dates on thumbnails, A and B preselected), timelapse GIF or video (time per photo), and a share link action (choose an expiry). Each of these has a "Blur face" toggle (see Security and privacy).
+Photos first: on a 16:9 desktop screen, the date, the four photos and the details card fit without scrolling. The photo size is computed from the space left once the card below is measured.
+
+**Home (viewer)**
+- **Title row:** the date (largest text), the phase chip, "Session n of N". On the right, "Compare this" and four icon toggles with tooltips: Ghost, Even colours, Blur background, Guides. Each toggle is remembered in the browser.
+- **Photos:** one panel per slot present in the history, all the same size, each in its timeline's display frame.
+  - On hover, a panel shows Replace and Adjust; an empty panel offers "Add photo" for the current session.
+  - Under each panel, one grey line: the framing hint ("Framing matches the reference", or what differed), the full text on hover.
+  - The mouse wheel over the photos moves through the dates.
+- **Details card, under the photos:**
+  - Left: weight and body fat as the main values, each with its change; tape measurements on a quieter, italic line; the "change since first entry / previous" switch; Edit.
+  - Right: the trend chart, always visible, with a switch between the measures that have data, phase bands, and the current session highlighted. Clicking a point jumps to that session.
+  - Edit opens the form in the card, full width:
+    - weight, body fat and **Active phase** (the phase running at this session: keeping it changes nothing, another value starts a phase here);
+    - then the tape measurements, on a second row.
+- **Right side:** the timeline scrubber, like Google Photos.
+  - One accent-coloured marker per session, placed proportionally to time, with phase bands beside the rail and month and year labels.
+  - A draggable thumb that snaps to the nearest session; click a tick to jump; keyboard up and down also work.
+  - It stays in view while the page scrolls.
+- **Compare this:** marks the current session. Scrub to another date and press "Compare with" to open Compare on those two dates (`/compare?slot=&a=&b=`, entry ids, on the first slot with a photo on both).
+- **Extra photos:** an eye inside the "Extra" label hides the panel, which folds into a narrow dashed column at the same place, with a crossed eye to show it again. It is a per-user setting (show_bonus); hiding never deletes anything.
+
+**Other screens**
+- **Header:** Home, Compare and Review (a pill navigation), Add entry, the reminder bell, and a round avatar menu (Settings, Admin for admins, Sign out).
+- **Compare:** before and after cards with their numbers, a change card, and the photo with a wipe, blend or difference view.
+- **Export menu** (Compare):
+  - Checkboxes, which start from the viewer's toggles: blur face, blur background, even colours.
+  - Before/after image; contact sheet (tick any dates on thumbnails, A and B preselected, shareable); year in review; timelapse (MP4 or GIF, time per photo); share link (choose an expiry).
 - **Add entry:** four drop zones (Front, Back, Side, Extra), weight, body fat, note, date prefilled from EXIF, and a link to the ZIP import.
-- **Adjust dialog:** see "Manual correction is first class" in Top priority (single source for its features). Flag photos where auto alignment failed.
-- **Settings:** kg or lb, theme (system, light, dark), height, photo reminder frequency (weekly, biweekly, monthly by default, or off), change password, sign out everywhere, active share links (revoke), export of all data.
-- **Reminder bell** in the header: shows a small badge when a new photo session is due. Due means today is past the last entry date plus the chosen interval (7 days, 14 days, or the same day next month). With no entries yet, the bell invites the user to add the first one. The state is derived from the data (no notification storage), and the setting is the only thing persisted. No email and no push in v1.
+- **Adjust dialog:** see "Manual correction is first class" in Top priority, the single source for its features.
+- **Settings:**
+  - kg or lb, theme (system, light, dark), height;
+  - photo reminder frequency (weekly, biweekly, monthly by default, or off);
+  - change password, sign out everywhere;
+  - active share links (revoke), export of all data.
+- **Reminder bell:** a small badge when a new session is due, plus the usual capture hour.
+  - Due means today is past the last session plus the chosen interval (7 days, 14 days, or the same day next month).
+  - With no sessions yet, the bell invites the user to add the first one.
+  - The state is derived from the data; only the setting is stored. The Android app turns it into a local notification.
 
-### Mobile layout (deferred)
+### Phone
 
-Not built yet: the app is desktop first until this is asked for. The plan: four photos at once do not fit on a phone, so below a tablet breakpoint:
-
-- Show one slot at a time, with a segmented control (Front, Back, Side, Extra) above the stage and horizontal swipe to change slot. The slot control hides the Extra pill when Extra photos are hidden.
-- The timeline scrubber becomes a horizontal bar at the bottom (thumb-friendly, large touch target), with the date and weight above it.
-- Compare mode shows the wipe slider on one slot at a time.
-- Add entry: file inputs use `accept="image/*"` so the phone offers the camera or the library. An in-app camera with a silhouette overlay is a possible later step (needs HTTPS for getUserMedia).
-- Add a web app manifest and icons so it can be installed on the home screen.
+The web app is desktop first and has no phone layout: on a phone, the native Android app does the job (one slot at a time, swipe, camera with a ghost, level). See `docs/MOBILE.md`.
 
 ### Design direction
 
@@ -199,18 +220,21 @@ Sober, clean, modern. The photos are the content, the interface stays out of the
 
 - **Tape measurements** on entries (waist, chest, arm, thigh), stored in cm, shown in cm with kg and in inches with lb. Edited with weight and body fat in the viewer; in Trends and the CSV export.
 - **Phases** (bulk, cut, maintain, recovery): an entry can start one, which runs until the next start. A chip beside the date, bands beside the scrubber rail and behind the Trends chart.
-- **Framing hints** per timeline item (`framing: [{code, value}]`, `app/alignment/framing.py`), against the reference: farther or closer (scale beyond 10%), tilted (beyond 3 degrees), left or right (hips beyond 8% of the width), proportions (stretch beyond 8%), head or feet at the edge. Shown under the date for the current entry.
+- **Framing hints** per timeline item (`framing: [{code, value}]`, `app/alignment/framing.py`), against the reference: farther or closer (scale beyond 10%), tilted (beyond 3 degrees), left or right (hips beyond 8% of the width), proportions (stretch beyond 8%), head or feet at the edge. Shown under each photo.
 - **Ghost** (viewer): the previous photo of each timeline at 35% over the current one. **Difference** (compare): the second photo with `mix-blend-mode: difference`.
 - **Reminder**: `usual_hour` from the capture times of the last photos (median, when most are within two hours of it).
 - **Import**: a photo without EXIF date takes the date written in its file or folder name.
 - **Year in review**: `GET /api/export/recap.png?year=&slot=` (first and last photo of the year, sessions, changes, weight curve, wordmark). Contact sheets can be shared (`photo_ids` on a compare share link).
-- **Database snapshots**: daily SQLite online backup in `DATA_DIR/backups`, `BACKUP_KEEP` kept, listed for the admin.
+- **Database snapshots**: daily SQLite online backup in `DATA_DIR/backups`, `BACKUP_KEEP` kept, listed for the admin. A deleted account's rows stay in the snapshots until they rotate out.
+- **Even colours** (`app/colour.py`): each photo's background colour is the median of the wall, above hip height, outside the person's box (the floor is left out: its share changes with the framing). `colour_stats` caches it per photo; `colour_gain` in the timeline gives per-channel gains towards one common target, the front reference's background, so all slots and sessions match. Gains are clamped to 0.5 to 2. The viewer applies them with an SVG colour matrix, exports with Pillow. Changing the measure bumps `COLOUR_RULES`, and the stored stats are recomputed at startup.
+- **Background blur** (`app/segmentation.py`): U^2-Net "human seg" (Apache 2.0, onnxruntime) on a crop around the person found by the pose model, about 0.5 s per photo. The viewer draws the sharp photo through the mask over a blurred copy (SVG mask and feGaussianBlur); exports compose with Pillow and compute a missing mask on the spot, or refuse rather than export an unblurred room. Never used for alignment.
+- **Exports apply the look**: colours first, then background blur, then face blur. Public contact sheets are cached on disk, keyed by everything that changes their pixels.
 - Not done on purpose: body measurements estimated from landmarks and height. Joint centres give skeletal distances, which do not change with muscle or fat.
 
 ## Security and privacy
 
 - Body photos are sensitive: self-hosted only, no third-party calls, no analytics.
-- **Share links** are optional and off by default (`SHARE_LINKS_ENABLED=false`). When enabled, a user creates a read-only link for one specific comparison or timelapse, with a mandatory expiry (for example 1 day, 7 days, 30 days) and the ability to revoke it. Unguessable token, public endpoints serve only the photos covered by that link, show no username or account info, send noindex and no-store headers, and are rate limited. Revoking or deleting the source entry kills the link.
+- **Share links** are optional and off by default (`SHARE_LINKS_ENABLED=false`). When enabled, a user creates a read-only link for one specific comparison, contact sheet or timelapse, with a mandatory expiry (for example 1 day, 7 days, 30 days) and the ability to revoke it. Unguessable token, public endpoints serve only the photos covered by that link, show no username or account info, send noindex and no-store headers, and are rate limited. Revoking or deleting the source entry kills the link.
 - **Face blur** (optional per export, compare image, timelapse and share link): use the stored face landmarks (head top, nose, eyes, ears, plus mouth if the detector has it) to build a face region, expanded generously (more upward, to cover the forehead and hair), and apply a strong blur or pixelation on the source image before alignment and rendering. For share links, serve only the blurred variant (generated server side and cached), so the unblurred photo never leaves. If a photo has no landmarks at all (detection failed), refuse the blurred export with a clear message instead of risking an unblurred face. If landmarks exist but the face points are not visible (face outside the frame), there is nothing to blur. The README must say blur is not a guarantee of anonymity (body features, tattoos, background).
 - Secret key from `SECRET_KEY`, else generated once and persisted in the data volume (mode 600).
 - onnxruntime telemetry is disabled (`ORT_DISABLE_TELEMETRY=1` in the image, and set again before onnxruntime is imported).
@@ -221,16 +245,18 @@ Sober, clean, modern. The photos are the content, the interface stays out of the
 
 ## Repo hygiene
 
-README (quick start with docker compose, env vars table, capture tips, limits, and a backup and restore guide: back up the `/data` volume, use `sqlite3 .backup` or stop the container for a consistent copy, plus the per-user ZIP export; no built-in backup job), `.env.example`, `.gitignore` (data, node_modules, .env), LICENSE (MIT), backend tests with pytest, GitHub Actions for tests and the frontend build.
+README (features, quick start with docker compose, env vars table, deployment, capture guide, backup and restore, limits), `.env.example`, `.gitignore` (data, models, photos, node_modules, .env, Android build outputs and signing files), LICENSE (MIT), backend tests with pytest, GitHub Actions for tests and the frontend build.
 
 ## Status
 
-The original build order (backend, photo pipeline, alignment lab and fit, timeline, viewer, compare, adjust, exports, share links, reminders, admin, README, CI) is done, except the mobile layout and the PWA manifest, which are deferred.
+Done:
+- the web app (viewer, alignment and review, compare, exports and share links, import, tracking and analysis, admin);
+- the Android app (first version, see `docs/MOBILE.md`).
+
+What is next is in `docs/TODO.md`.
 
 ## Roadmap (later)
 
-- Mobile layout and installable PWA (see Mobile layout).
 - Real-world measurements from the optional height (see Optional user height).
-- Scene registration as a cross-check of the skeleton fit: when the capture protocol is followed (tripod, tape marks), matching background features (SIFT with RANSAC, body masked out) could give a sub-pixel camera alignment. Lab only, never a replacement for the skeleton fit.
-- A real native mobile app. Keep the API clean and documented (OpenAPI) so a mobile client can reuse it as is.
-- In-app camera with a silhouette overlay.
+- Scene registration as a cross-check of the skeleton fit. When the capture protocol is followed (tripod, tape marks), matching background features (SIFT with RANSAC, body masked out) could give a sub-pixel camera alignment. Lab only, never a replacement for the skeleton fit.
+- Android: see "Next" in `docs/MOBILE.md`.

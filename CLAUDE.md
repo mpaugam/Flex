@@ -1,6 +1,6 @@
 # Flex
 
-Self-hosted, multi-user web app to track body changes with photos. Each entry has up to 4 photos (front, back, side, bonus), a weight and a date. The UI calls the bonus slot **Extra**; the API and database keep `bonus`. Photos are auto-aligned so scrubbing a timeline shows only the body changing.
+Self-hosted, multi-user app to track body changes with photos: a web app (desktop first) and a native Android app (`mobile/`). Each entry (session) has up to 4 photos (front, back, side, bonus), a date, and optional weight, body fat, tape measurements and phase. The UI calls the bonus slot **Extra**; the API and database keep `bonus`. Photos are auto-aligned so scrubbing a timeline shows only the body changing.
 
 The full product and technical spec is in `docs/SPEC.md`. Read the relevant section before working on a feature; it is the source of truth.
 
@@ -14,7 +14,10 @@ The full product and technical spec is in `docs/SPEC.md`. Read the relevant sect
 - Keep the alignment math pure numpy (no ONNX, no image libraries) so it is unit testable.
 - **Never warp photos.** The rendered transform is always a similarity; perspective is measured and flagged, never corrected.
 - **The user sorts imported photos.** No automatic slot guessing anywhere.
-- Desktop first: no mobile or PWA work until it is asked for.
+- The web app is desktop first (no phone layout, no PWA); the phone is the Android app's job (`docs/MOBILE.md`).
+- **Write files with LF line endings** (`newline="
+"` in Python on Windows). A CRLF `docker-entrypoint.sh` once took production down; the Dockerfile now strips it, but keep sources LF.
+- The person mask (background blur) and colour stats are display and export tools only: never feed them to the alignment.
 - Before every commit, grep the staged files for IPs, host names, emails and personal names.
 
 ## Layout
@@ -23,13 +26,15 @@ The full product and technical spec is in `docs/SPEC.md`. Read the relevant sect
 - `frontend/`: React + Vite + TypeScript, served by nginx in production (nginx also proxies `/api`).
 - `docs/SPEC.md`: spec. `docker-compose.yml`: standalone stack (one named volume for `/data`).
 - `scripts/deploy.ps1` + `deploy/`: deployment into an existing compose stack on a Docker host. The host is in `deploy/deploy.local.json` (git ignored).
-- `.claude/agents/`: project agents (`flex-auditor`, `alignment-lab`, `ui-checker`, `flex-deployer`).
+- `mobile/`: Android app (Kotlin, Compose). Build with Android Studio's JDK: `JAVA_HOME=<Android Studio>/jbr ./gradlew assembleDebug`.
+- `docs/`: `SPEC.md` (product and technical spec), `MOBILE.md` (Android app), `TODO.md` (what is next).
+- `.claude/agents/`: project agents (`flex-auditor`, `alignment-lab`, `ui-checker`, `ui-designer`, `flex-deployer`).
 
 ## Commands
 
 Backend (from `backend/`, with the venv in `backend/.venv`):
 
-- Install: `pip install -r requirements.txt -r requirements-dev.txt`, then `python scripts/fetch_models.py` (pose models, about 300 MB, checksum-verified, git ignored)
+- Install: `pip install -r requirements.txt -r requirements-dev.txt`, then `python scripts/fetch_models.py` (pose and segmentation models, about 480 MB, checksum-verified, git ignored)
 - Tests: `pytest`
 - Lint: `ruff check . && ruff format --check .`
 - Run locally: `alembic upgrade head && uvicorn app.main:app --reload` (set `DATA_DIR=./data` in `backend/.env`)
@@ -47,5 +52,6 @@ Full stack: `docker compose up --build`, then open http://localhost:8080.
 
 - Bump the version identically in `backend/app/__init__.py`, `backend/pyproject.toml` and `frontend/package.json`.
 - `.\scripts\deploy.ps1 -Stage` builds, copies and loads the images on the host (no sudo). Starting them needs `sudo docker compose up -d flex-backend flex` on the host, which **the user types**: never ask for, store or use the sudo password, never add sudoers rules. `-List` and `-Rollback <version>` exist.
-- After the user starts it, check `/api/health` reports the new version. A change of `ALIGNMENT_RULES` refits every cached status at startup.
+- Before staging, smoke-test the backend image locally (`docker run` it with `DATA_DIR=/tmp/data`, then `/api/health`) and, after a migration, run `alembic upgrade head` on a copy of the production database inside a throwaway container on the host.
+- After the user starts it, check `/api/health` reports the new version. A change of `ALIGNMENT_RULES` refits every cached status at startup; a change of `COLOUR_RULES` recomputes the colour stats.
 - Data on the host belongs to real users: inspect through `docker exec` with read-only scripts, copy nothing out, and delete any temporary copy of a photo right after use.
