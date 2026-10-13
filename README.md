@@ -6,7 +6,7 @@ Each session holds up to four photos (front, back, side and one extra pose), wit
 
 There are two clients: a web app (desktop first) and a native Android app (`mobile/`) that reaches your server over Tailscale.
 
-> **Status: beta.** Used daily on real photo histories. Expect rough edges, especially in the Android app. What changed in each version: [CHANGELOG.md](CHANGELOG.md).
+> **Status: alpha.** Used daily on real photo histories by a couple of people. Expect rough edges, especially in the Android app, and keep a backup (Settings → Your data). What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
 ![The home screen: a session's front, back and side photos, aligned, with weight, body fat and the trend](docs/images/home.png)
 
