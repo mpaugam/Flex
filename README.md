@@ -40,13 +40,16 @@ There are two clients: a web app (desktop first) and a native Android app (`mobi
 - **Compare** two sessions with a wipe, a blend or a difference view.
 - **Export**:
   - a before/after image;
+  - an Instagram story (9:16) or post (4:5) card;
   - a contact sheet of any dates, up to 120, as a grid or a long sheet;
   - a year in review;
   - a timelapse (MP4 or GIF, time per photo of your choice);
   - read-only share links with an expiry.
 - Each export can use face blur, background blur and even colours.
 
-<img src="docs/images/before-after.png" alt="A before/after export: the first and last session side by side, with dates, weight, body fat and the change" width="560">
+| Before/after image | Instagram story |
+|---|---|
+| <img src="docs/images/before-after.png" alt="A before/after export: the first and last session side by side, with dates, weight, body fat and the change" width="520"> | <img src="docs/images/story.png" alt="An Instagram story card: the weight change in large type, before and after photos, and stat tiles" width="270"> |
 
 **Data**
 - **Import a ZIP** of an existing photo history. You sort each photo yourself (Front, Back, Side, Extra), and photos of the same day become one session. Dates come from EXIF, else from the file name.
