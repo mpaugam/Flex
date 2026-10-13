@@ -122,7 +122,8 @@ fun TimelineScreen(
     }
 
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Column(Modifier.fillMaxSize()) {
+        // The bottom is kept for the camera button, so the slider and chips never sit under it.
+        Column(Modifier.fillMaxSize().padding(bottom = FAB_ZONE)) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(item?.let { formatDay(it.taken_on) } ?: "Flex", style = MaterialTheme.typography.headlineMedium)
@@ -221,6 +222,9 @@ fun TimelineScreen(
         ) { Icon(Icons.Filled.PhotoCamera, contentDescription = "New photo session") }
     }
 }
+
+/** Camera button (56 dp) with its 20 dp margin, plus room to breathe above it. */
+private val FAB_ZONE = 92.dp
 
 fun framingText(code: String, value: Double?): String {
     val v = value?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: ""
