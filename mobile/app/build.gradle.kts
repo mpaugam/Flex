@@ -88,6 +88,9 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.5.1")
     implementation("androidx.camera:camera-view:1.5.1")
 
+    // Weight and body fat from Health Connect
+    implementation("androidx.health.connect:connect-client:1.1.0")
+
     // Reminders
     implementation("androidx.work:work-runtime:2.11.1")
 

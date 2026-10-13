@@ -19,7 +19,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.flex.mobile.BuildConfig
 import app.flex.mobile.data.AppContainer
+import app.flex.mobile.data.HealthSync
 import app.flex.mobile.data.Prefs
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import androidx.health.connect.client.PermissionController
+import kotlinx.coroutines.launch
 import app.flex.mobile.ui.theme.Warn
 
 @Composable
@@ -29,6 +35,24 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit, onSignedOut: () 
     LaunchedEffect(Unit) {
         server = runCatching { "Flex ${container.api.health().version}" }.getOrElse { "unreachable" }
         user = runCatching { container.api.me().username }.getOrElse { "?" }
+    }
+    val context = LocalContext.current
+    val health = remember { HealthSync(context, container) }
+    var healthMessage by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    fun importHealth() {
+        healthMessage = "Reading Health Connect…"
+        scope.launch {
+            healthMessage = runCatching { health.run() }.fold(
+                onSuccess = {
+                    "${it.readings} readings found: weight added to ${it.weights} sessions, body fat to ${it.bodyFat}."
+                },
+                onFailure = { "Import failed: ${it.message}" },
+            )
+        }
+    }
+    val askHealth = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
+        if (granted.containsAll(health.required)) importHealth() else healthMessage = "Permission not granted."
     }
     val url = container.prefs.serverUrl ?: ""
     Column(
@@ -43,6 +67,21 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit, onSignedOut: () 
         }
         Text("Signed in as $user", style = MaterialTheme.typography.bodyLarge)
         Text("App ${BuildConfig.VERSION_NAME}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Health Connect", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Fills the weight and body fat of your sessions from Health Connect (scales, Google Health): the reading of the same day, else the closest within 2 days. Values typed in Flex are kept.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        OutlinedButton(
+            enabled = health.available(),
+            onClick = {
+                scope.launch {
+                    if (health.granted()) importHealth() else askHealth.launch(health.permissions)
+                }
+            },
+        ) { Text(if (health.available()) "Import from Health Connect" else "Health Connect not installed") }
+        healthMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         OutlinedButton(onClick = {
             container.prefs.token = null
             onSignedOut()
