@@ -5,6 +5,8 @@ import time
 from collections import defaultdict, deque
 from threading import Lock
 
+MAX_KEYS = 10_000  # bounds memory when a client sends many distinct keys
+
 
 class RateLimiter:
     def __init__(self, max_events: int, window_seconds: float) -> None:
@@ -30,7 +32,18 @@ class RateLimiter:
         with self._lock:
             now = time.monotonic()
             self._prune(key, now)
+            if key not in self._events and len(self._events) >= MAX_KEYS:
+                self._sweep(now)
             self._events[key].append(now)
+
+    def _sweep(self, now: float) -> None:
+        """Forget expired keys, then the least recently hit ones if still too many."""
+        for key in list(self._events):
+            self._prune(key, now)
+        if len(self._events) >= MAX_KEYS:
+            by_age = sorted(self._events, key=lambda k: self._events[k][-1])
+            for key in by_age[: len(self._events) - MAX_KEYS + 1]:
+                del self._events[key]
 
     def reset(self, key: str | None = None) -> None:
         with self._lock:

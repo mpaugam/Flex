@@ -55,9 +55,11 @@ export default function ComparePage() {
         if (stale) return;
         setTimeline(t);
         setError(null);
+        const entryA = Number(search.get("a"));
         const entryB = Number(search.get("b"));
+        const aItem = t.items.find((i) => i.entry_id === entryA) ?? t.items[0];
         const bItem = t.items.find((i) => i.entry_id === entryB) ?? t.items[t.items.length - 1];
-        setA(t.items[0]?.photo_id ?? null);
+        setA(aItem?.photo_id ?? null);
         setB(bItem?.photo_id ?? null);
       })
       .catch(() => {

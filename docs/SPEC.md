@@ -158,9 +158,10 @@ Requested on 2026-10-12, for users who arrive with a photo history.
 
 ## UI
 
-- **Right side:** vertical timeline scrubber like Google Photos. Ticks proportional to time, month and year labels, draggable thumb that snaps to the nearest entry, click on a tick, keyboard up and down, mouse wheel over the viewer.
-- **Center:** grid of the slots present for the current entry. The snapshot at a date is the hero: the date is the largest text, and weight and body fat are small secondary metadata right under it (both optional), with their change since the first entry in a smaller line.
-- **Extra photos toggle:** an eye button labelled "Extra photos" hides or shows the Extra panel (in the timeline grid and in compare mode). It is a persisted per-user setting (show_bonus), and hiding it never deletes anything.
+- **Right side:** vertical timeline scrubber like Google Photos. One accent-coloured marker per entry across the rail, placed proportionally to time, month and year labels, draggable thumb that snaps to the nearest entry, click on a tick, keyboard up and down, mouse wheel over the viewer.
+- **Center:** grid of the slots present for the current entry. The snapshot at a date is the hero: the date is the largest text, and weight and body fat are small secondary metadata right under it (both optional), with their change in a smaller line, "since [first entry | previous entry]" (a small switch, remembered in the browser).
+- **Compare this** (next to Guides): marks the current entry; scrub to another date and press "Compare with" to open Compare on those two dates (`/compare?slot=&a=&b=`, entry ids, on the first slot with a photo on both).
+- **Extra photos toggle:** an eye button inside the "Extra" label of the panel hides it; the panel then folds into a narrow dashed column at the same place, with the label and a crossed eye that shows it again. It is a persisted per-user setting (show_bonus), and hiding it never deletes anything.
 - **Each panel** shows "Replace" and "Adjust" on hover; an empty panel offers "Add photo" for the current entry. Under the date, "Add this session's weight" (or "Edit") sets the weight and body fat of the entry in place.
 - **Header:** Home, Compare, Review, Add entry, the reminder bell, and a round avatar menu (Settings, Admin for admins, Sign out).
 - **Compare mode:** pick date A and date B, wipe slider (before/after), optionally opacity blend.
@@ -201,7 +202,9 @@ Sober, clean, modern. The photos are the content, the interface stays out of the
 - **Face blur** (optional per export, compare image, timelapse and share link): use the stored face landmarks (head top, nose, eyes, ears, plus mouth if the detector has it) to build a face region, expanded generously (more upward, to cover the forehead and hair), and apply a strong blur or pixelation on the source image before alignment and rendering. For share links, serve only the blurred variant (generated server side and cached), so the unblurred photo never leaves. If a photo has no landmarks at all (detection failed), refuse the blurred export with a clear message instead of risking an unblurred face. If landmarks exist but the face points are not visible (face outside the frame), there is nothing to blur. The README must say blur is not a guarantee of anonymity (body features, tattoos, background).
 - Secret key from `SECRET_KEY`, else generated once and persisted in the data volume (mode 600).
 - onnxruntime telemetry is disabled (`ORT_DISABLE_TELEMETRY=1` in the image, and set again before onnxruntime is imported).
-- `COOKIE_SECURE` for HTTPS deployments, `MAX_UPLOAD_MB` limit, validate image types with Pillow (not by extension), per-user ownership checks on every query.
+- `COOKIE_SECURE` for HTTPS deployments, `MAX_UPLOAD_MB` limit, validate image types with Pillow (not by extension), images above 120 megapixels refused from the header before decoding, per-user ownership checks on every query.
+- **Client address for rate limits:** nginx sends the backend exactly one `X-Forwarded-For` address, its own view of the client (never what the client wrote). Behind another reverse proxy, `FLEX_TRUSTED_PROXY` names it and nginx takes the client address from that proxy only. The in-memory limiters keep at most 10,000 keys.
+- **Share links pin the shared files:** a link stores the file ids it covers; replacing one of those photos ends the link instead of publishing a photo the user never shared. Face blur never silently skips a face: unsure face points fall back to a box above the shoulders, or around any face point in the frame.
 - Document that the app should sit behind a reverse proxy with HTTPS, and that login rate limiting is minimal.
 
 ## Repo hygiene

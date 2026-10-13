@@ -46,6 +46,7 @@ All settings are environment variables, read from `.env` next to `docker-compose
 |---|---|---|
 | `FLEX_BIND` | `127.0.0.1` | Interface the web app listens on. Keep the default behind a reverse proxy. |
 | `FLEX_PORT` | `8080` | Port the web app listens on. |
+| `FLEX_TRUSTED_PROXY` | `127.0.0.1/32` | Address or network of your reverse proxy. The client address it forwards is then used for rate limiting; from anyone else, the forwarded address is ignored. |
 | `SECRET_KEY` | generated | Signs session tokens. If empty, a random key is created once and kept in the data volume. |
 | `COOKIE_SECURE` | `false` | Set to `true` when served over HTTPS. |
 | `SESSION_DAYS` | `30` | Session lifetime. |
@@ -63,7 +64,7 @@ All settings are environment variables, read from `.env` next to `docker-compose
 
 - Put Flex behind a reverse proxy that terminates HTTPS (Caddy, Traefik, nginx), then set `COOKIE_SECURE=true`. Body photos are sensitive: do not expose the app over plain HTTP.
 - The backend is not published; only the frontend container listens, on `127.0.0.1` by default.
-- Login rate limiting is minimal (per process, in memory). Add rate limiting or fail2ban at the reverse proxy if the app is reachable from the internet.
+- Login rate limiting is minimal (per process, in memory) and keyed on the client address: set `FLEX_TRUSTED_PROXY` when Flex sits behind a reverse proxy. Add rate limiting or fail2ban at the reverse proxy if the app is reachable from the internet.
 - Share links are off by default. When enabled, they only work where the app is reachable: a link made on a home network does not open from outside.
 - Containers run as non-root users. Pose detection is CPU heavy while it runs; a `cpus:` limit on the backend keeps the host responsive.
 

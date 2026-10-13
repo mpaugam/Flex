@@ -30,29 +30,55 @@ class BlurUnavailable(Exception):
 
 def face_box(landmarks: dict | None, width: int, height: int) -> tuple[int, int, int, int] | None:
     """Pixel box covering the face, generously (more upward, for forehead and hair).
-    None when the face points are not visible (face outside the frame): nothing to blur.
-    Raises BlurUnavailable when there are no landmarks at all."""
+
+    From the confident face points when there are two; else estimated above the neck and
+    shoulders; else around any face point inside the image, even an unsure one (blurring a
+    bit too much is harmless, missing a face is not). None only when nothing places the face
+    inside the frame. Raises BlurUnavailable when there are no landmarks at all."""
     if not landmarks:
         raise BlurUnavailable("No body detected in this photo, so its face cannot be blurred.")
-    pts = [
-        (v[0] * width, v[1] * height)
-        for n, v in landmarks["points"].items()
-        if n in FACE_POINTS and v[2] >= MIN_SCORE
+    points = landmarks["points"]
+
+    def pixel(name: str) -> tuple[float, float]:
+        return points[name][0] * width, points[name][1] * height
+
+    confident = [pixel(n) for n in FACE_POINTS if n in points and points[n][2] >= MIN_SCORE]
+    if len(confident) >= 2:
+        xs, ys = [p[0] for p in confident], [p[1] for p in confident]
+        # Face size from the ear span or eye-to-nose distance, whichever is larger.
+        size = max(max(xs) - min(xs), (max(ys) - min(ys)) * 1.5, height * 0.04)
+        cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+        return _clip(cx - size, cy - 1.3 * size, cx + size, cy + 1.2 * size, width, height)
+
+    shoulders = [
+        pixel(n)
+        for n in ("left_shoulder", "right_shoulder")
+        if points.get(n, [0, 0, 0])[2] >= MIN_SCORE
     ]
-    if len(pts) < 2:
-        return None
-    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-    # Face size from the ear span or eye-to-nose distance, whichever is larger.
-    size = max(max(xs) - min(xs), (max(ys) - min(ys)) * 1.5, height * 0.04)
-    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
-    left, right = cx - 1.0 * size, cx + 1.0 * size
-    top, bottom = cy - 1.3 * size, cy + 1.2 * size
-    return (
-        max(0, int(left)),
-        max(0, int(top)),
-        min(width, int(right)),
-        min(height, int(bottom)),
-    )
+    if len(shoulders) == 2:
+        span = max(abs(shoulders[0][0] - shoulders[1][0]), height * 0.06)
+        cx = (shoulders[0][0] + shoulders[1][0]) / 2
+        neck_y = (shoulders[0][1] + shoulders[1][1]) / 2
+        # The head sits about one shoulder span above the shoulder line.
+        return _clip(cx - span, neck_y - 1.6 * span, cx + span, neck_y, width, height)
+
+    inside = [
+        (x, y)
+        for x, y in (pixel(n) for n in FACE_POINTS if n in points)
+        if 0 <= x < width and 0 <= y < height
+    ]
+    if inside:
+        size = height * 0.08
+        xs, ys = [p[0] for p in inside], [p[1] for p in inside]
+        return _clip(
+            min(xs) - size, min(ys) - 1.3 * size, max(xs) + size, max(ys) + size, width, height
+        )
+    return None
+
+
+def _clip(left, top, right, bottom, width, height) -> tuple[int, int, int, int] | None:
+    box = (max(0, int(left)), max(0, int(top)), min(width, int(right)), min(height, int(bottom)))
+    return box if box[2] > box[0] and box[3] > box[1] else None
 
 
 def blur_face(image: Image.Image, landmarks: dict | None) -> Image.Image:

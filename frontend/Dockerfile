@@ -12,5 +12,6 @@ COPY security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 # Only FLEX_* variables are substituted, so nginx's own $variables stay intact.
 ENV FLEX_API_HOST=backend \
+    FLEX_TRUSTED_PROXY=127.0.0.1/32 \
     NGINX_ENVSUBST_FILTER=^FLEX_
 EXPOSE 8080

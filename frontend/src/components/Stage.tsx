@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from "react";
 import { strings } from "../strings";
 import type { Timeline, TimelineItem } from "../types";
 import Guides from "./Guides";
+import EyeIcon from "./EyeIcon";
 import styles from "./Stage.module.css";
 
 // Images kept mounted around the current one, so scrubbing never waits for a download or
@@ -19,6 +20,8 @@ interface Props {
   onAdjust?: (photoId: number) => void;
   /** Add the missing photo of this slot to the current entry, or replace it. */
   onUpload?: (file: File) => Promise<void>;
+  /** Shows an eye in the label that hides this timeline (the Extra one). */
+  onHide?: () => void;
 }
 
 /**
@@ -36,6 +39,7 @@ export default function Stage({
   showGuides,
   onAdjust,
   onUpload,
+  onHide,
 }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -112,7 +116,19 @@ export default function Stage({
       )}
 
       <figcaption className={styles.caption}>
-        <span className="chip">{title}</span>
+        <span className="chip">
+          {title}
+          {onHide && (
+            <button
+              className={styles.eye}
+              onClick={onHide}
+              title={strings.viewer.hideExtra}
+              aria-label={strings.viewer.hideExtra}
+            >
+              <EyeIcon open />
+            </button>
+          )}
+        </span>
         {current?.is_reference && <span className="chip">{strings.hints.reference}</span>}
       </figcaption>
       {current && <StatusChip item={current} />}

@@ -9,11 +9,13 @@ import type { Entry, Slot, Timeline } from "../types";
 import { SLOTS } from "../types";
 import AdjustDialog from "./AdjustDialog";
 import Scrubber from "./Scrubber";
+import EyeIcon from "./EyeIcon";
 import Stage from "./Stage";
 import TrendsCard from "./TrendsCard";
 import styles from "./Viewer.module.css";
 
 const GAP = 12;
+const COLLAPSED = 96; // px, the Extra column when its photos are hidden
 const POLL_MS = 2500;
 const WHEEL_STEP = 60; // accumulated wheel delta per entry
 
@@ -126,10 +128,32 @@ export default function Viewer() {
     return frame ? frame[2] / frame[3] : 0.6;
   });
   const totalAspect = aspects.reduce((a, b) => a + b, 0) || 1;
+  const hasBonus = Object.keys(timelines).some((k) => k.startsWith("bonus:"));
+  const bonusHidden = hasBonus && !user?.show_bonus;
+  const reserved = bonusHidden ? COLLAPSED + GAP : 0;
   const stageHeight = Math.max(
     0,
-    Math.min(box.height, (box.width - GAP * (columns.length - 1)) / totalAspect),
+    Math.min(box.height, (box.width - reserved - GAP * (columns.length - 1)) / totalAspect),
   );
+
+  // "Compare this": the first pick waits here; a second pick on another date opens Compare.
+  const [comparePick, setComparePick] = useState<Entry | null>(null);
+  function compareThis() {
+    if (!entry) return;
+    if (!comparePick) {
+      setComparePick(entry);
+      return;
+    }
+    if (comparePick.id === entry.id) return;
+    const [a, b] = [comparePick, entry].sort((x, y) => x.taken_on.localeCompare(y.taken_on));
+    // The first panel with a photo on both dates.
+    const both = columns.find((c) =>
+      [a.id, b.id].every((id) => timelines[c.key]?.items.some((i) => i.entry_id === id)),
+    );
+    const slot = (both ?? columns[0])?.slot ?? "front";
+    setComparePick(null);
+    navigate(`/compare?slot=${slot}&a=${a.id}&b=${b.id}`);
+  }
 
   // Arrow keys anywhere, wheel over the photos.
   useEffect(() => {
@@ -173,13 +197,36 @@ export default function Viewer() {
     );
   }
 
-  const hasBonus = Object.keys(timelines).some((k) => k.startsWith("bonus:"));
   return (
     <div className={styles.viewer}>
       <section className={styles.main} onWheel={onWheel}>
         <div className={styles.heroRow}>
           <Hero entries={entries} index={index} onChanged={load} />
           <div className={styles.tools}>
+            {comparePick && (
+              <span className={`chip ${styles.pick}`}>
+                {formatDay(comparePick.taken_on)}
+                <button
+                  className={styles.pickCancel}
+                  onClick={() => setComparePick(null)}
+                  title={strings.viewer.compareCancel}
+                  aria-label={strings.viewer.compareCancel}
+                >
+                  ×
+                </button>
+              </span>
+            )}
+            <button
+              className={`btn ${comparePick ? "btn-primary" : "btn-ghost"}`}
+              onClick={compareThis}
+              disabled={comparePick?.id === entry?.id}
+            >
+              {!comparePick
+                ? strings.viewer.compareThis
+                : comparePick.id === entry?.id
+                  ? strings.viewer.comparePick
+                  : strings.viewer.compareWith}
+            </button>
             <button
               className="btn btn-ghost"
               aria-pressed={showGuides}
@@ -187,17 +234,6 @@ export default function Viewer() {
             >
               {strings.nav.guides}
             </button>
-          {hasBonus && (
-            <button
-              className="btn btn-ghost"
-              aria-pressed={user?.show_bonus}
-              onClick={toggleBonus}
-              title={strings.viewer.bonusPhotos}
-            >
-              <EyeIcon open={!!user?.show_bonus} />
-              {strings.viewer.bonusPhotos}
-            </button>
-          )}
           </div>
         </div>
         {error && (
@@ -215,6 +251,7 @@ export default function Viewer() {
               width={stageHeight * aspects[i]}
               height={stageHeight}
               showGuides={showGuides}
+              onHide={column.slot === "bonus" ? toggleBonus : undefined}
               onAdjust={(photoId) => setAdjusting({ photoId, title: column.title })}
               onUpload={async (file) => {
                 if (!entry) return;
@@ -229,6 +266,20 @@ export default function Viewer() {
               }}
             />
           ))}
+          {bonusHidden && (
+            <button
+              className={styles.collapsed}
+              style={{ height: stageHeight }}
+              onClick={toggleBonus}
+              title={strings.viewer.showExtra}
+              aria-label={strings.viewer.showExtra}
+            >
+              <span className="chip">
+                {strings.slots.bonus}
+                <EyeIcon open={false} />
+              </span>
+            </button>
+          )}
         </div>
         <TrendsCard
           entries={entries}
@@ -255,6 +306,29 @@ export default function Viewer() {
   );
 }
 
+type DeltaBase = "first" | "previous";
+const DELTA_KEY = "flex.deltaBase";
+
+function readDeltaBase(): DeltaBase {
+  try {
+    return localStorage.getItem(DELTA_KEY) === "previous" ? "previous" : "first";
+  } catch {
+    return "first";
+  }
+}
+
+/** The value to compare with: the first entry that has one, or the closest earlier one. */
+function baseValue(
+  entries: Entry[],
+  index: number,
+  base: DeltaBase,
+  pick: (e: Entry) => number | null | undefined,
+): number | null {
+  const earlier = entries.slice(0, index);
+  const found = base === "first" ? earlier.find((e) => pick(e) != null) : earlier.reverse().find((e) => pick(e) != null);
+  return found ? (pick(found) ?? null) : null;
+}
+
 function Hero({
   entries,
   index,
@@ -268,8 +342,18 @@ function Hero({
   const unit = user?.weight_unit ?? "kg";
   const entry = entries[index];
   const [editing, setEditing] = useState(false);
-  const firstWeight = entries.find((e) => e.weight_kg != null)?.weight_kg;
-  const firstFat = entries.find((e) => e.body_fat_pct != null)?.body_fat_pct;
+  const [deltaBase, setDeltaBase] = useState<DeltaBase>(readDeltaBase);
+  const baseWeight = baseValue(entries, index, deltaBase, (e) => e.weight_kg);
+  const baseFat = baseValue(entries, index, deltaBase, (e) => e.body_fat_pct);
+
+  function chooseBase(base: DeltaBase) {
+    setDeltaBase(base);
+    try {
+      localStorage.setItem(DELTA_KEY, base);
+    } catch {
+      // Private mode: the choice lasts for this page only.
+    }
+  }
 
   useEffect(() => setEditing(false), [entry.id]);
 
@@ -277,11 +361,11 @@ function Hero({
   if (entry.weight_kg != null) metrics.push(formatWeight(entry.weight_kg, unit));
   if (entry.body_fat_pct != null) metrics.push(`${entry.body_fat_pct.toFixed(1)}% body fat`);
   const deltas: string[] = [];
-  if (entry.weight_kg != null && firstWeight != null && index > 0) {
-    deltas.push(formatDelta(kgToUnit(entry.weight_kg - firstWeight, unit), unit));
+  if (entry.weight_kg != null && baseWeight != null) {
+    deltas.push(formatDelta(kgToUnit(entry.weight_kg - baseWeight, unit), unit));
   }
-  if (entry.body_fat_pct != null && firstFat != null && index > 0) {
-    deltas.push(formatDelta(entry.body_fat_pct - firstFat, "%"));
+  if (entry.body_fat_pct != null && baseFat != null) {
+    deltas.push(formatDelta(entry.body_fat_pct - baseFat, "%"));
   }
 
   return (
@@ -310,7 +394,19 @@ function Hero({
       )}
       {!editing && deltas.length > 0 && (
         <p className={`${styles.deltas} tabular`}>
-          {deltas.join(" · ")} {strings.viewer.sinceFirst}
+          {deltas.join(" · ")} {strings.viewer.since}
+          <span className={styles.deltaBase} role="group" aria-label={strings.viewer.sinceToggle}>
+            {(["first", "previous"] as const).map((base) => (
+              <button
+                key={base}
+                aria-pressed={deltaBase === base}
+                className={deltaBase === base ? styles.deltaBaseActive : ""}
+                onClick={() => chooseBase(base)}
+              >
+                {base === "first" ? strings.viewer.sinceFirst : strings.viewer.sincePrevious}
+              </button>
+            ))}
+          </span>
         </p>
       )}
     </div>
@@ -392,16 +488,3 @@ function MetricsForm({
   );
 }
 
-function EyeIcon({ open }: { open: boolean }) {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none">
-      <path
-        d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8Z"
-        stroke="currentColor"
-        strokeWidth="1.3"
-      />
-      <circle cx="8" cy="8" r="2" stroke="currentColor" strokeWidth="1.3" />
-      {!open && <path d="M2.5 13.5 13.5 2.5" stroke="currentColor" strokeWidth="1.3" />}
-    </svg>
-  );
-}

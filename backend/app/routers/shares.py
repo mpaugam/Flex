@@ -103,6 +103,7 @@ def create_share(
         exports.compare_png(db, user, a, b, body.blur_face)
         params = {
             "photo_ids": [a.id, b.id],
+            "file_ids": [a.file_id, b.file_id],
             "slot": a.slot.value,
             "date_a": a.entry.taken_on.isoformat(),
             "date_b": b.entry.taken_on.isoformat(),
@@ -116,6 +117,7 @@ def create_share(
         exports.start_timelapse(db, user, photos, reference, body.format, body.fps, body.blur_face)
         params = {
             "photo_ids": [p.id for p in photos],
+            "file_ids": [p.file_id for p in photos],
             "slot": body.slot.value,
             "start": body.start.isoformat() if body.start else None,
             "end": body.end.isoformat() if body.end else None,
@@ -186,7 +188,14 @@ def _live_link(db: Session, token: str, request: Request) -> tuple[ShareLink, Us
     if user is None or len(photos) != len(ids):  # a covered photo was deleted
         raise gone
     by_id = {p.id: p for p in photos}
-    return link, user, [by_id[i] for i in ids]
+    covered = [by_id[i] for i in ids]
+    # A link shows the images that were shared: replacing one of them ends it, rather than
+    # publishing a photo the user never chose to share. (Links made before 0.6 have no file
+    # ids and keep working.)
+    file_ids = link.params.get("file_ids")
+    if file_ids is not None and file_ids != [p.file_id for p in covered]:
+        raise gone
+    return link, user, covered
 
 
 class PublicShare(BaseModel):

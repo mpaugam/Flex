@@ -116,3 +116,20 @@ def test_very_detailed_images_still_encode():
     Image.fromarray(noise).save(buffer, "PNG")
     result = process_upload(buffer.getvalue())
     assert _open(result.variants["full"]).size == (600, 800)
+
+
+def test_huge_image_is_refused_before_decoding():
+    """A tiny file can declare a huge image (a decompression bomb): refuse it from the header,
+    including between Pillow's warning and error thresholds."""
+    import struct
+    import zlib
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return (
+            struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+        )
+
+    header = struct.pack(">IIBBBBB", 15_000, 15_000, 8, 2, 0, 0, 0)  # 225 MP, RGB
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IEND", b"")
+    with pytest.raises(InvalidImage, match="too large"):
+        process_upload(png)

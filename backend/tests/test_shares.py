@@ -108,6 +108,26 @@ def test_deleting_a_covered_photo_kills_the_link(shares_on, fake):
     assert client.get(f"/api/public/shares/{token}").status_code == 404
 
 
+def test_replacing_a_covered_photo_kills_the_link(shares_on, fake):
+    """The link shows what was shared: a replaced photo must not appear through it."""
+    client = shares_on
+    fake(Similarity(), Similarity())
+    a, b = two_photos(client)
+    link = client.post(
+        "/api/shares",
+        json={
+            "kind": "compare",
+            "a": a["photos"][0]["id"],
+            "b": b["photos"][0]["id"],
+            "expires_days": 1,
+        },
+    ).json()
+    token = link["url"].split("/s/")[1]
+    assert client.get(f"/api/public/shares/{token}").status_code == 200
+    client.put(f"/api/entries/{b['id']}/photos/front", files={"file": textured_jpeg()})
+    assert client.get(f"/api/public/shares/{token}").status_code == 404
+
+
 def test_expired_and_invalid_links(shares_on, fake):
     client = shares_on
     fake(Similarity(), Similarity())

@@ -69,9 +69,39 @@
 }
 
 .deltas {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 2px 0 0;
   font-size: 13px;
   color: var(--text-faint);
+}
+
+/* "since [first entry | previous entry]": a tiny segmented switch, quiet until hovered. */
+.deltaBase {
+  display: inline-flex;
+  padding: 1px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.deltaBase button {
+  padding: 1px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-faint);
+  font: inherit;
+  cursor: pointer;
+}
+
+.deltaBase button:hover {
+  color: var(--text-muted);
+}
+
+.deltaBase .deltaBaseActive {
+  background: var(--stage);
+  color: var(--text-muted);
 }
 
 .stages {
@@ -112,4 +142,55 @@
   .date {
     font-size: 26px;
   }
+}
+
+/* The Extra column folded away: its label and eye stay where the panel started. */
+.collapsed {
+  flex: none;
+  width: 96px;
+  display: flex;
+  align-items: flex-start;
+  padding: 10px 0 0 10px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-card);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.collapsed .chip {
+  color: var(--text-faint);
+}
+
+.collapsed:hover {
+  background: var(--stage);
+}
+
+.collapsed:hover .chip {
+  color: var(--accent);
+}
+
+.pick {
+  height: 32px;
+  padding-right: 4px;
+  font-size: 13px;
+  background: var(--stage);
+}
+
+.pickCancel {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-muted);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.pickCancel:hover {
+  background: var(--border);
+  color: var(--text);
 }

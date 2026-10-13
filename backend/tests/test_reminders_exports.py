@@ -82,8 +82,27 @@ def test_face_box_needs_landmarks():
 
 
 def test_face_box_none_when_face_not_visible():
-    landmarks = {"points": {"nose": [0.5, 0.1, 0.1, 0], "left_ankle": [0.5, 0.9, 0.9, 0]}}
+    landmarks = {"points": {"nose": [0.5, -0.05, 0.1, 0], "left_ankle": [0.5, 0.9, 0.9, 0]}}
     assert face_box(landmarks, 600, 800) is None
+
+
+def test_unsure_face_is_still_blurred():
+    """Turned head, unsure face points: estimate from the shoulders, else from any face
+    point in the frame, rather than leaving the face clear."""
+    shoulders = {
+        "points": {
+            "nose": [0.5, 0.15, 0.1, 0],
+            "left_shoulder": [0.6, 0.25, 0.9, 0],
+            "right_shoulder": [0.4, 0.25, 0.9, 0],
+        }
+    }
+    left, top, right, bottom = face_box(shoulders, 600, 800)
+    assert left <= 0.45 * 600 and right >= 0.55 * 600
+    assert top <= 0.08 * 800 and bottom >= 0.2 * 800
+
+    only_nose = {"points": {"nose": [0.5, 0.15, 0.1, 0]}}
+    left, top, right, bottom = face_box(only_nose, 600, 800)
+    assert left < 300 < right and top < 120 < bottom
 
 
 def detail(image: Image.Image) -> float:

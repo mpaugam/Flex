@@ -65,6 +65,10 @@ def create_user(
     )
     db.add(user)
     db.commit()
+    # Two sign-ups at once on a fresh instance both saw no users: only the first stays admin.
+    if user.is_admin and db.scalar(select(func.min(User.id))) != user.id:
+        user.is_admin = False
+        db.commit()
     return user
 
 

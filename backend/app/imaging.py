@@ -6,6 +6,7 @@ no GPS, no ICC profile left over).
 """
 
 import io
+import warnings
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -16,7 +17,11 @@ pillow_heif.register_heif_opener()
 
 ALLOWED_FORMATS = {"JPEG", "MPO", "PNG", "WEBP", "HEIF"}
 # Rejects decompression bombs. 24k x 24k covers any phone or camera.
-Image.MAX_IMAGE_PIXELS = 24_000 * 24_000
+# Largest accepted image, checked from the header before decoding: 120 megapixels covers
+# every phone (108 MP sensors; 200 MP ones save binned 12 to 50 MP photos by default) and
+# keeps decoding under about 1.5 GB. Pillow's own bomb check only fails at twice its limit.
+MAX_PIXELS = 120_000_000
+Image.MAX_IMAGE_PIXELS = MAX_PIXELS
 
 # Long side in pixels of each stored variant.
 VARIANTS = {"full": 3000, "display": 1200, "thumb": 360}
@@ -39,16 +44,20 @@ class ProcessedImage:
 
 def _open(data: bytes, load: bool = True) -> Image.Image:
     try:
-        image = Image.open(io.BytesIO(data))
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            image = Image.open(io.BytesIO(data))
         if image.format not in ALLOWED_FORMATS:
             raise InvalidImage(f"Unsupported image type: {image.format}")
+        if image.width * image.height > MAX_PIXELS:
+            raise InvalidImage("Image is too large")
         if load:
             image.load()
     except InvalidImage:
         raise
     except (UnidentifiedImageError, OSError, SyntaxError, ValueError) as exc:
         raise InvalidImage("Not a readable image") from exc
-    except Image.DecompressionBombError as exc:
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
         raise InvalidImage("Image is too large") from exc
     return image
 

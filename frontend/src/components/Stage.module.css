@@ -33,6 +33,27 @@
   gap: 6px;
 }
 
+/* The eye next to the label: a real button, round hover so it reads as clickable. */
+.eye {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: -5px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.eye:hover,
+.eye:focus-visible {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
 .status {
   position: absolute;
   bottom: 10px;

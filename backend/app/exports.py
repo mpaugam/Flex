@@ -115,6 +115,15 @@ class Job:
 
 
 _jobs: dict[str, Job] = {}
+JOB_TTL = 3600  # seconds a finished job stays pollable
+
+
+def _forget_old_jobs() -> None:
+    """Every public view of a timelapse share creates a job: drop the finished old ones."""
+    cutoff = time.time() - JOB_TTL
+    for job_id, job in list(_jobs.items()):
+        if job.status in ("done", "failed") and job.created < cutoff:
+            _jobs.pop(job_id, None)
 
 
 def timelapse_photos(
@@ -160,6 +169,8 @@ def start_timelapse(
         "blur": blur,
         "unit": user.weight_unit.value,
         "weights": [p.entry.weight_kg for p in photos],
+        # Where the blur goes: a corrected face point must not keep serving the old video.
+        "faces": [p.landmarks for p in photos] if blur else None,
     }
     key = hashlib.sha256(json.dumps(key_data, sort_keys=True, default=str).encode()).hexdigest()[
         :24
@@ -168,6 +179,7 @@ def start_timelapse(
     path = exports_dir(user.id) / f"timelapse-{key}.{fmt}"
     # The same video already rendering (several viewers of a share link, or a double
     # click): follow that job instead of rendering it twice.
+    _forget_old_jobs()
     for running in _jobs.values():
         if running.path == path and running.status in ("pending", "running"):
             return running
