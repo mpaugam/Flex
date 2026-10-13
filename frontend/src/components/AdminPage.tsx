@@ -127,7 +127,7 @@ export default function AdminPage() {
                   </button>
               {confirming?.id === u.id ? (
                   <div className={styles.actions}>
-                    <button className="btn btn-ghost" onClick={() => setConfirming(null)}>
+                    <button className="btn btn-text" onClick={() => setConfirming(null)}>
                       {strings.admin.cancel}
                     </button>
                     <button

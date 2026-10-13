@@ -20,7 +20,7 @@ body {
   font-feature-settings: "cv05", "ss03";
   color: var(--text);
   background-color: var(--bg);
-  background-image: radial-gradient(var(--bg-dot) 1px, transparent 1px);
+  background-image: radial-gradient(var(--bg-dot) 1.1px, transparent 1.1px);
   background-size: var(--dot-gap) var(--dot-gap);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -60,10 +60,25 @@ a {
 }
 
 .card {
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--card);
   border-radius: var(--radius-card);
-  box-shadow: var(--highlight), var(--shadow-card);
+}
+
+/* Accent title above a group (settings sections, form groups), as in the Android app. */
+.section-title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.01em;
+  color: var(--accent);
+}
+
+/* Small line above a page or screen title: weekday, context. */
+.overline {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  color: var(--accent);
 }
 
 /* Page titles of the simple pages (settings, review, admin, import). */
@@ -75,14 +90,13 @@ a {
   line-height: 1.15;
 }
 
-/* Small uppercase section label. */
+/* Title of a card or panel: sentence case, semibold (the Android app's card titles). */
 .eyebrow {
   margin: 0;
-  font-size: var(--text-2xs);
+  font-size: var(--text-md);
   font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  color: var(--text-faint);
+  letter-spacing: -0.01em;
+  color: var(--text);
 }
 
 /* --- Buttons --- */
@@ -93,14 +107,13 @@ a {
   justify-content: center;
   gap: 6px;
   height: var(--control);
-  padding: 0 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  box-shadow: var(--highlight), var(--shadow-xs);
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--container-high);
   color: var(--text);
   font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-semibold);
   line-height: 1;
   cursor: pointer;
   transition:
@@ -115,12 +128,11 @@ a {
 }
 
 .btn:hover {
-  background: color-mix(in srgb, var(--surface) 100%, var(--text) 3%);
-  border-color: color-mix(in srgb, var(--border-strong) 100%, var(--text) 8%);
+  background: var(--container-highest);
 }
 
 .btn:active {
-  background: color-mix(in srgb, var(--surface) 100%, var(--text) 6%);
+  background: color-mix(in srgb, var(--container-highest) 100%, var(--text) 6%);
 }
 
 .btn:disabled {
@@ -136,31 +148,51 @@ a {
 
 .btn-primary {
   background: var(--accent-fill);
-  border-color: transparent;
   color: var(--accent-contrast);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.14),
-    0 1px 2px color-mix(in srgb, var(--accent-fill) 35%, transparent);
 }
 
 .btn-primary:hover {
   background: var(--accent-fill-hover);
-  border-color: transparent;
 }
 
 .btn-primary:active {
   background: var(--accent-fill);
 }
 
-.btn-ghost {
-  border-color: transparent;
+/* Tonal accent: the second action of a pair (Save next to Share), quiet calls to action. */
+.btn-tonal {
+  background: var(--accent-container);
+  color: var(--on-accent-container);
+}
+
+.btn-tonal:hover {
+  background: color-mix(in srgb, var(--accent-container) 100%, var(--on-accent-container) 8%);
+}
+
+.btn-tonal:active {
+  background: color-mix(in srgb, var(--accent-container) 100%, var(--on-accent-container) 14%);
+}
+
+/* Text button: an accent label without a container (Cancel in a dialog, links). */
+.btn-text {
   background: transparent;
-  box-shadow: none;
+  color: var(--accent);
+}
+
+.btn-text:hover {
+  background: var(--accent-soft);
+}
+
+.btn-text:active {
+  background: color-mix(in srgb, var(--accent-soft) 100%, var(--accent) 8%);
+}
+
+.btn-ghost {
+  background: transparent;
   color: var(--text-muted);
 }
 
 .btn-ghost:hover {
-  border-color: transparent;
   background: var(--hover);
   color: var(--text);
 }
@@ -175,33 +207,39 @@ a {
 }
 
 .btn[aria-pressed="true"] {
-  color: var(--text);
-  background: var(--active);
-  border-color: transparent;
+  color: var(--on-accent-container);
+  background: var(--accent-container);
 }
 
 .btn.btn-sm {
   height: var(--control-sm);
-  padding: 0 10px;
+  padding: 0 12px;
   font-size: var(--text-xs);
+}
+
+.btn.btn-lg {
+  height: var(--control-lg);
+  padding: 0 24px;
+  font-size: var(--text-md);
 }
 
 /* --- Segmented control: one look for every set of mutually exclusive options. --- */
 
+/* One pill, a white raised segment for the choice (the Android app's PillSwitcher). */
 .segmented {
   display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: var(--radius-control);
-  background: var(--surface-sunken);
-  box-shadow: inset 0 0 0 1px var(--border);
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--container-high);
 }
 
 .segmented > button {
-  height: calc(var(--control) - 6px);
-  padding: 0 12px;
+  flex: 1 1 auto;
+  height: calc(var(--control) - 8px);
+  padding: 0 16px;
   border: 0;
-  border-radius: calc(var(--radius-control) - 3px);
+  border-radius: var(--radius-pill);
   background: none;
   color: var(--text-muted);
   font-size: var(--text-sm);
@@ -221,11 +259,10 @@ a {
 .segmented > button[aria-pressed="true"],
 .segmented > button[aria-checked="true"],
 .segmented > button[aria-selected="true"] {
-  background: var(--surface-raised);
+  background: var(--surface-bright);
   color: var(--text);
-  box-shadow:
-    0 0 0 1px var(--border),
-    0 1px 2px rgb(15 23 42 / 0.06);
+  font-weight: var(--weight-semibold);
+  box-shadow: var(--shadow-raised);
 }
 
 .segmented > button:focus-visible {
@@ -233,9 +270,14 @@ a {
   box-shadow: var(--focus-ring);
 }
 
+.segmented-sm {
+  padding: 3px;
+  gap: 2px;
+}
+
 .segmented-sm > button {
   height: calc(var(--control-sm) - 6px);
-  padding: 0 10px;
+  padding: 0 12px;
   font-size: var(--text-xs);
 }
 
@@ -259,13 +301,12 @@ a {
 }
 
 .input {
-  height: var(--control);
-  padding: 0 11px;
-  border: 1px solid var(--border-strong);
+  height: var(--control-lg);
+  padding: 0 14px;
+  border: 1px solid var(--outline);
   border-radius: var(--radius-control);
   background: var(--surface);
-  box-shadow: var(--shadow-xs);
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
   transition:
     border-color var(--motion-fast),
     box-shadow var(--motion-fast);
@@ -298,14 +339,14 @@ select.input {
   padding-right: 32px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%238a919c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 10px center;
+  background-position: right 14px center;
   cursor: pointer;
 }
 
 textarea.input {
   height: auto;
   min-height: 76px;
-  padding: 9px 11px;
+  padding: 11px 14px;
   line-height: 1.5;
   resize: vertical;
 }
@@ -331,15 +372,69 @@ progress {
 
 .input-suffix {
   position: absolute;
-  right: 11px;
-  color: var(--text-faint);
-  font-size: var(--text-xs);
+  right: 14px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
   pointer-events: none;
 }
 
 .error {
   color: var(--danger);
   font-size: var(--text-sm);
+}
+
+/* Switch: a checkbox drawn as the Android toggle (track and thumb). */
+input[type="checkbox"].switch {
+  flex: none;
+  position: relative;
+  width: 40px;
+  height: 24px;
+  margin: 0;
+  border-radius: var(--radius-pill);
+  background: var(--container-highest);
+  box-shadow: inset 0 0 0 2px var(--outline);
+  appearance: none;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast),
+    box-shadow var(--motion-fast);
+}
+
+input[type="checkbox"].switch::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition:
+    transform var(--motion-fast),
+    width var(--motion-fast),
+    height var(--motion-fast),
+    top var(--motion-fast),
+    left var(--motion-fast),
+    background-color var(--motion-fast);
+}
+
+input[type="checkbox"].switch:checked {
+  background: var(--accent-fill);
+  box-shadow: none;
+}
+
+input[type="checkbox"].switch:checked::before {
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  background: var(--accent-contrast);
+  transform: translateX(16px);
+}
+
+input[type="checkbox"].switch:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 /* --- Chips --- */
@@ -395,8 +490,8 @@ button.chip:hover {
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 32px;
-  padding: 6px 10px;
+  min-height: 38px;
+  padding: 8px 12px;
   border: 0;
   border-radius: var(--radius-sm);
   background: none;

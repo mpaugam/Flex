@@ -395,7 +395,7 @@ export default function AdjustDialog({ photoId, title, onClose }: Props) {
           )}
 
           <footer className={styles.footer}>
-            <button className="btn btn-ghost" onClick={() => onClose(changed.current)}>
+            <button className="btn btn-text" onClick={() => onClose(changed.current)}>
               {strings.adjust.cancel}
             </button>
             <button className="btn btn-primary" disabled={busy || !detail} onClick={save}>

@@ -47,7 +47,7 @@ export default function SettingsPage() {
               {strings.nav.signOut}
             </button>
             <button
-              className="btn btn-ghost"
+              className="btn btn-text"
               onClick={async () => {
                 await api.logoutAll();
                 await signOut().catch(() => undefined);

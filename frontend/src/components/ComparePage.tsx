@@ -8,7 +8,7 @@ import { strings } from "../strings";
 import type { Slot, Timeline, TimelineItem, TimelineSlot } from "../types";
 import ExportMenu from "./ExportMenu";
 import Guides from "./Guides";
-import { GuidesIcon } from "./Icons";
+import { ChevronDownIcon, GuidesIcon } from "./Icons";
 import styles from "./ComparePage.module.css";
 
 type Mode = "wipe" | "blend" | "difference";
@@ -203,22 +203,31 @@ function Side({
   item?: TimelineItem;
 }) {
   return (
-    <div className={`card ${styles.side} ${align === "right" ? styles.right : ""}`}>
-      <span className={styles.sideLabel}>{label}</span>
-      <select
-        className="input tabular"
-        value={value ?? ""}
-        onChange={(e) => onChange(Number(e.target.value))}
-      >
-        {items.map((i) => (
-          <option key={i.photo_id} value={i.photo_id}>
-            {formatDay(i.taken_on)}
-          </option>
-        ))}
-      </select>
+    <div className={`${styles.side} ${align === "right" ? styles.right : ""}`}>
+      {/* The session picker as a tile (the Android app's SessionPicker): the native select
+          covers the whole tile, the date is drawn on it. */}
+      <label className={styles.picker}>
+        <span className={styles.sideLabel}>{label}</span>
+        <span className={`${styles.pickerValue} tabular`} aria-hidden="true">
+          {item ? formatDay(item.taken_on) : "—"}
+        </span>
+        <ChevronDownIcon size={18} className={styles.chevron} />
+        <select
+          className={`tabular ${styles.pickerSelect}`}
+          value={value ?? ""}
+          aria-label={label}
+          onChange={(e) => onChange(Number(e.target.value))}
+        >
+          {items.map((i) => (
+            <option key={i.photo_id} value={i.photo_id}>
+              {formatDay(i.taken_on)}
+            </option>
+          ))}
+        </select>
+      </label>
       {item?.weight_kg != null && (
         <div className={styles.metric}>
-          <span className="eyebrow">{strings.add.weight}</span>
+          <span className={styles.metricLabel}>{strings.add.weight}</span>
           <span className={`${styles.metricValue} tabular`}>
             {kgToUnit(item.weight_kg, unit).toFixed(1)}
             <span className={styles.metricUnit}>{unit}</span>
@@ -227,7 +236,7 @@ function Side({
       )}
       {item?.body_fat_pct != null && (
         <div className={styles.metric}>
-          <span className="eyebrow">{strings.add.bodyFat}</span>
+          <span className={styles.metricLabel}>{strings.add.bodyFat}</span>
           <span className={`${styles.metricValue} tabular`}>
             {item.body_fat_pct.toFixed(1)}
             <span className={styles.metricUnit}>%</span>
@@ -243,8 +252,8 @@ function Delta({ a, b, unit }: { a: TimelineItem; b: TimelineItem; unit: "kg" | 
   const fat =
     a.body_fat_pct != null && b.body_fat_pct != null ? b.body_fat_pct - a.body_fat_pct : null;
   return (
-    <div className={`card ${styles.change}`}>
-      <span className="eyebrow">{strings.compare.change}</span>
+    <div className={styles.change}>
+      <span className={styles.metricLabel}>{strings.compare.change}</span>
       <span className={`${styles.days} tabular`}>
         {Math.abs(days)} <span>{strings.compare.days}</span>
       </span>
@@ -255,10 +264,7 @@ function Delta({ a, b, unit }: { a: TimelineItem; b: TimelineItem; unit: "kg" | 
           </span>
         )}
         {fat != null && (
-          <span
-            className={`${styles.pill} tabular`}
-            data-tone={Math.abs(fat) < 0.05 ? undefined : fat < 0 ? "positive" : "negative"}
-          >
+          <span className={`${styles.pill} tabular`}>
             {formatDelta(fat, "%")} {strings.measure.bodyFat}
           </span>
         )}

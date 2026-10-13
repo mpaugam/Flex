@@ -2,11 +2,21 @@ import { useState } from "react";
 
 import { api } from "../api";
 import { useAuth } from "../auth";
-import { cmToLength, formatWeight, formatDay, formatDelta, kgToUnit, lengthToCm, lengthUnit } from "../format";
+import {
+  cmToLength,
+  daysBetween,
+  formatDay,
+  formatDelta,
+  formatWeekday,
+  formatWeight,
+  kgToUnit,
+  lengthToCm,
+  lengthUnit,
+} from "../format";
 import { strings } from "../strings";
 import type { Entry, FramingHint, Measurement, Phase } from "../types";
 import { MEASUREMENTS, PHASES } from "../types";
-import { PencilIcon } from "./Icons";
+import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon } from "./Icons";
 import styles from "./Hero.module.css";
 
 type DeltaBase = "first" | "previous";
@@ -47,7 +57,6 @@ export function framingText(hint: FramingHint): string {
 }
 
 type Metric = "weight" | "fat" | Measurement;
-type Tone = "positive" | "negative" | "neutral";
 
 const METRICS: Metric[] = ["weight", "fat", ...MEASUREMENTS];
 
@@ -55,18 +64,6 @@ function metricValue(e: Entry, metric: Metric): number | null {
   if (metric === "weight") return e.weight_kg;
   if (metric === "fat") return e.body_fat_pct;
   return e[metric];
-}
-
-/** Green or red only where the good direction is unambiguous: body fat and waist down,
- * weight following the running phase (up in a bulk, down in a cut). */
-function toneOf(metric: Metric, delta: number, phase: Phase | null): Tone {
-  if (Math.abs(delta) < 0.05) return "neutral";
-  let goodDown: boolean | null = null;
-  if (metric === "fat" || metric === "waist_cm") goodDown = true;
-  else if (metric === "weight" && phase === "cut") goodDown = true;
-  else if (metric === "weight" && phase === "bulk") goodDown = false;
-  if (goodDown == null) return "neutral";
-  return delta < 0 === goodDown ? "positive" : "negative";
 }
 
 /** The date of the current session, its phase and where it sits in the timeline. */
@@ -87,10 +84,15 @@ export function HeroTitle({
     entry.weight_kg != null ? formatWeight(entry.weight_kg, user?.weight_unit ?? "kg") : null,
     entry.body_fat_pct != null ? `${entry.body_fat_pct.toFixed(1)}% ${strings.measure.bodyFat}` : null,
   ].filter(Boolean);
+  const day = daysBetween(entries[0].taken_on, entry.taken_on);
   return (
     <div className={styles.title}>
-      <h1 className={`${styles.date} tabular`}>{formatDay(entry.taken_on)}</h1>
-      <div className={styles.titleMeta}>
+      <p className={`overline tabular ${styles.overline}`}>
+        {formatWeekday(entry.taken_on)} · {day > 0 ? strings.viewer.dayCount(day) : strings.viewer.firstSession}
+      </p>
+      <div className={styles.titleLine}>
+        <h1 className={`${styles.date} tabular`}>{formatDay(entry.taken_on)}</h1>
+        <div className={styles.titleMeta}>
         {phase && (
           <span
             className={`${styles.phase} ${styles[`phase_${phase.phase}`]}`}
@@ -103,6 +105,7 @@ export function HeroTitle({
           <span className={`${styles.titleMetrics} tabular`}>{metrics.join(" · ")}</span>
         )}
         <span className={`${styles.session} tabular`}>{strings.viewer.session(index + 1, entries.length)}</span>
+        </div>
       </div>
     </div>
   );
@@ -139,7 +142,7 @@ export default function Hero({
 
   if (editing) {
     return (
-      <div className={`${styles.summary} ${styles.summaryEditing}`}>
+      <div className={styles.summary}>
         <MetricsForm
           entry={entry}
           activePhase={phaseAt(entries, index)?.phase ?? null}
@@ -156,98 +159,133 @@ export default function Hero({
 
   // Every measure recorded at least once gets a tile, so the row never moves while scrubbing.
   const shown = METRICS.filter((m) => entries.some((e) => metricValue(e, m) != null));
-  // Weight and body fat are the main measures: big tiles. Tape measurements are secondary,
-  // in a quieter line under them.
-  const main = shown.filter((m) => m === "weight" || m === "fat");
-  const secondary = shown.filter((m) => m !== "weight" && m !== "fat");
-  const phase = phaseAt(entries, index)?.phase ?? null;
+  // Weight, body fat and waist are the main measures: big tiles, as in the Android app. The
+  // other tape measurements are secondary, in a quieter line under them.
+  const main: Metric[] = shown.filter((m) => m === "weight" || m === "fat" || m === "waist_cm");
+  const secondary = shown.filter((m) => !main.includes(m));
   const convert = (m: Metric, v: number) =>
     m === "weight" ? kgToUnit(v, unit) : m === "fat" ? v : cmToLength(v, unit);
   const unitOf = (m: Metric) => (m === "weight" ? unit : m === "fat" ? "%" : length);
   const labelOf = (m: Metric) =>
     m === "weight" ? strings.add.weight : m === "fat" ? strings.add.bodyFat : strings.measure[m];
+  const deltaOf = (m: Metric) => {
+    const raw = metricValue(entry, m);
+    const base = baseValue(entries, index, deltaBase, (e) => metricValue(e, m));
+    return raw != null && base != null ? convert(m, raw - base) : null;
+  };
+
+  if (shown.length === 0) {
+    return (
+      <div className={styles.summary}>
+        <button className={styles.addTile} onClick={() => onEditing(true)}>
+          <span className={styles.addIcon}>
+            <PlusIcon size={18} />
+          </span>
+          <span className={styles.addText}>
+            <strong>{strings.viewer.addWeight}</strong>
+            <span>{strings.viewer.noMetrics}</span>
+          </span>
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.summary}>
       <div className={styles.summaryHead}>
-        {shown.length > 0 ? (
-          <div className={styles.sinceGroup}>
-            <span className="eyebrow">{strings.viewer.since}</span>
-            <div className="segmented segmented-sm" role="group" aria-label={strings.viewer.sinceToggle}>
-              {(["first", "previous"] as const).map((b) => (
-                <button key={b} aria-pressed={deltaBase === b} onClick={() => chooseBase(b)}>
-                  {b === "first" ? strings.viewer.sinceFirst : strings.viewer.sincePrevious}
-                </button>
-              ))}
+        <span className={styles.headTitle}>{strings.viewer.since}</span>
+        <div className="segmented segmented-sm" role="group" aria-label={strings.viewer.sinceToggle}>
+          {(["first", "previous"] as const).map((b) => (
+            <button key={b} aria-pressed={deltaBase === b} onClick={() => chooseBase(b)}>
+              {b === "first" ? strings.viewer.sinceFirst : strings.viewer.sincePrevious}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className={styles.tiles}>
+        {main.map((m) => {
+          const raw = metricValue(entry, m);
+          const delta = deltaOf(m);
+          return (
+            <div key={m} className={styles.tile}>
+              <span className={styles.tileLabel}>{labelOf(m)}</span>
+              <span className={`${styles.tileValue} tabular`}>
+                {raw != null ? convert(m, raw).toFixed(1) : "—"}
+                {raw != null && (
+                  <span className={styles.tileUnit} data-percent={m === "fat" || undefined}>
+                    {unitOf(m)}
+                  </span>
+                )}
+              </span>
+              <DeltaPill delta={raw != null ? delta : undefined} unit={m === "fat" ? "pt" : unitOf(m)} />
             </div>
-          </div>
-        ) : (
-          <span />
-        )}
-        <button className="btn btn-sm btn-ghost" onClick={() => onEditing(true)}>
-          <PencilIcon size={13} />
-          {shown.length ? strings.viewer.editWeight : strings.viewer.addWeight}
+          );
+        })}
+        <button
+          className={styles.editTile}
+          onClick={() => onEditing(true)}
+          aria-label={strings.viewer.editMetrics}
+          title={strings.viewer.editMetrics}
+        >
+          <PencilIcon size={18} />
         </button>
       </div>
-      {shown.length === 0 ? (
-        <p className={styles.noMetrics}>{strings.viewer.noMetrics}</p>
-      ) : (
-        <>
-          <div
-            className={styles.tiles}
-            style={{ gridTemplateColumns: `repeat(${Math.max(main.length, 1)}, minmax(0, 1fr))` }}
-          >
-            {main.map((m) => {
-              const raw = metricValue(entry, m);
-              const base = baseValue(entries, index, deltaBase, (e) => metricValue(e, m));
-              const delta = raw != null && base != null ? convert(m, raw - base) : null;
-              const tone = delta != null ? toneOf(m, delta, phase) : "neutral";
-              return (
-                <div key={m} className={styles.tile}>
-                  <span className={styles.tileLabel}>{labelOf(m)}</span>
-                  <span className={`${styles.tileValue} tabular`}>
-                    {raw != null ? convert(m, raw).toFixed(1) : "—"}
-                    {raw != null && <span className={styles.tileUnit}>{unitOf(m)}</span>}
-                  </span>
-                  {delta != null ? (
-                    <span className={`${styles.delta} tabular`} data-tone={tone}>
-                      {formatDelta(delta, unitOf(m))}
-                    </span>
-                  ) : (
-                    <span className={styles.deltaEmpty} aria-hidden="true">
-                      —
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          {secondary.length > 0 && (
-            <div className={styles.measures}>
-              {secondary.map((m) => {
-                const raw = metricValue(entry, m);
-                const base = baseValue(entries, index, deltaBase, (e) => metricValue(e, m));
-                const delta = raw != null && base != null ? convert(m, raw - base) : null;
-                const tone = delta != null ? toneOf(m, delta, phase) : "neutral";
-                return (
-                  <span key={m} className={styles.measure}>
-                    <span className={styles.measureLabel}>{labelOf(m)}</span>
-                    <span className="tabular">
-                      {raw != null ? `${convert(m, raw).toFixed(1)} ${unitOf(m)}` : "—"}
-                    </span>
-                    {delta != null && (
-                      <span className={`${styles.measureDelta} tabular`} data-tone={tone}>
-                        {formatDelta(delta, unitOf(m))}
-                      </span>
-                    )}
-                  </span>
-                );
-              })}
-            </div>
-          )}
-        </>
+      {secondary.length > 0 && (
+        <div className={styles.measures}>
+          {secondary.map((m) => {
+            const raw = metricValue(entry, m);
+            const delta = deltaOf(m);
+            return (
+              <span key={m} className={styles.measure}>
+                <span className={styles.measureLabel}>{labelOf(m)}</span>
+                <span className={`${styles.measureValue} tabular`}>
+                  {raw != null ? `${convert(m, raw).toFixed(1)} ${unitOf(m)}` : "—"}
+                </span>
+                {raw != null && delta != null && (
+                  <span className={`${styles.measureDelta} tabular`}>{formatDelta(delta, unitOf(m))}</span>
+                )}
+              </span>
+            );
+          })}
+        </div>
       )}
     </div>
+  );
+}
+
+/** The change as a neutral pill: an arrow and the size of the change (the Android app's
+ * DeltaPill). "First" when there is nothing earlier to compare with. Undefined: no value. */
+function DeltaPill({ delta, unit }: { delta: number | null | undefined; unit: string }) {
+  if (delta === undefined) {
+    return (
+      <span className={styles.deltaEmpty} aria-hidden="true">
+        —
+      </span>
+    );
+  }
+  if (delta === null) {
+    return (
+      <span className={styles.delta} data-kind="first">
+        {strings.viewer.deltaFirst}
+      </span>
+    );
+  }
+  const rounded = Number(delta.toFixed(1));
+  if (rounded === 0) {
+    return (
+      <span className={styles.delta} data-kind="same">
+        {strings.viewer.deltaSame}
+      </span>
+    );
+  }
+  const up = rounded > 0;
+  return (
+    <span className={`${styles.delta} tabular`} title={formatDelta(delta, unit)}>
+      {up ? <ArrowUpIcon size={13} /> : <ArrowDownIcon size={13} />}
+      <span className="visually-hidden">{up ? strings.viewer.deltaUp : strings.viewer.deltaDown}</span>
+      {Math.abs(rounded).toFixed(1)}
+      <span className={styles.deltaUnit}>{unit}</span>
+    </span>
   );
 }
 
@@ -318,35 +356,40 @@ function MetricsForm({
 
   return (
     <form className={styles.metricsForm} onSubmit={save}>
-      <div className={styles.metricGrid}>
-        {field(strings.add.weight, weight, setWeight, unit, true)}
-        {field(strings.add.bodyFat, fat, setFat, "%")}
-        <label className={styles.metricField}>
-          <span>{strings.phase.active}</span>
-          <select className="input" value={phase} onChange={(e) => setPhase(e.target.value as Phase | "")}>
-            <option value="">{strings.phase.none}</option>
-            {PHASES.map((p) => (
-              <option key={p} value={p}>
-                {strings.phase[p]}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <div className={`${styles.metricGrid} ${styles.metricGridSecondary}`}>
-        <span className={styles.measuresTitle}>{strings.measure.title}</span>
-        {MEASUREMENTS.map((m) => (
-          <span key={m}>{field(strings.measure[m], sizes[m], (v) => setSizes((s) => ({ ...s, [m]: v })), length)}</span>
-        ))}
-      </div>
+      <fieldset className={styles.formGroup}>
+        <legend className="section-title">{strings.viewer.measuresBody}</legend>
+        <div className={styles.metricGrid}>
+          {field(strings.add.weight, weight, setWeight, unit, true)}
+          {field(strings.add.bodyFat, fat, setFat, "%")}
+          <label className={styles.metricField}>
+            <span>{strings.phase.active}</span>
+            <select className="input" value={phase} onChange={(e) => setPhase(e.target.value as Phase | "")}>
+              <option value="">{strings.phase.none}</option>
+              {PHASES.map((p) => (
+                <option key={p} value={p}>
+                  {strings.phase[p]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </fieldset>
+      <fieldset className={styles.formGroup}>
+        <legend className="section-title">{strings.viewer.measuresTape}</legend>
+        <div className={styles.metricGrid}>
+          {MEASUREMENTS.map((m) => (
+            <span key={m}>{field(strings.measure[m], sizes[m], (v) => setSizes((s) => ({ ...s, [m]: v })), length)}</span>
+          ))}
+        </div>
+      </fieldset>
       <div className={styles.metricActions}>
+        {error && <span className="error">{error}</span>}
+        <button className="btn btn-text" type="button" onClick={onCancel}>
+          {strings.add.cancel}
+        </button>
         <button className="btn btn-primary" type="submit">
           {strings.add.saveShort}
         </button>
-        <button className="btn btn-ghost" type="button" onClick={onCancel}>
-          {strings.add.cancel}
-        </button>
-        {error && <span className="error">{error}</span>}
       </div>
     </form>
   );

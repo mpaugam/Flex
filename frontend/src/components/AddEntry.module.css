@@ -57,9 +57,9 @@
 .zone {
   position: relative;
   aspect-ratio: 3 / 4.4;
-  border: 1.5px dashed var(--border-strong);
-  border-radius: 14px;
-  background: var(--surface-sunken);
+  border: 1.5px dashed var(--outline);
+  border-radius: var(--radius-tile);
+  background: var(--container-high);
   overflow: hidden;
   transition:
     border-color var(--motion),
@@ -69,7 +69,7 @@
 .over,
 .zone:hover {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 5%, var(--surface-sunken));
+  background: color-mix(in srgb, var(--accent) 6%, var(--container-high));
 }
 
 .over .zoneHint,

@@ -77,7 +77,7 @@ export default function ReviewPage() {
                       </span>
                     )}
                     <button
-                      className={`btn btn-sm ${styles.use}`}
+                      className={`btn btn-sm btn-tonal ${styles.use}`}
                       onClick={async () => {
                         await api.setReference(suggested.photo_id);
                         await load();

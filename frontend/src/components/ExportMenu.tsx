@@ -167,10 +167,10 @@ function SheetDialog({
           {ids.length > SHEET_MAX && ` · ${strings.sheet.max}`}
         </span>
         <span>
-          <button className="btn btn-ghost" onClick={() => setChosen(new Set(items.slice(0, SHEET_MAX).map((i) => i.photo_id)))}>
+          <button className="btn btn-text btn-sm" onClick={() => setChosen(new Set(items.slice(0, SHEET_MAX).map((i) => i.photo_id)))}>
             {strings.sheet.all}
           </button>
-          <button className="btn btn-ghost" onClick={() => setChosen(new Set())}>
+          <button className="btn btn-text btn-sm" onClick={() => setChosen(new Set())}>
             {strings.sheet.none}
           </button>
         </span>
@@ -201,7 +201,7 @@ function SheetDialog({
       </label>
       {look.blur_face && <p className="field-hint">{strings.exportMenu.blurHint}</p>}
       <div className={styles.actions}>
-        <button className="btn btn-ghost" onClick={onClose}>
+        <button className="btn btn-text" onClick={onClose}>
           {strings.timelapse.close}
         </button>
         {valid ? (
@@ -258,7 +258,7 @@ function RecapDialog({
       )}
       {look.blur_face && <p className="field-hint">{strings.exportMenu.blurHint}</p>}
       <div className={styles.actions}>
-        <button className="btn btn-ghost" onClick={onClose}>
+        <button className="btn btn-text" onClick={onClose}>
           {strings.timelapse.close}
         </button>
         {years.length > 0 && (
@@ -367,7 +367,7 @@ function TimelapseDialog({
       {error && <p className="error">{error}</p>}
 
       <div className={styles.actions}>
-        <button className="btn btn-ghost" onClick={onClose}>
+        <button className="btn btn-text" onClick={onClose}>
           {strings.timelapse.close}
         </button>
         {job?.status === "done" && job.url ? (
@@ -395,7 +395,7 @@ function ShareLinkButton({ onClick }: { onClick: () => void }) {
   }, []);
   if (!enabled) return null;
   return (
-    <button className={`btn btn-ghost ${styles.shareThis}`} onClick={onClick}>
+    <button className={`btn btn-tonal ${styles.shareThis}`} onClick={onClick}>
       {strings.exportMenu.share}
     </button>
   );
@@ -450,7 +450,7 @@ export function ShareDialog({
       )}
       {error && <p className="error">{error}</p>}
       <div className={styles.actions}>
-        <button className="btn btn-ghost" onClick={onClose}>
+        <button className="btn btn-text" onClick={onClose}>
           {strings.timelapse.close}
         </button>
         {link ? (
@@ -488,8 +488,14 @@ function viewerLook(): Look {
 function LookChecks({ look, onChange }: { look: Look; onChange: (look: Look) => void }) {
   const box = (key: keyof Look, label: string) => (
     <label className={styles.check}>
-      <input type="checkbox" checked={look[key]} onChange={(e) => onChange({ ...look, [key]: e.target.checked })} />
       {label}
+      <input
+        type="checkbox"
+        role="switch"
+        className="switch"
+        checked={look[key]}
+        onChange={(e) => onChange({ ...look, [key]: e.target.checked })}
+      />
     </label>
   );
   return (

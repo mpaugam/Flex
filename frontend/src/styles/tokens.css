@@ -1,4 +1,6 @@
-/* Design tokens. Neutrals only, one restrained accent. See docs/SPEC.md, "Design direction". */
+/* Design tokens, shared with the Android app (mobile/.../ui/theme/Theme.kt): cool neutrals,
+   tonal surfaces (Material 3 container roles), one blue accent. See docs/SPEC.md,
+   "Design direction". */
 
 :root {
   --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -12,16 +14,16 @@
   --text-md: 15px;
   --text-lg: 17px;
   --text-xl: 22px;
-  --text-2xl: 28px;
+  --text-2xl: 30px;
   --text-metric: 30px;
-  --text-display: 38px;
+  --text-display: 40px;
   --weight-regular: 430;
   --weight-medium: 520;
   --weight-semibold: 600;
   --weight-bold: 700;
   --tracking-tight: -0.022em;
-  --tracking-display: -0.04em;
-  --tracking-caps: 0.08em;
+  --tracking-display: -0.035em;
+  --tracking-caps: 0.06em;
 
   /* Spacing (4px rhythm). */
   --space-1: 4px;
@@ -35,34 +37,48 @@
   --space-12: 48px;
 
   /* Control heights: every button, input, select and segmented control uses one of these. */
-  --control-sm: 28px;
-  --control: 36px;
-  --control-lg: 44px;
+  --control-sm: 30px;
+  --control: 38px;
+  --control-lg: 46px;
 
-  /* Neutrals (cool grays). The page is a soft grey so white cards read as layers. */
-  --bg: #f3f4f7;
-  --bg-dot: #e1e4ea;
+  /* Neutrals (cool grays). White page, content on tonal containers (no borders). */
+  --bg: #ffffff;
+  --bg-dot: #eef0f3;
   --surface: #ffffff;
   --surface-raised: #ffffff;
-  --surface-sunken: #eff1f4;
+  /* Tonal containers, lowest to highest: cards and tiles, wells, tracks and tonal buttons. */
+  --card: #f5f6f9;
+  --container: #f3f4f7;
+  --container-high: #eceef2;
+  --container-highest: #e5e8ed;
+  /* The raised segment of a pill switcher. */
+  --surface-bright: #ffffff;
+  --surface-sunken: var(--container-high);
   --stage: #eceef2;
-  --hover: rgb(15 23 42 / 0.045);
-  --active: rgb(15 23 42 / 0.075);
+  --hover: rgb(15 23 42 / 0.05);
+  --active: rgb(15 23 42 / 0.08);
   --border: rgb(15 23 42 / 0.08);
-  --border-strong: rgb(15 23 42 / 0.15);
+  --border-strong: rgb(15 23 42 / 0.14);
+  --outline: #d5d9e0;
   --text: #0d1117;
   --text-muted: #5b6372;
-  --text-faint: #939aa8;
+  --text-faint: #8b93a1;
 
-  /* The one accent: indicators (thumb, ticks, focus) and primary buttons. */
-  --accent: #3157f0;
-  --accent-fill: #3157f0;
-  --accent-fill-hover: #2648d8;
+  /* The one accent ("Flex blue"): indicators, section titles and primary buttons. */
+  --accent: #2f5bea;
+  --accent-fill: #2f5bea;
+  --accent-fill-hover: #2650d6;
   --accent-contrast: #ffffff;
-  --accent-soft: rgb(49 87 240 / 0.1);
-  --focus-ring: 0 0 0 3px rgb(49 87 240 / 0.22);
+  --accent-soft: rgb(47 91 234 / 0.1);
+  /* Tonal accent: the avatar, secondary actions, selected toggles. */
+  --accent-container: #dde4fd;
+  --on-accent-container: #14318f;
+  /* Neutral delta pills and info chips. */
+  --secondary-container: #e3e8fb;
+  --on-secondary-container: #1b2f7a;
+  --focus-ring: 0 0 0 3px rgb(47 91 234 / 0.24);
 
-  /* Direction of a change, only where it is unambiguous (body fat down, arm up...). */
+  /* Direction of a change (framing notes, review statuses). */
   --positive: #0f8a5f;
   --positive-soft: rgb(16 163 110 / 0.12);
   --negative: #d0442b;
@@ -72,32 +88,35 @@
   --warn: #b45309;
   --warn-soft: rgb(217 119 6 / 0.12);
   --danger: #c2410c;
-  --chip-bg: rgb(255 255 255 / 0.82);
+  --danger-container: #fde6dd;
+  --chip-bg: rgb(255 255 255 / 0.84);
   --chip-border: rgb(15 23 42 / 0.06);
-  --header-h: 60px;
-  --header-bg: rgb(243 244 247 / 0.8);
-  --guide: rgb(49 87 240 / 0.55);
-  --chart: #3157f0;
-  --chart-fill: rgb(49 87 240 / 0.14);
+  --header-h: 64px;
+  --header-bg: rgb(255 255 255 / 0.82);
+  --guide: rgb(47 91 234 / 0.55);
+  --chart: #2f5bea;
+  --chart-fill: rgb(47 91 234 / 0.14);
   --phase-bulk: #e0570f;
-  --phase-cut: #3157f0;
+  --phase-cut: #2f5bea;
   --phase-maintain: #0d9488;
   --phase-recovery: #7c3aed;
 
-  /* Shape and elevation. */
+  /* Shape and elevation: generous radii, tonal layers instead of borders and shadows. */
   --radius-xs: 6px;
-  --radius-sm: 8px;
-  --radius-control: 10px;
-  --radius-card: 18px;
-  --radius-lg: 22px;
+  --radius-sm: 10px;
+  --radius-control: 14px;
+  --radius-tile: 20px;
+  --radius-card: 24px;
+  --radius-lg: 28px;
   --radius-pill: 999px;
   --highlight: inset 0 1px 0 rgb(255 255 255 / 0);
-  --shadow-xs: 0 1px 1px rgb(15 23 42 / 0.04);
-  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px -6px rgb(15 23 42 / 0.08);
-  --shadow-pop: 0 4px 10px -2px rgb(15 23 42 / 0.06),
-    0 16px 36px -8px rgb(15 23 42 / 0.16);
+  --shadow-xs: 0 1px 2px rgb(15 23 42 / 0.06);
+  --shadow-raised: 0 1px 2px rgb(15 23 42 / 0.1), 0 1px 3px rgb(15 23 42 / 0.06);
+  --shadow-card: 0 0 0 0 transparent;
+  --shadow-pop: 0 4px 10px -2px rgb(15 23 42 / 0.06), 0 18px 40px -8px rgb(15 23 42 / 0.18);
   --shadow-modal: 0 24px 64px -12px rgb(15 23 42 / 0.3);
-  --backdrop: rgb(15 18 24 / 0.4);
+  --shadow-fab: 0 2px 4px rgb(47 91 234 / 0.2), 0 6px 16px -4px rgb(47 91 234 / 0.35);
+  --backdrop: rgb(15 18 24 / 0.42);
   --dot-gap: 24px;
 
   /* Motion: short and subtle, never while scrubbing. */
@@ -111,24 +130,33 @@
 /* Dark theme: the same values twice, for the manual toggle and for the system preference. */
 :root[data-theme="dark"] {
   --bg: #0b0c0f;
-  --bg-dot: #16181d;
+  --bg-dot: #14161a;
   --surface: #15171c;
   --surface-raised: #1c1f25;
-  --surface-sunken: #101216;
+  --card: #15171b;
+  --container: #15171c;
+  --container-high: #1c1f25;
+  --container-highest: #24272e;
+  --surface-bright: #2a2e36;
   --stage: #1a1d22;
   --hover: rgb(255 255 255 / 0.05);
   --active: rgb(255 255 255 / 0.09);
   --border: rgb(255 255 255 / 0.07);
   --border-strong: rgb(255 255 255 / 0.13);
+  --outline: #3a3f48;
   --text: #eef0f3;
   --text-muted: #a0a7b2;
-  --text-faint: #6b7280;
+  --text-faint: #6f7785;
   --accent: #8199ff;
-  --accent-fill: #4466f2;
-  --accent-fill-hover: #5576fa;
-  --accent-contrast: #ffffff;
+  --accent-fill: #8199ff;
+  --accent-fill-hover: #93a8ff;
+  --accent-contrast: #0b0d10;
   --accent-soft: rgb(129 153 255 / 0.15);
-  --focus-ring: 0 0 0 3px rgb(129 153 255 / 0.3);
+  --accent-container: #243a8c;
+  --on-accent-container: #dde4ff;
+  --secondary-container: #263257;
+  --on-secondary-container: #dde4ff;
+  --focus-ring: 0 0 0 3px rgb(129 153 255 / 0.32);
   --positive: #3ddc97;
   --positive-soft: rgb(61 220 151 / 0.13);
   --negative: #ff7a63;
@@ -136,23 +164,25 @@
   --neutral-soft: rgb(255 255 255 / 0.07);
   --warn: #f5b04a;
   --warn-soft: rgb(245 176 74 / 0.13);
-  --danger: #fb8a5c;
+  --danger: #ff8a65;
+  --danger-container: #5c1d06;
   --chip-bg: rgb(16 18 22 / 0.74);
   --chip-border: rgb(255 255 255 / 0.08);
-  --header-bg: rgb(11 12 15 / 0.8);
+  --header-bg: rgb(11 12 15 / 0.82);
   --guide: rgb(129 153 255 / 0.6);
   /* Chart marks: validated against the dark surface (lightness band). */
-  --chart: #7b93ff;
-  --chart-fill: rgb(123 147 255 / 0.16);
+  --chart: #8199ff;
+  --chart-fill: rgb(129 153 255 / 0.16);
   --phase-bulk: #fb923c;
-  --phase-cut: #7d97ff;
+  --phase-cut: #8199ff;
   --phase-maintain: #2dd4bf;
   --phase-recovery: #a78bfa;
-  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.045);
+  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.04);
   --shadow-xs: 0 1px 1px rgb(0 0 0 / 0.3);
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -12px rgb(0 0 0 / 0.5);
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.45);
   --shadow-pop: 0 16px 40px -8px rgb(0 0 0 / 0.65);
   --shadow-modal: 0 28px 72px -12px rgb(0 0 0 / 0.8);
+  --shadow-fab: 0 6px 16px -4px rgb(0 0 0 / 0.6);
   --backdrop: rgb(0 0 0 / 0.62);
 
   color-scheme: dark;
@@ -161,24 +191,33 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #0b0c0f;
-    --bg-dot: #16181d;
+    --bg-dot: #14161a;
     --surface: #15171c;
     --surface-raised: #1c1f25;
-    --surface-sunken: #101216;
+    --card: #15171b;
+    --container: #15171c;
+    --container-high: #1c1f25;
+    --container-highest: #24272e;
+    --surface-bright: #2a2e36;
     --stage: #1a1d22;
     --hover: rgb(255 255 255 / 0.05);
     --active: rgb(255 255 255 / 0.09);
     --border: rgb(255 255 255 / 0.07);
     --border-strong: rgb(255 255 255 / 0.13);
+    --outline: #3a3f48;
     --text: #eef0f3;
     --text-muted: #a0a7b2;
-    --text-faint: #6b7280;
+    --text-faint: #6f7785;
     --accent: #8199ff;
-    --accent-fill: #4466f2;
-    --accent-fill-hover: #5576fa;
-    --accent-contrast: #ffffff;
+    --accent-fill: #8199ff;
+    --accent-fill-hover: #93a8ff;
+    --accent-contrast: #0b0d10;
     --accent-soft: rgb(129 153 255 / 0.15);
-    --focus-ring: 0 0 0 3px rgb(129 153 255 / 0.3);
+    --accent-container: #243a8c;
+    --on-accent-container: #dde4ff;
+    --secondary-container: #263257;
+    --on-secondary-container: #dde4ff;
+    --focus-ring: 0 0 0 3px rgb(129 153 255 / 0.32);
     --positive: #3ddc97;
     --positive-soft: rgb(61 220 151 / 0.13);
     --negative: #ff7a63;
@@ -186,23 +225,25 @@
     --neutral-soft: rgb(255 255 255 / 0.07);
     --warn: #f5b04a;
     --warn-soft: rgb(245 176 74 / 0.13);
-    --danger: #fb8a5c;
+    --danger: #ff8a65;
+    --danger-container: #5c1d06;
     --chip-bg: rgb(16 18 22 / 0.74);
     --chip-border: rgb(255 255 255 / 0.08);
-    --header-bg: rgb(11 12 15 / 0.8);
+    --header-bg: rgb(11 12 15 / 0.82);
     --guide: rgb(129 153 255 / 0.6);
     /* Chart marks: validated against the dark surface (lightness band). */
-    --chart: #7b93ff;
-    --chart-fill: rgb(123 147 255 / 0.16);
+    --chart: #8199ff;
+    --chart-fill: rgb(129 153 255 / 0.16);
     --phase-bulk: #fb923c;
-    --phase-cut: #7d97ff;
+    --phase-cut: #8199ff;
     --phase-maintain: #2dd4bf;
     --phase-recovery: #a78bfa;
-    --highlight: inset 0 1px 0 rgb(255 255 255 / 0.045);
+    --highlight: inset 0 1px 0 rgb(255 255 255 / 0.04);
     --shadow-xs: 0 1px 1px rgb(0 0 0 / 0.3);
-    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -12px rgb(0 0 0 / 0.5);
+    --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.45);
     --shadow-pop: 0 16px 40px -8px rgb(0 0 0 / 0.65);
     --shadow-modal: 0 28px 72px -12px rgb(0 0 0 / 0.8);
+    --shadow-fab: 0 6px 16px -4px rgb(0 0 0 / 0.6);
     --backdrop: rgb(0 0 0 / 0.62);
 
     color-scheme: dark;

@@ -173,7 +173,7 @@ export default function AddEntry() {
             </p>
           )}
           <div className={styles.actions}>
-            <button type="button" className="btn btn-ghost" onClick={() => navigate("/")}>
+            <button type="button" className="btn btn-text" onClick={() => navigate("/")}>
               {strings.add.cancel}
             </button>
             <button type="submit" className="btn btn-primary" disabled={saving}>

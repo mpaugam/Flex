@@ -2,7 +2,7 @@
   display: flex;
   align-items: flex-start;
   min-height: calc(100dvh - var(--header-h));
-  padding: var(--space-4) var(--space-2) 0 var(--space-8);
+  padding: var(--space-5) var(--space-2) 0 var(--space-8);
   gap: var(--space-3);
 }
 
@@ -27,20 +27,37 @@
 
 .titleRow {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-4);
-  min-height: 44px;
+  min-height: 64px;
+  padding-bottom: var(--space-1);
 }
 
+/* The action bar: one tonal pill holding Compare this, Play and the view toggles (the
+   Android app's bottom action bar). */
 .tools {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--container-high);
 }
 
 .compare {
   gap: 6px;
+  height: 32px;
+  padding: 0 14px 0 12px;
+  font-size: var(--text-sm);
+}
+
+.tools > .compare:not(:global(.btn-primary)) {
+  color: var(--text);
+}
+
+.tools > .compare:not(:global(.btn-primary)):hover {
+  background: var(--hover);
 }
 
 .divider {
@@ -60,13 +77,13 @@
   position: relative;
   display: inline-grid;
   place-items: center;
-  width: var(--control-sm);
-  height: var(--control-sm);
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: 50%;
   background: none;
-  color: var(--text-muted);
+  color: var(--text);
   cursor: pointer;
   transition:
     background-color var(--motion-fast),
@@ -79,8 +96,8 @@
 }
 
 .toggle[aria-pressed="true"] {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--accent-container);
+  color: var(--on-accent-container);
 }
 
 .toggle:focus-visible {
@@ -96,9 +113,9 @@
   z-index: 20;
   width: max-content;
   max-width: 260px;
-  padding: 6px 10px;
+  padding: 8px 12px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: 12px;
   background: var(--surface-raised);
   box-shadow: var(--shadow-pop);
   color: var(--text-muted);
@@ -170,17 +187,19 @@
   color: var(--warn);
 }
 
-/* Under the photos: the session's numbers on the left, the trend on the right. */
+/* Under the photos: the session's tiles on the left, the trend card on the right. The tiles'
+   head row sits at the height of the card's header, and both end on the same line. */
 .details {
   display: grid;
-  grid-template-columns: minmax(300px, 5fr) minmax(0, 7fr);
-  min-height: 150px;
-  margin-top: var(--space-3);
+  grid-template-columns: minmax(340px, 5fr) minmax(0, 7fr);
+  gap: var(--space-4);
+  min-height: 168px;
+  margin-top: var(--space-2);
   scroll-margin: var(--space-6);
 }
 
-.details > :last-child:not(:first-child) {
-  border-left: 1px solid var(--border);
+.details > :first-child:not(:last-child) {
+  padding-top: var(--space-3);
 }
 
 .details[data-editing] {
@@ -215,11 +234,6 @@
   .details {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .details > :last-child:not(:first-child) {
-    border-left: 0;
-    border-top: 1px solid var(--border);
-  }
 }
 
 @media (max-width: 720px) {
@@ -234,10 +248,10 @@
   width: 96px;
   display: flex;
   align-items: flex-start;
-  padding: 10px 0 0 10px;
-  border: 1px dashed var(--border-strong);
+  padding: 12px 0 0 12px;
+  border: 0;
   border-radius: var(--radius-card);
-  background: none;
+  background: var(--card);
   transition: background-color var(--motion-fast);
   color: var(--text-muted);
   cursor: pointer;
@@ -248,7 +262,7 @@
 }
 
 .collapsed:hover {
-  background: var(--stage);
+  background: var(--container-high);
 }
 
 .collapsed:hover .chip {
@@ -256,22 +270,24 @@
 }
 
 .pick {
-  height: var(--control-sm);
-  padding-right: 3px;
+  height: 32px;
+  padding: 0 4px 0 12px;
   font-size: var(--text-xs);
-  background: var(--accent-soft);
-  color: var(--accent);
+  font-weight: var(--weight-semibold);
+  background: var(--accent-container);
+  color: var(--on-accent-container);
   box-shadow: none;
+  backdrop-filter: none;
 }
 
 .pickCancel {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: none;
-  color: var(--text-muted);
+  color: inherit;
   font-size: var(--text-md);
   line-height: 1;
   cursor: pointer;
@@ -283,22 +299,38 @@
 }
 
 
-/* Focus mode: the browser's full screen shows the viewer alone. */
+/* Focus mode: the browser's full screen shows the viewer alone. One full-height column:
+   the title row on top, the trend strip at the bottom, and the photos centred in the space
+   between, as large as it allows (Viewer measures that space). */
 .viewer[data-focus] {
-  min-height: 100dvh;
+  height: 100dvh;
+  min-height: 0;
   background: var(--bg);
-  overflow: auto;
+  overflow: hidden;
+}
+
+.viewer[data-focus] .main {
+  height: calc(100dvh - var(--space-5));
+  padding-bottom: var(--space-3);
+}
+
+.viewer[data-focus] .stages {
+  flex: 1 1 0;
+  min-height: 0;
+  align-items: center;
+  overflow: hidden;
 }
 
 .viewer[data-focus] .rail {
   top: 0;
-  height: calc(100dvh - var(--space-4));
+  height: calc(100dvh - var(--space-5));
 }
 
 .focusTrend {
-  margin-top: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--border);
+  flex: none;
+  padding: var(--space-2) var(--space-4) var(--space-1);
+  border-radius: var(--radius-card);
+  background: var(--card);
 }
 
 .playGroup {

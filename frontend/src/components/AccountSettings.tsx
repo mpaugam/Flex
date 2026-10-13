@@ -55,7 +55,7 @@ export function CalendarButtons({ user }: { user: User }) {
           {strings.settings.googleCalendar}
         </a>
       )}
-      <a className="btn btn-ghost" href={api.calendarUrl} download>
+      <a className="btn btn-tonal" href={api.calendarUrl} download>
         {strings.settings.icsFile}
       </a>
     </div>
@@ -208,7 +208,7 @@ export function DeleteAccount({ user }: { user: User }) {
               </p>
             )}
             <div className={styles.actions}>
-              <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)}>
+              <button type="button" className="btn btn-text" onClick={() => setOpen(false)}>
                 {strings.admin.cancel}
               </button>
               <button type="submit" className={`btn ${styles.danger}`} disabled={busy || !value}>

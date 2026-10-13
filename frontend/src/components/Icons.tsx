@@ -155,3 +155,34 @@ export const CalendarIcon = (p: P) => (
     <path d="M3 10h18" />
   </Icon>
 );
+
+/** Lucide "arrow-up". */
+export const ArrowUpIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="m5 12 7-7 7 7" />
+    <path d="M12 19V5" />
+  </Icon>
+);
+
+/** Lucide "arrow-down". */
+export const ArrowDownIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M12 5v14" />
+    <path d="m19 12-7 7-7-7" />
+  </Icon>
+);
+
+/** Lucide "plus". */
+export const PlusIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M5 12h14" />
+    <path d="M12 5v14" />
+  </Icon>
+);
+
+/** Lucide "chevron-down". */
+export const ChevronDownIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="m6 9 6 6 6-6" />
+  </Icon>
+);

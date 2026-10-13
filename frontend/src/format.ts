@@ -24,6 +24,18 @@ const monthShort = new Intl.DateTimeFormat(LOCALE, { month: "short" });
 export const formatDay = (day: string) => longDate.format(parseDay(day));
 export const formatMonth = (date: Date) => monthShort.format(date);
 
+const weekday = new Intl.DateTimeFormat(LOCALE, { weekday: "long" });
+export const formatWeekday = (day: string) => weekday.format(parseDay(day));
+
+/** Whole days from one day string to another (calendar days, DST safe). */
+export function daysBetween(from: string, to: string): number {
+  const utc = (day: string) => {
+    const [y, m, d] = day.split("-").map(Number);
+    return Date.UTC(y, m - 1, d);
+  };
+  return Math.round((utc(to) - utc(from)) / 86_400_000);
+}
+
 export function kgToUnit(kg: number, unit: WeightUnit): number {
   return unit === "lb" ? kg * LB_PER_KG : kg;
 }

@@ -7,9 +7,10 @@
 .check {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 34px;
-  padding: 6px 10px;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 40px;
+  padding: 6px 12px;
   border-radius: var(--radius-sm);
   font-size: var(--text-sm);
   cursor: pointer;
@@ -19,12 +20,8 @@
   background: var(--hover);
 }
 
-.check input {
-  accent-color: var(--accent);
-}
-
 .hint {
-  margin: 0 10px 6px 34px;
+  margin: 0 12px 6px;
   color: var(--text-faint);
   font-size: var(--text-xs);
 }
@@ -32,8 +29,8 @@
 .item {
   display: flex;
   align-items: center;
-  min-height: 32px;
-  padding: 6px 10px;
+  min-height: 38px;
+  padding: 8px 12px;
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
@@ -121,9 +118,9 @@
   flex-direction: column;
   gap: 4px;
   padding: 4px 4px 6px;
-  border: 1px solid var(--border);
-  border-radius: 11px;
-  background: var(--surface);
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: var(--card);
   color: var(--text-muted);
   font-size: var(--text-2xs);
   line-height: 1.35;
@@ -139,7 +136,7 @@
   width: 100%;
   aspect-ratio: 3 / 5;
   object-fit: cover;
-  border-radius: 7px;
+  border-radius: 10px;
   background: var(--stage);
 }
 

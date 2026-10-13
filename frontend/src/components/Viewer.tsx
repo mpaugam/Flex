@@ -233,6 +233,12 @@ export default function Viewer() {
       // the size of the card at rest is kept, and the page scrolls to the form.
       const card = details.current;
       const rect = element.getBoundingClientRect();
+      if (focus) {
+        // Focus mode: the photo area is the flexible middle of a full-height column (title
+        // row on top, trend strip at the bottom), so its own height is the space to fill.
+        setBox({ width: element.clientWidth, height: element.clientHeight });
+        return;
+      }
       if (!card) {
         detailsHeight.current = BOTTOM_MARGIN;
       } else if (!card.dataset.editing) {
@@ -588,7 +594,7 @@ export default function Viewer() {
         {!focus && (
           <section
             ref={details}
-            className={`card ${styles.details}`}
+            className={styles.details}
             data-editing={editing || undefined}
           >
             <Hero
