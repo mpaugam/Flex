@@ -22,6 +22,7 @@ from app.alignment.anchors import JUMP_POINTS, MIN_SCORE, PRIOR, facing
 from app.alignment.fit import CAMERA_STRETCH
 from app.alignment.geometry import IDENTITY, Similarity, apply, compose
 from app.alignment.transforms import centered_identity, manual, medoid_index, mirror
+from app.colour import background_colour
 from app.config import get_settings
 from app.db import get_sessionmaker
 from app.models import AlignStatus, Entry, Photo, Slot
@@ -63,12 +64,32 @@ def detect_photo(db: Session, photo: Photo, user_id: int) -> bool:
         if current != file_id:
             return False
     photo.landmarks = result.to_json() if result else None
+    photo.colour_stats = None  # recomputed from the new landmarks, see ensure_colour_stats
     is_side = photo.slot == Slot.side and photo.landmarks
     photo.facing = facing(photo.landmarks["points"]) if is_side else None
     if photo.landmarks is None:
         photo.align_status = AlignStatus.poor
         photo.align_residual = None
     return True
+
+
+COLOUR_BATCH = 40  # photos measured per timeline request at most (about 20 ms each)
+
+
+def ensure_colour_stats(db: Session, user_id: int, photos: list[Photo]) -> None:
+    """Measure the background colour of photos that have none yet (new, imported, or from
+    before colour evening), a batch at a time so a long history spreads over a few loads."""
+    missing = [
+        p for p in photos if p.colour_stats is None and p.align_status != AlignStatus.pending
+    ]
+    for photo in missing[:COLOUR_BATCH]:
+        path = storage.variant_path(user_id, photo.file_id, "display")
+        try:
+            photo.colour_stats = background_colour(path.read_bytes(), photo.landmarks) or []
+        except OSError:
+            continue
+    if missing:
+        db.commit()
 
 
 def detect_photos_task(photo_ids: list[int], user_id: int) -> None:

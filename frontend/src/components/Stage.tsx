@@ -5,6 +5,7 @@ import type { Timeline, TimelineItem } from "../types";
 import Guides from "./Guides";
 import EyeIcon from "./EyeIcon";
 import styles from "./Stage.module.css";
+import { ColourFilters, colourFilterId } from "./ColourFilter";
 
 // Images kept mounted around the current one, so scrubbing never waits for a download or
 // a decode. Once mounted, an image stays mounted.
@@ -21,6 +22,8 @@ interface Props {
   showGuides?: boolean;
   /** Overlay the previous photo of this timeline, faintly, to see what moved. */
   ghost?: boolean;
+  /** Even out white balance and exposure against the reference. */
+  evenColours?: boolean;
   onAdjust?: (photoId: number) => void;
   /** Add the missing photo of this slot to the current entry, or replace it. */
   onUpload?: (file: File) => Promise<void>;
@@ -42,6 +45,7 @@ export default function Stage({
   height,
   showGuides,
   ghost,
+  evenColours = false,
   onAdjust,
   onUpload,
   onHide,
@@ -74,9 +78,11 @@ export default function Stage({
           role="img"
           aria-label={current ? `${title}, ${current.taken_on}` : title}
         >
+          <ColourFilters items={visible} enabled={evenColours} />
           {visible.map((item) => (
             <image
               key={item.photo_id}
+              filter={colourFilterId(item, evenColours) && `url(#${colourFilterId(item, evenColours)})`}
               href={item.urls.display}
               x={0}
               y={0}

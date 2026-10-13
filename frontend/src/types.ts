@@ -95,6 +95,8 @@ export interface TimelineItem {
   adjust: Adjust | null;
   /** How this photo was shot compared with the reference (empty for the reference). */
   framing: FramingHint[];
+  /** RGB gains matching this photo's background to the reference's (null: none). */
+  colour_gain: number[] | null;
   urls: PhotoUrls;
 }
 

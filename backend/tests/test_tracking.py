@@ -184,3 +184,40 @@ def test_database_snapshots(alice, data_dir, monkeypatch):
 
     get_settings.cache_clear()
     assert backup.snapshot() is None
+
+
+def test_background_colour_and_gains():
+    from app.colour import background_colour, gains
+
+    def photo(background, body=(200, 150, 120)):
+        image = Image.new("RGB", (600, 1000), background)
+        image.paste(Image.new("RGB", (200, 800), body), (200, 100))  # the "body"
+        buffer = io.BytesIO()
+        image.save(buffer, "JPEG", quality=95)
+        return buffer.getvalue()
+
+    body_points = {
+        "points": {
+            "head": [0.5, 0.1, 0.9],
+            "left_shoulder": [0.6, 0.25, 0.9],
+            "right_shoulder": [0.4, 0.25, 0.9],
+            "left_ankle": [0.55, 0.9, 0.9],
+            "right_ankle": [0.45, 0.9, 0.9],
+        }
+    }
+    warm = background_colour(photo((220, 200, 170)), body_points)
+    neutral = background_colour(photo((200, 200, 200)), body_points)
+    assert abs(warm[0] - 220) < 3 and abs(warm[2] - 170) < 3  # the body is not counted
+    g = gains(warm, neutral)
+    assert g[0] < 1 < g[2]  # less red, more blue to match the neutral reference
+    assert gains(None, neutral) is None
+    assert gains([1, 1, 1], [255, 255, 255]) == [2.0, 2.0, 2.0]  # clamped
+
+
+def test_timeline_items_carry_colour_gain(alice, fake):  # noqa: F811
+    fake(Similarity(), Similarity())
+    for day in ("2024-01-01", "2024-02-01"):
+        alice.post("/api/entries", data={"taken_on": day}, files={"front": textured_jpeg()})
+    items = alice.get("/api/timeline", params={"slot": "front"}).json()["items"]
+    assert items[0]["colour_gain"] is None  # the reference
+    assert len(items[1]["colour_gain"]) == 3

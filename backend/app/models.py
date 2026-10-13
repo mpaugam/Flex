@@ -152,6 +152,8 @@ class Photo(Base):
     # Consistency hints: "camera" (setup changed since the previous entry), "jump" (moves
     # more than both neighbours once aligned).
     align_flags: Mapped[list[str] | None] = mapped_column(JSON)
+    # Median RGB of the background (app.colour), for evening out white balance and exposure.
+    colour_stats: Mapped[list[float] | None] = mapped_column(JSON)
 
     # Manual adjustment, a similarity about the stage center composed after the auto transform.
     # Only applied while adj_reference_id is the current reference of the slot.

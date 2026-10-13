@@ -84,6 +84,8 @@ export const strings = {
     sinceToggle: "Compare with the first entry or with the previous one",
     addWeight: "Add weight and measurements",
     ghost: "Ghost",
+    evenColours: "Even colours",
+    evenColoursHint: "Match each photo's white balance and exposure to the reference, using the background (display only)",
     ghostHint: "Overlay the previous photo of each timeline, faintly",
     editWeight: "Edit",
     loading: "Loading…",
@@ -318,6 +320,7 @@ export const strings = {
   },
 
   measure: {
+    title: "Measurements",
     bodyFat: "body fat",
     waist_cm: "Waist",
     chest_cm: "Chest",
@@ -331,7 +334,7 @@ export const strings = {
     maintain: "Maintain",
     recovery: "Recovery",
     since: "Since",
-    starts: "Phase starting here",
+    active: "Active phase",
     none: "—",
   },
 

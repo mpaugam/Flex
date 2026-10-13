@@ -125,6 +125,7 @@ export default function Hero({
       <section className={`card ${styles.summary} ${styles.summaryEditing}`}>
         <MetricsForm
           entry={entry}
+          activePhase={phaseAt(entries, index)?.phase ?? null}
           unit={unit}
           onCancel={() => onEditing(false)}
           onSaved={() => {
@@ -138,6 +139,10 @@ export default function Hero({
 
   // Every measure recorded at least once gets a tile, so the row never moves while scrubbing.
   const shown = METRICS.filter((m) => entries.some((e) => metricValue(e, m) != null));
+  // Weight and body fat are the main measures: big tiles. Tape measurements are secondary,
+  // in a quieter line under them.
+  const main = shown.filter((m) => m === "weight" || m === "fat");
+  const secondary = shown.filter((m) => m !== "weight" && m !== "fat");
   const phase = phaseAt(entries, index)?.phase ?? null;
   const convert = (m: Metric, v: number) =>
     m === "weight" ? kgToUnit(v, unit) : m === "fat" ? v : cmToLength(v, unit);
@@ -150,12 +155,12 @@ export default function Hero({
       {shown.length === 0 ? (
         <p className={styles.noMetrics}>{strings.viewer.noMetrics}</p>
       ) : (
+        <div className={styles.metricsMain}>
         <div
           className={styles.tiles}
-          data-dense={shown.length > 4 || undefined}
-          style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}
+          style={{ gridTemplateColumns: `repeat(${Math.max(main.length, 1)}, minmax(0, 1fr))` }}
         >
-          {shown.map((m) => {
+          {main.map((m) => {
             const raw = metricValue(entry, m);
             const base = baseValue(entries, index, deltaBase, (e) => metricValue(e, m));
             const delta = raw != null && base != null ? convert(m, raw - base) : null;
@@ -179,6 +184,30 @@ export default function Hero({
               </div>
             );
           })}
+        </div>
+        {secondary.length > 0 && (
+          <div className={styles.measures}>
+            {secondary.map((m) => {
+              const raw = metricValue(entry, m);
+              const base = baseValue(entries, index, deltaBase, (e) => metricValue(e, m));
+              const delta = raw != null && base != null ? convert(m, raw - base) : null;
+              const tone = delta != null ? toneOf(m, delta, phase) : "neutral";
+              return (
+                <span key={m} className={styles.measure}>
+                  <span className={styles.measureLabel}>{labelOf(m)}</span>
+                  <span className="tabular">
+                    {raw != null ? `${convert(m, raw).toFixed(1)} ${unitOf(m)}` : "—"}
+                  </span>
+                  {delta != null && (
+                    <span className={`${styles.measureDelta} tabular`} data-tone={tone}>
+                      {formatDelta(delta, unitOf(m))}
+                    </span>
+                  )}
+                </span>
+              );
+            })}
+          </div>
+        )}
         </div>
       )}
       <div className={styles.summaryAside}>
@@ -206,11 +235,14 @@ export default function Hero({
 /** Weight, body fat, tape measurements and phase of one session. */
 function MetricsForm({
   entry,
+  activePhase,
   unit,
   onCancel,
   onSaved,
 }: {
   entry: Entry;
+  /** The phase running at this entry, set here or inherited from an earlier one. */
+  activePhase: Phase | null;
   unit: "kg" | "lb";
   onCancel: () => void;
   onSaved: () => void;
@@ -223,7 +255,7 @@ function MetricsForm({
       MEASUREMENTS.map((m) => [m, entry[m] != null ? cmToLength(entry[m] as number, unit).toFixed(1) : ""]),
     ) as Record<Measurement, string>,
   );
-  const [phase, setPhase] = useState<Phase | "">(entry.phase ?? "");
+  const [phase, setPhase] = useState<Phase | "">(activePhase ?? "");
   const [error, setError] = useState<string | null>(null);
 
   async function save(event: React.FormEvent) {
@@ -236,7 +268,9 @@ function MetricsForm({
         ...Object.fromEntries(
           MEASUREMENTS.map((m) => [m, sizes[m] ? Number(lengthToCm(Number(sizes[m]), unit).toFixed(1)) : null]),
         ),
-        phase: phase || null,
+        // The phase running here: keeping the inherited one changes nothing, another one
+        // starts at this entry, none clears what this entry started.
+        phase: !phase ? null : phase === activePhase && !entry.phase ? null : phase,
       });
       onSaved();
     } catch (e) {
@@ -268,11 +302,8 @@ function MetricsForm({
       <div className={styles.metricGrid}>
         {field(strings.add.weight, weight, setWeight, unit, true)}
         {field(strings.add.bodyFat, fat, setFat, "%")}
-        {MEASUREMENTS.map((m) => (
-          <span key={m}>{field(strings.measure[m], sizes[m], (v) => setSizes((s) => ({ ...s, [m]: v })), length)}</span>
-        ))}
         <label className={styles.metricField}>
-          <span>{strings.phase.starts}</span>
+          <span>{strings.phase.active}</span>
           <select className="input" value={phase} onChange={(e) => setPhase(e.target.value as Phase | "")}>
             <option value="">{strings.phase.none}</option>
             {PHASES.map((p) => (
@@ -282,6 +313,12 @@ function MetricsForm({
             ))}
           </select>
         </label>
+      </div>
+      <div className={`${styles.metricGrid} ${styles.metricGridSecondary}`}>
+        <span className={styles.measuresTitle}>{strings.measure.title}</span>
+        {MEASUREMENTS.map((m) => (
+          <span key={m}>{field(strings.measure[m], sizes[m], (v) => setSizes((s) => ({ ...s, [m]: v })), length)}</span>
+        ))}
       </div>
       <div className={styles.metricActions}>
         <button className="btn btn-primary" type="submit">

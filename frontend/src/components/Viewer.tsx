@@ -9,7 +9,7 @@ import type { Entry, Slot, Timeline, TimelineItem } from "../types";
 import { SLOTS } from "../types";
 import AdjustDialog from "./AdjustDialog";
 import Hero, { framingText, HeroTitle } from "./Hero";
-import { AlertIcon, CheckIcon, ColumnsIcon, GhostIcon, GuidesIcon } from "./Icons";
+import { AlertIcon, CheckIcon, ColumnsIcon, ContrastIcon, GhostIcon, GuidesIcon } from "./Icons";
 import Scrubber from "./Scrubber";
 import EyeIcon from "./EyeIcon";
 import Stage from "./Stage";
@@ -40,6 +40,23 @@ export default function Viewer() {
   const [error, setError] = useState<string | null>(null);
   const [showGuides, setShowGuides] = useState(false);
   const [ghost, setGhost] = useState(false);
+  const [evenColours, setEvenColours] = useState(() => {
+    try {
+      return localStorage.getItem("flex.evenColours") === "1";
+    } catch {
+      return false;
+    }
+  });
+  function toggleEvenColours() {
+    setEvenColours((v) => {
+      try {
+        localStorage.setItem("flex.evenColours", v ? "0" : "1");
+      } catch {
+        // Private mode: the choice lasts for this page only.
+      }
+      return !v;
+    });
+  }
   const [adjusting, setAdjusting] = useState<{ photoId: number; title: string } | null>(null);
   const [editing, setEditing] = useState(false);
 
@@ -244,6 +261,15 @@ export default function Viewer() {
                 <GhostIcon size={15} />
                 {strings.viewer.ghost}
               </button>
+              <button
+                className={styles.toggle}
+                aria-pressed={evenColours}
+                title={strings.viewer.evenColoursHint}
+                onClick={toggleEvenColours}
+              >
+                <ContrastIcon size={15} />
+                {strings.viewer.evenColours}
+              </button>
               <button className={styles.toggle} aria-pressed={showGuides} onClick={() => setShowGuides((v) => !v)}>
                 <GuidesIcon size={15} />
                 {strings.nav.guides}
@@ -273,6 +299,7 @@ export default function Viewer() {
                   height={stageHeight}
                   showGuides={showGuides}
                   ghost={ghost}
+                  evenColours={evenColours}
                   onHide={column.slot === "bonus" ? toggleBonus : undefined}
                   onAdjust={(photoId) => setAdjusting({ photoId, title: column.title })}
                   onUpload={async (file) => {

@@ -9,6 +9,7 @@ from app.alignment.transforms import is_identity_adjustment
 from app.alignment_service import (
     detect_photos_task,
     display_frame,
+    ensure_colour_stats,
     final_matrix,
     guides,
     realign_slot,
@@ -17,6 +18,7 @@ from app.alignment_service import (
     slot_photos,
     suggested_reference,
 )
+from app.colour import gains
 from app.db import get_db
 from app.deps import get_current_user
 from app.models import AlignStatus, Entry, Photo, Slot, User
@@ -81,6 +83,7 @@ def timeline(
         realign_slot(db, user.id, slot, key)
         db.commit()
     reference = reference_of(photos)
+    ensure_colour_stats(db, user.id, photos)
     suggested = suggested_reference(photos)
     items = []
     for photo in photos:
@@ -107,6 +110,9 @@ def timeline(
                 is_reference=photo is reference,
                 adjust=adjust,
                 framing=_framing(photo, reference),
+                colour_gain=gains(photo.colour_stats, reference.colour_stats)
+                if reference is not None and photo is not reference
+                else None,
                 urls=photo_out(photo).urls,
             )
         )
