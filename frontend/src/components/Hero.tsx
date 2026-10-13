@@ -122,7 +122,7 @@ export default function Hero({
 
   if (editing) {
     return (
-      <section className={`card ${styles.summary} ${styles.summaryEditing}`}>
+      <div className={`${styles.summary} ${styles.summaryEditing}`}>
         <MetricsForm
           entry={entry}
           activePhase={phaseAt(entries, index)?.phase ?? null}
@@ -133,7 +133,7 @@ export default function Hero({
             onChanged();
           }}
         />
-      </section>
+      </div>
     );
   }
 
@@ -151,71 +151,9 @@ export default function Hero({
     m === "weight" ? strings.add.weight : m === "fat" ? strings.add.bodyFat : strings.measure[m];
 
   return (
-    <section className={`card ${styles.summary}`}>
-      {shown.length === 0 ? (
-        <p className={styles.noMetrics}>{strings.viewer.noMetrics}</p>
-      ) : (
-        <div className={styles.metricsMain}>
-        <div
-          className={styles.tiles}
-          style={{ gridTemplateColumns: `repeat(${Math.max(main.length, 1)}, minmax(0, 1fr))` }}
-        >
-          {main.map((m) => {
-            const raw = metricValue(entry, m);
-            const base = baseValue(entries, index, deltaBase, (e) => metricValue(e, m));
-            const delta = raw != null && base != null ? convert(m, raw - base) : null;
-            const tone = delta != null ? toneOf(m, delta, phase) : "neutral";
-            return (
-              <div key={m} className={styles.tile}>
-                <span className={styles.tileLabel}>{labelOf(m)}</span>
-                <span className={`${styles.tileValue} tabular`}>
-                  {raw != null ? convert(m, raw).toFixed(1) : "—"}
-                  {raw != null && <span className={styles.tileUnit}>{unitOf(m)}</span>}
-                </span>
-                {delta != null ? (
-                  <span className={`${styles.delta} tabular`} data-tone={tone}>
-                    {formatDelta(delta, unitOf(m))}
-                  </span>
-                ) : (
-                  <span className={styles.deltaEmpty} aria-hidden="true">
-                    —
-                  </span>
-                )}
-              </div>
-            );
-          })}
-        </div>
-        {secondary.length > 0 && (
-          <div className={styles.measures}>
-            {secondary.map((m) => {
-              const raw = metricValue(entry, m);
-              const base = baseValue(entries, index, deltaBase, (e) => metricValue(e, m));
-              const delta = raw != null && base != null ? convert(m, raw - base) : null;
-              const tone = delta != null ? toneOf(m, delta, phase) : "neutral";
-              return (
-                <span key={m} className={styles.measure}>
-                  <span className={styles.measureLabel}>{labelOf(m)}</span>
-                  <span className="tabular">
-                    {raw != null ? `${convert(m, raw).toFixed(1)} ${unitOf(m)}` : "—"}
-                  </span>
-                  {delta != null && (
-                    <span className={`${styles.measureDelta} tabular`} data-tone={tone}>
-                      {formatDelta(delta, unitOf(m))}
-                    </span>
-                  )}
-                </span>
-              );
-            })}
-          </div>
-        )}
-        </div>
-      )}
-      <div className={styles.summaryAside}>
-        <button className="btn btn-sm" onClick={() => onEditing(true)}>
-          <PencilIcon size={13} />
-          {shown.length ? strings.viewer.editWeight : strings.viewer.addWeight}
-        </button>
-        {shown.length > 0 && (
+    <div className={styles.summary}>
+      <div className={styles.summaryHead}>
+        {shown.length > 0 ? (
           <div className={styles.sinceGroup}>
             <span className="eyebrow">{strings.viewer.since}</span>
             <div className="segmented segmented-sm" role="group" aria-label={strings.viewer.sinceToggle}>
@@ -226,9 +164,73 @@ export default function Hero({
               ))}
             </div>
           </div>
+        ) : (
+          <span />
         )}
+        <button className="btn btn-sm btn-ghost" onClick={() => onEditing(true)}>
+          <PencilIcon size={13} />
+          {shown.length ? strings.viewer.editWeight : strings.viewer.addWeight}
+        </button>
       </div>
-    </section>
+      {shown.length === 0 ? (
+        <p className={styles.noMetrics}>{strings.viewer.noMetrics}</p>
+      ) : (
+        <>
+          <div
+            className={styles.tiles}
+            style={{ gridTemplateColumns: `repeat(${Math.max(main.length, 1)}, minmax(0, 1fr))` }}
+          >
+            {main.map((m) => {
+              const raw = metricValue(entry, m);
+              const base = baseValue(entries, index, deltaBase, (e) => metricValue(e, m));
+              const delta = raw != null && base != null ? convert(m, raw - base) : null;
+              const tone = delta != null ? toneOf(m, delta, phase) : "neutral";
+              return (
+                <div key={m} className={styles.tile}>
+                  <span className={styles.tileLabel}>{labelOf(m)}</span>
+                  <span className={`${styles.tileValue} tabular`}>
+                    {raw != null ? convert(m, raw).toFixed(1) : "—"}
+                    {raw != null && <span className={styles.tileUnit}>{unitOf(m)}</span>}
+                  </span>
+                  {delta != null ? (
+                    <span className={`${styles.delta} tabular`} data-tone={tone}>
+                      {formatDelta(delta, unitOf(m))}
+                    </span>
+                  ) : (
+                    <span className={styles.deltaEmpty} aria-hidden="true">
+                      —
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          {secondary.length > 0 && (
+            <div className={styles.measures}>
+              {secondary.map((m) => {
+                const raw = metricValue(entry, m);
+                const base = baseValue(entries, index, deltaBase, (e) => metricValue(e, m));
+                const delta = raw != null && base != null ? convert(m, raw - base) : null;
+                const tone = delta != null ? toneOf(m, delta, phase) : "neutral";
+                return (
+                  <span key={m} className={styles.measure}>
+                    <span className={styles.measureLabel}>{labelOf(m)}</span>
+                    <span className="tabular">
+                      {raw != null ? `${convert(m, raw).toFixed(1)} ${unitOf(m)}` : "—"}
+                    </span>
+                    {delta != null && (
+                      <span className={`${styles.measureDelta} tabular`} data-tone={tone}>
+                        {formatDelta(delta, unitOf(m))}
+                      </span>
+                    )}
+                  </span>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 

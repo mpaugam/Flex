@@ -45,17 +45,13 @@
 .bigAvatar {
   display: grid;
   place-items: center;
-  width: 76px;
-  height: 76px;
+  width: 64px;
+  height: 64px;
   margin-bottom: var(--space-2);
   border-radius: 50%;
-  background: linear-gradient(140deg, color-mix(in srgb, var(--accent) 85%, #fff), var(--accent-fill));
-  box-shadow:
-    0 0 0 4px var(--surface),
-    0 0 0 5px var(--border),
-    0 10px 24px -8px color-mix(in srgb, var(--accent-fill) 60%, transparent);
-  color: #fff;
-  font-size: 30px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 26px;
   font-weight: var(--weight-bold);
 }
 

@@ -46,6 +46,15 @@ export const GuidesIcon = (p: P) => (
   </Icon>
 );
 
+/** Lucide "aperture"-like: background blur. */
+export const BlurIcon = (p: P) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="10" strokeDasharray="2 3" />
+    <circle cx="12" cy="9" r="2.5" />
+    <path d="M7.5 18a4.5 4.5 0 0 1 9 0" />
+  </Icon>
+);
+
 /** Lucide "contrast". */
 export const ContrastIcon = (p: P) => (
   <Icon {...p}>

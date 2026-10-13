@@ -30,6 +30,8 @@ export interface PhotoUrls {
   thumb: string;
   display: string;
   full: string;
+  /** Person mask for the background blur, once the server has computed it. */
+  mask?: string | null;
 }
 
 export interface Photo {

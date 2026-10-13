@@ -70,22 +70,37 @@
   --phase-color: var(--phase-recovery);
 }
 
-/* --- Summary card: metric tiles and the "change since" switch. --- */
+/* --- Session numbers, left half of the details card under the photos. --- */
 
 .summary {
   display: flex;
-  align-items: stretch;
+  flex-direction: column;
   min-width: 0;
-  padding: var(--space-4) var(--space-5);
+  padding: var(--space-4) var(--space-6) var(--space-5);
   gap: var(--space-5);
 }
 
 .summaryEditing {
   display: block;
+  padding: var(--space-5) var(--space-6);
+}
+
+.summaryHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--control-sm);
+  margin-right: calc(-1 * var(--space-2));
+}
+
+.sinceGroup {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 .tiles {
-  flex: 1;
   display: grid;
   min-width: 0;
 }
@@ -125,19 +140,6 @@
   line-height: 1;
   letter-spacing: -0.03em;
   white-space: nowrap;
-}
-
-/* Five or six measures: smaller numerals so every tile keeps one line. */
-.tiles[data-dense] .tile {
-  padding: 0 var(--space-3);
-}
-
-.tiles[data-dense] .tile:first-child {
-  padding-left: 0;
-}
-
-.tiles[data-dense] .tileValue {
-  font-size: var(--text-xl);
 }
 
 .tileUnit {
@@ -181,30 +183,12 @@
 }
 
 .noMetrics {
-  flex: 1;
-  align-self: center;
   margin: 0;
   color: var(--text-muted);
   font-size: var(--text-sm);
 }
 
-.summaryAside {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding-left: var(--space-5);
-  border-left: 1px solid var(--border);
-}
 
-.sinceGroup {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-}
 
 /* --- Edit form, in place of the tiles. --- */
 
@@ -266,14 +250,7 @@
   gap: 8px;
 }
 
-/* Weight and body fat tiles, then the tape measurements: smaller, italic, secondary. */
-.metricsMain {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
-}
+/* The tape measurements under the tiles: smaller, italic, secondary. */
 
 .measures {
   display: flex;
@@ -302,11 +279,11 @@
   color: var(--text-faint);
 }
 
-.measureDelta[data-tone="good"] {
+.measureDelta[data-tone="positive"] {
   color: var(--positive);
 }
 
-.measureDelta[data-tone="bad"] {
+.measureDelta[data-tone="negative"] {
   color: var(--negative);
 }
 

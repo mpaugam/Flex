@@ -9,7 +9,7 @@ import type { Entry, Slot, Timeline, TimelineItem } from "../types";
 import { SLOTS } from "../types";
 import AdjustDialog from "./AdjustDialog";
 import Hero, { framingText, HeroTitle } from "./Hero";
-import { AlertIcon, CheckIcon, ColumnsIcon, ContrastIcon, GhostIcon, GuidesIcon } from "./Icons";
+import { AlertIcon, BlurIcon, CheckIcon, ColumnsIcon, ContrastIcon, GhostIcon, GuidesIcon } from "./Icons";
 import Scrubber from "./Scrubber";
 import EyeIcon from "./EyeIcon";
 import Stage from "./Stage";
@@ -17,8 +17,11 @@ import TrendsCard from "./TrendsCard";
 import styles from "./Viewer.module.css";
 
 const GAP = 16;
-const NOTE_H = 40; // px, the framing note under each photo
+const NOTE_H = 32; // px, the framing note under each photo
 const COLLAPSED = 96; // px, the Extra column when its photos are hidden
+// px of the details card (metrics and trends) left visible under the photos on the first
+// screen, so people see there is more below.
+const PEEK = 72;
 const POLL_MS = 2500;
 const WHEEL_STEP = 60; // accumulated wheel delta per entry
 
@@ -51,6 +54,23 @@ export default function Viewer() {
     setEvenColours((v) => {
       try {
         localStorage.setItem("flex.evenColours", v ? "0" : "1");
+      } catch {
+        // Private mode: the choice lasts for this page only.
+      }
+      return !v;
+    });
+  }
+  const [blurBackground, setBlurBackground] = useState(() => {
+    try {
+      return localStorage.getItem("flex.blurBackground") === "1";
+    } catch {
+      return false;
+    }
+  });
+  function toggleBlur() {
+    setBlurBackground((v) => {
+      try {
+        localStorage.setItem("flex.blurBackground", v ? "0" : "1");
       } catch {
         // Private mode: the choice lasts for this page only.
       }
@@ -134,17 +154,25 @@ export default function Viewer() {
     return out;
   }, [timelines, user?.show_bonus, entry]);
 
-  // Same height for every stage, as large as the space allows.
+  // Same height for every stage, as large as the space allows: the width of the column, and
+  // the first screen minus a peek of the details card below.
   const area = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {
     const element = area.current;
     if (!element) return;
-    const observer = new ResizeObserver(([e]) =>
-      setBox({ width: e.contentRect.width, height: e.contentRect.height }),
-    );
+    const measure = () =>
+      setBox({
+        width: element.clientWidth,
+        height: window.innerHeight - (element.getBoundingClientRect().top + window.scrollY) - PEEK,
+      });
+    const observer = new ResizeObserver(measure);
     observer.observe(element);
-    return () => observer.disconnect();
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
   }, [entries]);
   const aspects = columns.map((c) => {
     const frame = timelines[c.key]?.frame;
@@ -154,9 +182,10 @@ export default function Viewer() {
   const hasBonus = Object.keys(timelines).some((k) => k.startsWith("bonus:"));
   const bonusHidden = hasBonus && !user?.show_bonus;
   const reserved = bonusHidden ? COLLAPSED + GAP : 0;
+  // A short window still gets usable photos (the page scrolls); the width always wins.
   const stageHeight = Math.max(
     0,
-    Math.min(box.height - NOTE_H, (box.width - reserved - GAP * (columns.length - 1)) / totalAspect),
+    Math.min(Math.max(240, box.height - NOTE_H), (box.width - reserved - GAP * (columns.length - 1)) / totalAspect),
   );
 
   // "Compare this": the first pick waits here; a second pick on another date opens Compare.
@@ -191,15 +220,31 @@ export default function Viewer() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [index, select, adjusting]);
+  // The wheel over the photos scrubs instead of scrolling the page (native listener: React's
+  // wheel events are passive and cannot stop the scroll).
   const wheel = useRef(0);
-  function onWheel(event: React.WheelEvent) {
-    wheel.current += event.deltaY;
-    while (Math.abs(wheel.current) >= WHEEL_STEP) {
-      const step = wheel.current > 0 ? -1 : 1; // scrolling down goes back in time
-      wheel.current -= Math.sign(wheel.current) * WHEEL_STEP;
-      select(Math.max(0, Math.min((entries?.length ?? 1) - 1, index + step)));
+  const count = entries?.length ?? 0;
+  useEffect(() => {
+    const element = area.current;
+    if (!element) return;
+    function onWheel(event: WheelEvent) {
+      event.preventDefault();
+      wheel.current += event.deltaY;
+      while (Math.abs(wheel.current) >= WHEEL_STEP) {
+        const step = wheel.current > 0 ? -1 : 1; // scrolling down goes back in time
+        wheel.current -= Math.sign(wheel.current) * WHEEL_STEP;
+        select(Math.max(0, Math.min(count - 1, index + step)));
+      }
     }
-  }
+    element.addEventListener("wheel", onWheel, { passive: false });
+    return () => element.removeEventListener("wheel", onWheel);
+  }, [index, count, select]);
+
+  // Edit opens in the details card: keep the whole form in view.
+  const details = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (editing) details.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [editing]);
 
   async function toggleBonus() {
     if (!user) return;
@@ -220,9 +265,16 @@ export default function Viewer() {
     );
   }
 
+  const toggles = [
+    { key: "ghost", on: ghost, flip: () => setGhost((v) => !v), Icon: GhostIcon, label: strings.viewer.ghost, hint: strings.viewer.ghostHint },
+    { key: "even", on: evenColours, flip: toggleEvenColours, Icon: ContrastIcon, label: strings.viewer.evenColours, hint: strings.viewer.evenColoursHint },
+    { key: "blur", on: blurBackground, flip: toggleBlur, Icon: BlurIcon, label: strings.viewer.blurBackground, hint: strings.viewer.blurBackgroundHint },
+    { key: "guides", on: showGuides, flip: () => setShowGuides((v) => !v), Icon: GuidesIcon, label: strings.nav.guides, hint: strings.viewer.guidesHint },
+  ];
+
   return (
     <div className={styles.viewer}>
-      <section className={styles.main} onWheel={onWheel}>
+      <div className={styles.main}>
         <div className={styles.titleRow}>
           <HeroTitle entries={entries} index={index} />
           <div className={styles.tools}>
@@ -240,7 +292,7 @@ export default function Viewer() {
               </span>
             )}
             <button
-              className={`btn ${comparePick ? "btn-primary" : ""}`}
+              className={`btn btn-sm ${comparePick ? "btn-primary" : "btn-ghost"} ${styles.compare}`}
               onClick={compareThis}
               disabled={comparePick?.id === entry?.id}
             >
@@ -251,35 +303,22 @@ export default function Viewer() {
                   ? strings.viewer.comparePick
                   : strings.viewer.compareWith}
             </button>
+            <span className={styles.divider} aria-hidden="true" />
             <div className={styles.toggles}>
-              <button
-                className={styles.toggle}
-                aria-pressed={ghost}
-                title={strings.viewer.ghostHint}
-                onClick={() => setGhost((v) => !v)}
-              >
-                <GhostIcon size={15} />
-                {strings.viewer.ghost}
-              </button>
-              <button
-                className={styles.toggle}
-                aria-pressed={evenColours}
-                title={strings.viewer.evenColoursHint}
-                onClick={toggleEvenColours}
-              >
-                <ContrastIcon size={15} />
-                {strings.viewer.evenColours}
-              </button>
-              <button className={styles.toggle} aria-pressed={showGuides} onClick={() => setShowGuides((v) => !v)}>
-                <GuidesIcon size={15} />
-                {strings.nav.guides}
-              </button>
+              {toggles.map(({ key, on, flip, Icon, label, hint }) => (
+                <button
+                  key={key}
+                  className={styles.toggle}
+                  aria-pressed={on}
+                  aria-label={label}
+                  data-tip={`${label}: ${hint}`}
+                  onClick={flip}
+                >
+                  <Icon size={16} />
+                </button>
+              ))}
             </div>
           </div>
-        </div>
-        <div className={styles.summaryRow} data-editing={editing || undefined}>
-          <Hero entries={entries} index={index} editing={editing} onEditing={setEditing} onChanged={load} />
-          <TrendsCard entries={entries} index={index} unit={user?.weight_unit ?? "kg"} onSelect={select} />
         </div>
         {error && (
           <p className="error" role="alert">
@@ -300,6 +339,7 @@ export default function Viewer() {
                   showGuides={showGuides}
                   ghost={ghost}
                   evenColours={evenColours}
+                  blurBackground={blurBackground}
                   onHide={column.slot === "bonus" ? toggleBonus : undefined}
                   onAdjust={(photoId) => setAdjusting({ photoId, title: column.title })}
                   onUpload={async (file) => {
@@ -333,13 +373,22 @@ export default function Viewer() {
             </button>
           )}
         </div>
-      </section>
-      <Scrubber
-        days={entries.map((e) => e.taken_on)}
-        phases={entries.map((e) => e.phase)}
-        index={index}
-        onChange={select}
-      />
+        {/* Below the photos: the session's numbers and the trend, in one card. */}
+        <section ref={details} className={`card ${styles.details}`} data-editing={editing || undefined}>
+          <Hero entries={entries} index={index} editing={editing} onEditing={setEditing} onChanged={load} />
+          {!editing && (
+            <TrendsCard entries={entries} index={index} unit={user?.weight_unit ?? "kg"} onSelect={select} />
+          )}
+        </section>
+      </div>
+      <div className={styles.rail}>
+        <Scrubber
+          days={entries.map((e) => e.taken_on)}
+          phases={entries.map((e) => e.phase)}
+          index={index}
+          onChange={select}
+        />
+      </div>
       {adjusting && (
         <AdjustDialog
           photoId={adjusting.photoId}

@@ -27,7 +27,7 @@ interface Props {
   onSelect: (index: number) => void;
 }
 
-/** Dashboard card beside the summary: one series at a time, phase bands behind it, the
+/** Right half of the details card under the photos: one series at a time, phase bands behind it, the
  * current entry highlighted, crosshair and tooltip on hover, click to jump. */
 export default function TrendsCard({ entries, index, unit, onSelect }: Props) {
   const [metric, setMetric] = useState<Metric>("weight");
@@ -36,7 +36,7 @@ export default function TrendsCard({ entries, index, unit, onSelect }: Props) {
   const shownMetric = available.includes(metric) ? metric : (available[0] ?? "weight");
 
   return (
-    <section className={`card ${styles.card}`}>
+    <section className={styles.card}>
       <header className={styles.header}>
         <h2 className={styles.title}>{strings.trends.title}</h2>
         {available.length > 1 && (

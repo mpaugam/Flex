@@ -12,6 +12,7 @@ import { ColourFilters, colourFilterId } from "./ColourFilter";
 const PRELOAD_NEIGHBOURS = 4;
 
 const GHOST_OPACITY = 0.35;
+const BLUR = 0.014; // background blur radius, fraction of the photo height
 
 interface Props {
   title: string;
@@ -24,6 +25,8 @@ interface Props {
   ghost?: boolean;
   /** Even out white balance and exposure against the reference. */
   evenColours?: boolean;
+  /** Blur everything but the person (needs the photo's mask from the server). */
+  blurBackground?: boolean;
   onAdjust?: (photoId: number) => void;
   /** Add the missing photo of this slot to the current entry, or replace it. */
   onUpload?: (file: File) => Promise<void>;
@@ -46,6 +49,7 @@ export default function Stage({
   showGuides,
   ghost,
   evenColours = false,
+  blurBackground = false,
   onAdjust,
   onUpload,
   onHide,
@@ -79,20 +83,73 @@ export default function Stage({
           aria-label={current ? `${title}, ${current.taken_on}` : title}
         >
           <ColourFilters items={visible} enabled={evenColours} />
-          {visible.map((item) => (
-            <image
-              key={item.photo_id}
-              filter={colourFilterId(item, evenColours) && `url(#${colourFilterId(item, evenColours)})`}
-              href={item.urls.display}
-              x={0}
-              y={0}
-              width={item.aspect}
-              height={1}
-              preserveAspectRatio="none"
-              transform={`matrix(${item.matrix.join(" ")})`}
-              visibility={item === current ? "visible" : "hidden"}
-            />
-          ))}
+          {blurBackground && (
+            <defs>
+              {/* In photo units (height 1); duplicate edges so the borders do not darken. */}
+              <filter id="bg-blur" x="-5%" y="-5%" width="110%" height="110%">
+                <feGaussianBlur stdDeviation={BLUR} edgeMode="duplicate" />
+              </filter>
+            </defs>
+          )}
+          {visible.map((item) =>
+            blurBackground && item === current && item.urls.mask ? (
+              // The sharp photo through the person mask, over a blurred copy of itself.
+              <g
+                key={item.photo_id}
+                transform={`matrix(${item.matrix.join(" ")})`}
+                filter={
+                  colourFilterId(item, evenColours) &&
+                  `url(#${colourFilterId(item, evenColours)})`
+                }
+              >
+                <mask
+                  id={`person-${item.photo_id}`}
+                  maskUnits="userSpaceOnUse"
+                  x={0}
+                  y={0}
+                  width={item.aspect}
+                  height={1}
+                >
+                  <image
+                    href={item.urls.mask}
+                    width={item.aspect}
+                    height={1}
+                    preserveAspectRatio="none"
+                  />
+                </mask>
+                <image
+                  href={item.urls.display}
+                  width={item.aspect}
+                  height={1}
+                  preserveAspectRatio="none"
+                  filter="url(#bg-blur)"
+                />
+                <image
+                  href={item.urls.display}
+                  width={item.aspect}
+                  height={1}
+                  preserveAspectRatio="none"
+                  mask={`url(#person-${item.photo_id})`}
+                />
+              </g>
+            ) : (
+              <image
+                key={item.photo_id}
+                filter={
+                  colourFilterId(item, evenColours) &&
+                  `url(#${colourFilterId(item, evenColours)})`
+                }
+                href={item.urls.display}
+                x={0}
+                y={0}
+                width={item.aspect}
+                height={1}
+                preserveAspectRatio="none"
+                transform={`matrix(${item.matrix.join(" ")})`}
+                visibility={item === current ? "visible" : "hidden"}
+              />
+            ),
+          )}
           {ghost && current && index > 0 && (
             <image
               key={`ghost-${items[index - 1].photo_id}`}
@@ -112,7 +169,9 @@ export default function Stage({
       )}
       {!current && (
         <div className={styles.empty}>
-          <span>{uploading ? strings.viewer.uploading : strings.viewer.noPhoto}</span>
+          <span>
+            {uploading ? strings.viewer.uploading : strings.viewer.noPhoto}
+          </span>
           {onUpload && entryId != null && !uploading && (
             <button className="btn" onClick={pickFile}>
               {strings.viewer.addPhoto}
@@ -154,14 +213,18 @@ export default function Stage({
             </button>
           )}
         </span>
-        {current?.is_reference && <span className="chip">{strings.hints.reference}</span>}
+        {current?.is_reference && (
+          <span className="chip">{strings.hints.reference}</span>
+        )}
       </figcaption>
       {current && <StatusChip item={current} />}
       {current && (onAdjust || onUpload) && (
         <div className={styles.tools}>
           {onUpload && (
             <button className="chip" onClick={pickFile} disabled={uploading}>
-              {uploading ? strings.viewer.uploading : strings.viewer.replacePhoto}
+              {uploading
+                ? strings.viewer.uploading
+                : strings.viewer.replacePhoto}
             </button>
           )}
           {onAdjust && (
