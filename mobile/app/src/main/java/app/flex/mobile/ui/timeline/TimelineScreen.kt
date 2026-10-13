@@ -68,6 +68,15 @@ fun TimelineScreen(container: AppContainer, onCapture: () -> Unit, onCompare: ()
             .onSuccess { slots = it }
             .onFailure { error = "Cannot load: ${it.message}" }
     }
+    // Health Connect sync on every launch (silent; only fills empty weight and body fat).
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) {
+        val sync = app.flex.mobile.data.HealthSync(context, container)
+        val filled = runCatching {
+            if (sync.available() && sync.granted()) sync.run() else null
+        }.getOrNull()
+        if (filled != null && (filled.weights > 0 || filled.bodyFat > 0)) reload++
+    }
     LaunchedEffect(reload) {
         runCatching { container.api.entries() }.onSuccess { entries = it }
         runCatching { container.api.me() }.onSuccess { imperial = it.weight_unit == "lb" }

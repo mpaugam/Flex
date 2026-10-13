@@ -69,7 +69,7 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit, onSignedOut: () 
         Text("App ${BuildConfig.VERSION_NAME}", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("Health Connect", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Fills the weight and body fat of your sessions from Health Connect (scales, Google Health): the reading of the same day, else the closest within 2 days. Values typed in Flex are kept.",
+            "Fills the weight and body fat of your sessions from Health Connect (scales, Google Health): the reading of the same day, else the closest within 2 days. Values typed in Flex are kept. Automatic: every time the app opens, and twice a day in the background once allowed.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
         )

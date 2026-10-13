@@ -11,5 +11,6 @@ class FlexApp : Application() {
         super.onCreate()
         container = AppContainer(this)
         ReminderWorker.schedule(this)
+        HealthSyncWorker.schedule(this)
     }
 }
