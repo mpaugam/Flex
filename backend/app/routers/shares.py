@@ -54,7 +54,8 @@ class ShareIn(BaseModel):
     # compare: a and b, or photo_ids for a contact sheet (2 to 36 photos of one timeline)
     a: int | None = None
     b: int | None = None
-    photo_ids: list[int] | None = Field(default=None, max_length=36)
+    photo_ids: list[int] | None = Field(default=None, max_length=120)
+    columns: int | None = Field(default=None, ge=1, le=12)  # contact sheet layout
     # timelapse
     slot: Slot | None = None
     start: date | None = None
@@ -112,7 +113,7 @@ def create_share(
         else:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose two photos")
         # Render now: refuses early (other slot, blur impossible) and fills nothing public.
-        exports.sheet_png(db, user, chosen, _look(body))
+        exports.sheet_png(db, user, chosen, _look(body), body.columns)
         params = {
             "photo_ids": [p.id for p in chosen],
             "file_ids": [p.file_id for p in chosen],
@@ -120,6 +121,7 @@ def create_share(
             "date_a": chosen[0].entry.taken_on.isoformat(),
             "date_b": chosen[-1].entry.taken_on.isoformat(),
             "photos": len(chosen),
+            "columns": body.columns,
         }
     else:
         if body.slot is None:
@@ -254,7 +256,9 @@ def public_media(token: str, request: Request, db: Session = Depends(get_db)):
         even_colours=bool(link.params.get("even_colours")),
     )
     if link.kind == ShareKind.compare:
-        png = exports.cached_sheet_png(db, user, photos, look, salt=link.token)
+        png = exports.cached_sheet_png(
+            db, user, photos, look, salt=link.token, columns=link.params.get("columns")
+        )
         return Response(png, media_type="image/png", headers=PUBLIC_HEADERS)
     _, reference = exports.timeline_of(db, user, photos[0])
     job = exports.start_timelapse(

@@ -143,8 +143,12 @@ export const api = {
   recapImageUrl: (year: number, slot: Slot, look: Look) =>
     `/api/export/recap.png?${new URLSearchParams({ year: String(year), slot, ...lookParams(look) })}`,
   adminBackups: () => request<{ name: string; size: number }[]>("/admin/backups"),
-  sheetImageUrl: (photoIds: number[], look: Look) =>
-    `/api/export/sheet.png?${new URLSearchParams({ ids: photoIds.join(","), ...lookParams(look) })}`,
+  sheetImageUrl: (photoIds: number[], look: Look, columns?: number) =>
+    `/api/export/sheet.png?${new URLSearchParams({
+      ids: photoIds.join(","),
+      ...lookParams(look),
+      ...(columns ? { columns: String(columns) } : {}),
+    })}`,
   startTimelapse: (body: {
     slot: Slot;
     start?: string | null;

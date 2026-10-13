@@ -131,10 +131,11 @@ def sheet_image(
     blur_face: bool = False,
     blur_background: bool = False,
     even_colours: bool = False,
+    columns: int | None = Query(None, ge=1, le=12),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Contact sheet: 2 to 36 photos of one timeline (comma-separated photo ids), aligned,
+    """Contact sheet: 2 to 120 photos of one timeline (comma-separated photo ids), aligned,
     oldest first, with date and weight under each."""
     try:
         photo_ids = list(dict.fromkeys(int(i) for i in ids.split(",") if i.strip()))
@@ -148,7 +149,9 @@ def sheet_image(
         (get_owned_photo(db, user, i) for i in photo_ids),
         key=lambda p: (p.entry.taken_on, p.entry.id),
     )
-    png = exports.sheet_png(db, user, photos, Look(blur_face, blur_background, even_colours))
+    png = exports.sheet_png(
+        db, user, photos, Look(blur_face, blur_background, even_colours), columns
+    )
     name = f"flex-{photos[0].entry.taken_on}-to-{photos[-1].entry.taken_on}.png"
     return Response(
         png,

@@ -171,16 +171,18 @@ def test_compare_png(client, fake):
 def test_sheet_panels_match_and_have_even_margins(client, fake):
     """Every photo the same size with the same caption band, weight or not, and a white
     margin on every side, top included."""
-    from app.render import sheet
+    from app.render import Panel, sheet
 
     photo = Image.new("RGB", (300, 500), (40, 40, 40))
-    out = sheet([(photo, ["1 January 2024", "80.0 kg"]), (photo, ["1 March 2024", ""])], 2)
-    margin = max(24, 500 // 30)
+    panels = [Panel(photo, "1 January 2024", "80.0 kg"), Panel(photo, "1 March 2024", "", "")]
+    out = sheet(panels, 2, footer="Front · 2 sessions")
+    margin = max(28, 500 // 26)
     assert out.width == 2 * margin + 2 * 300 + margin
     pixels = out.load()
-    assert pixels[margin + 10, margin // 2] == (255, 255, 255)  # margin above the photo
-    assert pixels[margin + 10, margin + 1] == (40, 40, 40)
-    assert pixels[out.width - margin - 10, margin + 1] == (40, 40, 40)  # same top for both
+    assert pixels[margin + 150, margin // 2] == (255, 255, 255)  # margin above the photo
+    assert pixels[margin + 150, margin + 1] == (40, 40, 40)
+    assert pixels[out.width - margin - 150, margin + 1] == (40, 40, 40)  # same top for both
+    assert pixels[margin + 1, margin + 1] == (255, 255, 255)  # rounded corner
 
     # Timelapse frames: the same size with or without a weight.
     from app.render import caption

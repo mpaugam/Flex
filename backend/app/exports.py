@@ -93,15 +93,20 @@ def aligned_frame(
     return render.render_aligned(source, final_matrix(photo, reference), frame, height)
 
 
-SHEET_MAX = 36
+SHEET_MAX = 120
+SLOT_NAMES = {"front": "Front", "back": "Back", "side": "Side", "bonus": "Extra"}
 
 
-def sheet_layout(count: int) -> tuple[int, int]:
-    """(columns, photo height): one row up to 6 photos, then balanced rows of up to 6;
-    smaller photos as the sheet grows, so it stays a reasonable file."""
-    rows = -(-count // 6)
-    columns = -(-count // rows)
-    height = COMPARE_HEIGHT if count <= 4 else 900 if count <= 12 else 640
+def sheet_layout(count: int, columns: int | None = None) -> tuple[int, int]:
+    """(columns, photo height). By default one row up to 6 photos, then balanced rows of up
+    to 6; a long sheet can ask for its number of columns. Smaller photos as the sheet grows,
+    so it stays a reasonable file (under about 8000 px wide)."""
+    if columns is None:
+        rows = -(-count // 6)
+        columns = -(-count // rows)
+    columns = max(1, min(columns, count, 12))
+    height = COMPARE_HEIGHT if count <= 4 else 900 if count <= 12 else 640 if count <= 36 else 480
+    height = min(height, int(8000 / columns / 0.6))
     return columns, height
 
 
@@ -113,9 +118,58 @@ def colour_target_for(db: Session, user: User, photos: list[Photo], look: render
     return colour_target(db, user.id)
 
 
-def sheet_png(db: Session, user: User, photos: list[Photo], look: render.Look) -> bytes:
-    """Aligned photos of one timeline side by side, in the given order, with date and weight
-    under each. Two photos make the before/after image."""
+def metrics_text(entry: Entry, user: User) -> str:
+    parts = []
+    if entry.weight_kg is not None:
+        parts.append(_weight(entry.weight_kg, user))
+    if entry.body_fat_pct is not None:
+        parts.append(f"{entry.body_fat_pct:.1f}% body fat")
+    return " · ".join(parts)
+
+
+def _weight(kg: float, user: User, signed: bool = False) -> str:
+    value, unit = (kg * LB_PER_KG, "lb") if user.weight_unit == WeightUnit.lb else (kg, "kg")
+    text = f"{value:+.1f} {unit}" if signed else f"{value:.1f} {unit}"
+    return text.replace("-", "−")
+
+
+def panels_for(
+    photos: list[Photo], reference: Photo | None, user: User, look: render.Look, height: int, target
+) -> list[render.Panel]:
+    """One captioned panel per photo; from the second one on, the weight change since the
+    first photo of the sheet."""
+    first = next((p.entry.weight_kg for p in photos if p.entry.weight_kg is not None), None)
+    panels = []
+    for i, photo in enumerate(photos):
+        kg = photo.entry.weight_kg
+        delta = (
+            _weight(kg - first, user, signed=True)
+            if i and kg is not None and first is not None
+            else ""
+        )
+        panels.append(
+            render.Panel(
+                aligned_frame(photo, reference, user, look, height, target),
+                day_text(photo.entry.taken_on),
+                metrics_text(photo.entry, user),
+                delta,
+            )
+        )
+    return panels
+
+
+def footer_text(photos: list[Photo]) -> str:
+    first, last = photos[0].entry.taken_on, photos[-1].entry.taken_on
+    span = f"{day_text(first)} – {day_text(last)}" if first != last else day_text(first)
+    sessions = f"{len(photos)} sessions" if len(photos) > 1 else "1 session"
+    return f"{SLOT_NAMES.get(photos[0].slot.value, photos[0].slot.value)} · {sessions} · {span}"
+
+
+def sheet_png(
+    db: Session, user: User, photos: list[Photo], look: render.Look, columns: int | None = None
+) -> bytes:
+    """Aligned photos of one timeline side by side, in the given order, with date, weight
+    and change under each and a footer. Two photos make the before/after image."""
     if len({slot_key(p) for p in photos}) != 1:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "All photos must be the same slot"
@@ -125,17 +179,11 @@ def sheet_png(db: Session, user: User, photos: list[Photo], look: render.Look) -
             status.HTTP_422_UNPROCESSABLE_CONTENT, f"Choose 2 to {SHEET_MAX} photos"
         )
     _, reference = timeline_of(db, user, photos[0])
-    columns, height = sheet_layout(len(photos))
+    columns, height = sheet_layout(len(photos), columns)
     target = colour_target_for(db, user, photos, look)
-    panels = [
-        (
-            aligned_frame(photo, reference, user, look, height, target),
-            [day_text(photo.entry.taken_on), weight_text(photo, user)],
-        )
-        for photo in photos
-    ]
+    panels = panels_for(photos, reference, user, look, height, target)
     out = io.BytesIO()
-    render.sheet(panels, columns).save(out, "PNG", optimize=True)
+    render.sheet(panels, columns, footer_text(photos)).save(out, "PNG", optimize=True)
     return out.getvalue()
 
 
@@ -162,47 +210,52 @@ def recap_png(db: Session, user: User, year: int, slot: Slot, look: render.Look)
     first, last = photos[0], photos[-1]
     _, reference = timeline_of(db, user, first)
     target = colour_target_for(db, user, [first, last], look)
-    panels = [
-        (
-            aligned_frame(p, reference, user, look, COMPARE_HEIGHT, target),
-            [day_text(p.entry.taken_on), weight_text(p, user)],
-        )
-        for p in (first, last)
-    ]
-    top = render.sheet(panels, 2)
+    top = render.sheet(panels_for([first, last], reference, user, look, COMPARE_HEIGHT, target), 2)
 
-    stats = [f"{len(entries)} sessions · {(last.entry.taken_on - first.entry.taken_on).days} days"]
+    tiles = [("Sessions", str(len(entries)))]
     weighed = [e for e in entries if e.weight_kg is not None]
     if len(weighed) >= 2:
-        delta = weighed[-1].weight_kg - weighed[0].weight_kg
-        if user.weight_unit == WeightUnit.lb:
-            stats.append(f"Weight {delta * LB_PER_KG:+.1f} lb")
-        else:
-            stats.append(f"Weight {delta:+.1f} kg")
+        tiles.append(("Weight", _weight(weighed[-1].weight_kg - weighed[0].weight_kg, user, True)))
     fat = [e.body_fat_pct for e in entries if e.body_fat_pct is not None]
     if len(fat) >= 2:
-        stats.append(f"Body fat {fat[-1] - fat[0]:+.1f} points")
+        tiles.append(("Body fat", f"{fat[-1] - fat[0]:+.1f} pt".replace("-", "−")))
     waist = [e.waist_cm for e in entries if e.waist_cm is not None]
     if len(waist) >= 2:
         change = waist[-1] - waist[0]
-        if user.weight_unit == WeightUnit.lb:
-            stats.append(f"Waist {change / 2.54:+.1f} in")
-        else:
-            stats.append(f"Waist {change:+.1f} cm")
+        text = (
+            f"{change / 2.54:+.1f} in" if user.weight_unit == WeightUnit.lb else f"{change:+.1f} cm"
+        )
+        tiles.append(("Waist", text.replace("-", "−")))
 
     series: list[tuple[float, float]] = []
+    labels = ("", "")
     if len(weighed) >= 2:
-        start = date(year, 1, 1)
+        t0, t1 = weighed[0].taken_on, weighed[-1].taken_on
+        days = max(1, (t1 - t0).days)
         low = min(e.weight_kg for e in weighed)
         span = (max(e.weight_kg for e in weighed) - low) or 1.0
-        series = [((e.taken_on - start).days / 365, (e.weight_kg - low) / span) for e in weighed]
+        series = [
+            ((e.taken_on - t0).days / days, 0.1 + 0.8 * (e.weight_kg - low) / span) for e in weighed
+        ]
+        labels = (_weight(weighed[0].weight_kg, user), _weight(weighed[-1].weight_kg, user))
+    subtitle = (
+        f"{SLOT_NAMES.get(slot.value, slot.value)} · "
+        f"{day_text(first.entry.taken_on)} – {day_text(last.entry.taken_on)}"
+    )
     out = io.BytesIO()
-    render.recap(top, f"{year} in review", stats, series).save(out, "PNG", optimize=True)
+    render.recap(top, f"{year} in review", subtitle, tiles[:4], series, labels).save(
+        out, "PNG", optimize=True
+    )
     return out.getvalue()
 
 
 def cached_sheet_png(
-    db: Session, user: User, photos: list[Photo], look: render.Look, salt: str
+    db: Session,
+    user: User,
+    photos: list[Photo],
+    look: render.Look,
+    salt: str,
+    columns: int | None = None,
 ) -> bytes:
     """sheet_png for public share links, cached on disk: every view of a link would
     otherwise re-render up to 36 full-size photos. The key holds everything that changes
@@ -210,6 +263,8 @@ def cached_sheet_png(
     _, reference = timeline_of(db, user, photos[0])
     key_data = {
         "salt": salt,
+        "columns": columns,
+        "design": 2,  # bump when the sheet design changes
         "look": [look.blur_face, look.blur_background, look.even_colours],
         "ref": reference.file_id if reference else None,
         "unit": user.weight_unit.value,
@@ -229,7 +284,7 @@ def cached_sheet_png(
     path = exports_dir(user.id) / f"share-{key[:24]}.png"
     if path.exists():
         return path.read_bytes()
-    data = sheet_png(db, user, photos, look)
+    data = sheet_png(db, user, photos, look, columns)
     tmp = path.with_suffix(".part")
     tmp.write_bytes(data)
     tmp.replace(path)
@@ -341,7 +396,7 @@ def start_timelapse(
             "file_id": p.file_id,
             "landmarks": p.landmarks,
             "matrix": final_matrix(p, reference),
-            "lines": [day_text(p.entry.taken_on), weight_text(p, user)],
+            "lines": [day_text(p.entry.taken_on), metrics_text(p.entry, user)],
             "gains": g,
         }
         for p, g in zip(photos, frame_gains, strict=True)

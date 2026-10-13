@@ -25,7 +25,6 @@ from app.models import Photo
 
 FACE_POINTS = ("head", "nose", "left_eye", "right_eye", "left_ear", "right_ear")
 MIN_SCORE = 0.3
-STAGE = (246, 247, 248)
 
 
 class BlurUnavailable(Exception):
@@ -127,10 +126,24 @@ def apply_gains(image: Image.Image, gains: list[float] | None) -> Image.Image:
 
 
 def blur_background(image: Image.Image, mask: Image.Image) -> Image.Image:
-    """The person sharp (mask white), everything else blurred."""
+    """The person sharp (mask white), everything else blurred. The blur only averages
+    background pixels (blur of the background, divided by the blur of its weight), so the
+    body's colours do not bleed into the room as a light halo around the outline."""
     mask = mask.convert("L").resize(image.size, Image.Resampling.BILINEAR)
-    blurred = image.filter(ImageFilter.GaussianBlur(BACKGROUND_BLUR * image.height))
-    return Image.composite(image, blurred, mask)
+    radius = BACKGROUND_BLUR * image.height
+    gauss = ImageFilter.GaussianBlur(radius)
+    background = 255 - np.asarray(mask, dtype=np.uint16)
+    premultiplied = (np.asarray(image, dtype=np.uint16) * background[..., None] // 255).astype(
+        np.uint8
+    )
+    spread = np.asarray(Image.fromarray(premultiplied, "RGB").filter(gauss), dtype=np.float32)
+    norm = np.asarray(
+        Image.fromarray(background.astype(np.uint8), "L").filter(gauss), dtype=np.float32
+    )
+    blurred = spread * 255 / np.maximum(norm, 1)[..., None]
+    blurred = Image.fromarray(np.clip(blurred, 0, 255).astype(np.uint8), "RGB")
+    # A slightly tighter outline for the sharp person: its soft edge stays on the body.
+    return Image.composite(image, blurred, mask.filter(ImageFilter.MinFilter(3)))
 
 
 def styled(
@@ -182,7 +195,9 @@ def render_aligned(
     height: int,
 ) -> Image.Image:
     """matrix maps the photo's canonical frame to the reference frame (as in the viewer);
-    frame (x, y, width, height) is the part of the reference frame to show."""
+    frame (x, y, width, height) is the part of the reference frame to show. Corners the
+    photo does not cover (after a rotation or a scale) take a soft neutral from the photo's
+    own tones, so they read as part of the picture rather than as a grey slab."""
     fx, fy, fw, fh = frame
     width = round(height * fw / fh)
     out_to_ref = compose(translation(fx, fy), compose(scaling(fh), pixel_to_canonical(height)))
@@ -192,33 +207,87 @@ def render_aligned(
         Image.Transform.AFFINE,
         pillow_affine_data(out_to_in),
         resample=Image.Resampling.BICUBIC,
-        fillcolor=STAGE,
+        fillcolor=neutral_fill(image),
     )
 
 
-def font(size: int) -> ImageFont.ImageFont:
-    return ImageFont.load_default(size=size)
+def neutral_fill(image: Image.Image) -> tuple[int, int, int]:
+    """The photo's mean colour, half desaturated and lifted towards light grey."""
+    r, g, b = image.resize((1, 1), Image.Resampling.BOX).getpixel((0, 0))[:3]
+    grey = (r + g + b) / 3
+    return tuple(round(0.5 * (0.5 * c + 0.5 * grey) + 0.5 * 236) for c in (r, g, b))
 
 
-CAPTION_LINES = 2  # date, weight: every band has room for both, so panels match
+# --- Typography and colours of every exported image (the web app's tokens) ---
+
+FONT_FILE = Path(__file__).parent / "assets" / "Inter.ttf"  # SIL OFL, see Inter-LICENSE.txt
+INK = (17, 20, 24)
+MUTED = (107, 114, 128)
+FAINT = (156, 163, 175)
+LINE = (230, 232, 236)
+ACCENT = (47, 91, 234)
+PAPER = (255, 255, 255)
+PILL = (241, 243, 246)
+
+
+@lru_cache(maxsize=64)
+def font(size: int, weight: int = 400) -> ImageFont.FreeTypeFont:
+    """Inter at a weight (100 to 900): the same typeface as the app."""
+    face = ImageFont.truetype(str(FONT_FILE), max(8, int(size)))
+    face.set_variation_by_axes([weight])
+    return face
+
+
+def _text_width(text: str, face: ImageFont.FreeTypeFont) -> float:
+    return face.getlength(text)
+
+
+def _rounded(image: Image.Image, radius: int) -> Image.Image:
+    """A mask with rounded corners, the size of image."""
+    mask = Image.new("L", image.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (0, 0, image.width - 1, image.height - 1), radius, fill=255
+    )
+    return mask
+
+
+def _pill(draw: ImageDraw.ImageDraw, x: float, y: float, text: str, face, pad: float) -> float:
+    """A rounded label; returns its width."""
+    w = _text_width(text, face)
+    h = face.size * 1.45
+    draw.rounded_rectangle((x, y, x + w + 2 * pad, y + h), h / 2, fill=PILL)
+    draw.text((x + pad, y + h / 2), text, fill=MUTED, font=face, anchor="lm")
+    return w + 2 * pad
+
+
+@dataclass
+class Panel:
+    """One photo of a sheet, with its caption."""
+
+    image: Image.Image
+    date: str
+    metrics: str = ""  # weight, body fat
+    delta: str = ""  # change since the first photo of the sheet
 
 
 def _caption_metrics(photo_height: int) -> tuple[int, int]:
-    """Font size and band height of the caption under a photo of this height."""
-    size = max(14, photo_height // 40)
-    return size, int(size * (1.6 + 1.35 * CAPTION_LINES))
+    """Font size and band height of the caption under a photo of this height. Fixed for two
+    lines, so every panel (and every timelapse frame) has the same size."""
+    size = max(14, photo_height // 38)
+    return size, int(size * 3.9)
 
 
-def _draw_caption(draw: ImageDraw.ImageDraw, x: float, y: float, size: int, lines: list[str]):
-    y += size * 0.8
-    for i, line in enumerate(line for line in lines if line):
-        draw.text(
-            (x, y),
-            line,
-            fill=(17, 20, 24) if i == 0 else (107, 114, 128),
-            font=font(size if i == 0 else int(size * 0.8)),
-        )
-        y += size * 1.35
+def _draw_caption(
+    draw: ImageDraw.ImageDraw, x: float, y: float, width: float, size: int, panel: Panel
+):
+    date_face = font(size, 600)
+    draw.text((x, y + size * 0.75), panel.date, fill=INK, font=date_face)
+    if panel.metrics:
+        draw.text((x, y + size * 2.2), panel.metrics, fill=MUTED, font=font(int(size * 0.82)))
+    if panel.delta:
+        face = font(int(size * 0.78), 600)
+        w = _text_width(panel.delta, face) + size * 1.1
+        _pill(draw, x + width - w, y + size * 0.72, panel.delta, face, size * 0.55)
 
 
 WORDMARK = Path(__file__).parent / "assets" / "wordmark.png"
@@ -231,81 +300,126 @@ def _wordmark(height: int) -> Image.Image:
 
 
 def caption(image: Image.Image, lines: list[str], logo: bool = False) -> Image.Image:
-    """Date and weight on a light band under the photo, and the Flex wordmark at the bottom
-    right when logo is set. The band height does not depend on the lines, so every
-    timelapse frame has the same size, with or without a weight."""
+    """A timelapse frame: the photo, the date and weight on a white band under it, and the
+    Flex wordmark at the bottom right when logo is set. Same size for every frame."""
     size, band = _caption_metrics(image.height)
-    out = Image.new("RGB", (image.width, image.height + band), (255, 255, 255))
+    out = Image.new("RGB", (image.width, image.height + band), PAPER)
     out.paste(image, (0, 0))
-    _draw_caption(ImageDraw.Draw(out), size, image.height, size, lines)
+    draw = ImageDraw.Draw(out)
+    _draw_caption(
+        draw,
+        size,
+        image.height,
+        image.width - 2 * size,
+        size,
+        Panel(image, *(lines + ["", ""])[:2]),
+    )
     if logo:
-        mark = _wordmark(round(size * 1.3))
-        x = image.width - size - mark.width
-        y = image.height + (band - mark.height) // 2
-        out.paste(mark, (x, y), mark)
+        mark = _wordmark(round(size * 1.25))
+        out.paste(
+            mark, (image.width - size - mark.width, image.height + (band - mark.height) // 2), mark
+        )
     return out
 
 
-def sheet(panels: list[tuple[Image.Image, list[str]]], columns: int) -> Image.Image:
-    """Photos of the same size in a grid, each with its caption band, on white with the same
-    margin on every side. A last, incomplete row is centred."""
-    width, height = panels[0][0].size
+def _footer(out: Image.Image, margin: int, y: int, size: int, text: str) -> None:
+    """A hairline, the sheet's subject on the left, the wordmark on the right."""
+    draw = ImageDraw.Draw(out)
+    draw.line((margin, y, out.width - margin, y), fill=LINE, width=max(1, size // 14))
+    mid = y + (out.height - y) // 2
+    draw.text((margin, mid), text, fill=MUTED, font=font(int(size * 0.85), 500), anchor="lm")
+    mark = _wordmark(round(size * 1.2))
+    out.paste(mark, (out.width - margin - mark.width, mid - mark.height // 2), mark)
+
+
+def sheet(panels: list[Panel], columns: int, footer: str = "") -> Image.Image:
+    """Photos of the same size in a grid, rounded, each with its caption, on white with the
+    same margin on every side, and a footer. A last, incomplete row is centred."""
+    width, height = panels[0].image.size
     size, band = _caption_metrics(height)
-    margin = gap = max(24, height // 30)
+    margin = gap = max(28, height // 26)
+    radius = max(8, height // 60)
     rows = -(-len(panels) // columns)
+    foot = int(size * 3.2) if footer else 0
     out = Image.new(
         "RGB",
         (
             2 * margin + columns * width + (columns - 1) * gap,
-            2 * margin + rows * (height + band) + (rows - 1) * gap,
+            2 * margin + rows * (height + band) + (rows - 1) * gap + foot,
         ),
-        (255, 255, 255),
+        PAPER,
     )
     draw = ImageDraw.Draw(out)
-    for i, (image, lines) in enumerate(panels):
+    for i, panel in enumerate(panels):
         row, col = divmod(i, columns)
         in_row = min(columns, len(panels) - row * columns)
         x = margin + col * (width + gap) + (columns - in_row) * (width + gap) // 2
         y = margin + row * (height + band + gap)
-        out.paste(image, (x, y))
-        _draw_caption(draw, x, y + height, size, lines)
+        out.paste(panel.image, (x, y), _rounded(panel.image, radius))
+        _draw_caption(draw, x, y + height, width, size, panel)
+    if footer:
+        _footer(out, margin, out.height - margin - foot + size // 2, size, footer)
     return out
 
 
 def recap(
     top: Image.Image,
     title: str,
-    stats: list[str],
+    subtitle: str,
+    tiles: list[tuple[str, str]],
     series: list[tuple[float, float]],
+    series_labels: tuple[str, str] = ("", ""),
 ) -> Image.Image:
-    """A sheet (top) with a band under it: the title and stats on the left, a small line
-    chart of series (x, y, both 0-1, y up) on the right, the wordmark at the bottom right."""
-    size = max(18, top.width // 60)
-    margin = max(24, top.height // 30)
-    band = int(size * (2.6 + 1.5 * len(stats))) + margin
-    out = Image.new("RGB", (top.width, top.height + band), (255, 255, 255))
+    """A year in review: a sheet (top), then the title, stat tiles (label, value), and a
+    small area chart of series (x, y, both 0-1, y up) with its first and last values."""
+    margin = max(28, top.height // 26)
+    size = max(18, top.width // 58)
+    band = int(size * 11)
+    out = Image.new("RGB", (top.width, top.height + band), PAPER)
     out.paste(top, (0, 0))
     draw = ImageDraw.Draw(out)
-    y0 = top.height
-    draw.text((margin, y0), title, fill=(17, 20, 24), font=font(int(size * 1.6)))
-    y = y0 + size * 2.4
-    for line in stats:
-        draw.text((margin, y), line, fill=(75, 85, 99), font=font(size))
-        y += size * 1.5
+    y0 = top.height - margin // 2
+    draw.text((margin, y0), title, fill=INK, font=font(int(size * 1.9), 700))
+    draw.text((margin, y0 + size * 2.6), subtitle, fill=MUTED, font=font(int(size * 0.9)))
 
+    # Stat tiles, left half.
+    tx, ty = margin, y0 + size * 4.4
+    tile_w = (top.width / 2 - margin) / max(1, len(tiles))
+    for label, value in tiles:
+        draw.text((tx, ty), label.upper(), fill=FAINT, font=font(int(size * 0.62), 600))
+        draw.text((tx, ty + size * 1.1), value, fill=INK, font=font(int(size * 1.45), 700))
+        tx += tile_w
+
+    # Area chart, right half.
     if len(series) >= 2:
-        left, right = top.width // 2, top.width - margin
-        chart_top, chart_bottom = y0 + size * 0.6, top.height + band - margin - size * 2.2
-        draw.line([(left, chart_bottom), (right, chart_bottom)], fill=(230, 232, 236), width=2)
-        points = [
-            (left + x * (right - left), chart_bottom - y_ * (chart_bottom - chart_top))
-            for x, y_ in series
+        left, right = top.width / 2 + margin, top.width - margin
+        chart_top, chart_bottom = y0 + size * 1.2, out.height - margin - size * 3.0
+        pts = [
+            (left + x * (right - left), chart_bottom - y * (chart_bottom - chart_top))
+            for x, y in series
         ]
-        draw.line(points, fill=(47, 91, 234), width=max(3, size // 6), joint="curve")
-        r = max(4, size // 4)
-        for px, py in (points[0], points[-1]):
-            draw.ellipse((px - r, py - r, px + r, py + r), fill=(47, 91, 234))
+        area = Image.new("RGBA", out.size, (0, 0, 0, 0))
+        ImageDraw.Draw(area).polygon(
+            [(pts[0][0], chart_bottom), *pts, (pts[-1][0], chart_bottom)], fill=(*ACCENT, 28)
+        )
+        out.paste(area, (0, 0), area)
+        draw = ImageDraw.Draw(out)
+        draw.line((left, chart_bottom, right, chart_bottom), fill=LINE, width=2)
+        draw.line(pts, fill=ACCENT, width=max(3, size // 6), joint="curve")
+        r = max(5, size // 4)
+        face = font(int(size * 0.7), 600)
+        for (px, py), text, anchor in (
+            (pts[0], series_labels[0], "lb"),
+            (pts[-1], series_labels[1], "rb"),
+        ):
+            draw.ellipse(
+                (px - r, py - r, px + r, py + r), fill=ACCENT, outline=PAPER, width=max(2, r // 2)
+            )
+            if text:
+                draw.text((px, py - r * 1.8), text, fill=INK, font=face, anchor=anchor)
 
-    mark = _wordmark(round(size * 1.4))
-    out.paste(mark, (top.width - margin - mark.width, out.height - margin - mark.height), mark)
+    mark = _wordmark(round(size * 1.2))
+    out.paste(
+        mark, (top.width - margin - mark.width, out.height - margin - mark.height + size // 3), mark
+    )
     return out

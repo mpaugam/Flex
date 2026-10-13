@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { api } from "../api";
 import { useAuth } from "../auth";
-import { cmToLength, formatDay, formatDelta, kgToUnit, lengthToCm, lengthUnit } from "../format";
+import { cmToLength, formatWeight, formatDay, formatDelta, kgToUnit, lengthToCm, lengthUnit } from "../format";
 import { strings } from "../strings";
 import type { Entry, FramingHint, Measurement, Phase } from "../types";
 import { MEASUREMENTS, PHASES } from "../types";
@@ -70,9 +70,23 @@ function toneOf(metric: Metric, delta: number, phase: Phase | null): Tone {
 }
 
 /** The date of the current session, its phase and where it sits in the timeline. */
-export function HeroTitle({ entries, index }: { entries: Entry[]; index: number }) {
+export function HeroTitle({
+  entries,
+  index,
+  withMetrics = false,
+}: {
+  entries: Entry[];
+  index: number;
+  /** Focus mode hides the details card: weight and body fat move up here. */
+  withMetrics?: boolean;
+}) {
+  const { user } = useAuth();
   const entry = entries[index];
   const phase = phaseAt(entries, index);
+  const metrics = [
+    entry.weight_kg != null ? formatWeight(entry.weight_kg, user?.weight_unit ?? "kg") : null,
+    entry.body_fat_pct != null ? `${entry.body_fat_pct.toFixed(1)}% ${strings.measure.bodyFat}` : null,
+  ].filter(Boolean);
   return (
     <div className={styles.title}>
       <h1 className={`${styles.date} tabular`}>{formatDay(entry.taken_on)}</h1>
@@ -84,6 +98,9 @@ export function HeroTitle({ entries, index }: { entries: Entry[]; index: number 
           >
             {strings.phase[phase.phase]}
           </span>
+        )}
+        {withMetrics && metrics.length > 0 && (
+          <span className={`${styles.titleMetrics} tabular`}>{metrics.join(" · ")}</span>
         )}
         <span className={`${styles.session} tabular`}>{strings.viewer.session(index + 1, entries.length)}</span>
       </div>

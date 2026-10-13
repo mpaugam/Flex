@@ -282,3 +282,15 @@
   color: var(--text);
 }
 
+
+/* Focus mode: the browser's full screen shows the viewer alone. */
+.viewer[data-focus] {
+  min-height: 100dvh;
+  background: var(--bg);
+  overflow: auto;
+}
+
+.viewer[data-focus] .rail {
+  top: 0;
+  height: calc(100dvh - var(--space-4));
+}

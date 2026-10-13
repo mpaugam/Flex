@@ -57,13 +57,30 @@
   color: var(--accent);
 }
 
+/* The alignment status is a hint, not a headline: small, quiet, fully shown on hover. */
 .status {
   position: absolute;
-  bottom: 12px;
-  left: 12px;
-  max-width: calc(100% - 24px);
+  bottom: 10px;
+  left: 10px;
+  max-width: calc(100% - 20px);
+  height: 18px;
+  padding: 0 7px;
+  gap: 4px;
   overflow: hidden;
   text-overflow: ellipsis;
+  font-size: 10.5px;
+  font-weight: 500;
+  opacity: 0.8;
+  transition: opacity var(--motion);
+}
+
+.status:hover {
+  opacity: 1;
+}
+
+.status::before {
+  width: 5px;
+  height: 5px;
 }
 
 .tools {

@@ -19,6 +19,7 @@ There are two clients: a web app (desktop first) and a native Android app (`mobi
   - **Even colours**: white balance and exposure matched across all photos, from the wall behind you.
   - **Blur background**: the room blurred, the body sharp.
   - **Guides**: horizontal lines through head, shoulders, hips, knees and feet.
+  - **Focus mode**: full screen, photos only, with the date, weight and body fat.
 - Display only: your stored photos are never modified.
 
 **Alignment**
@@ -30,7 +31,7 @@ There are two clients: a web app (desktop first) and a native Android app (`mobi
 - **Compare** two sessions with a wipe, a blend or a difference view.
 - **Export**:
   - a before/after image;
-  - a contact sheet of any dates;
+  - a contact sheet of any dates, up to 120, as a grid or a long sheet;
   - a year in review;
   - a timelapse (MP4 or GIF, time per photo of your choice);
   - read-only share links with an expiry.

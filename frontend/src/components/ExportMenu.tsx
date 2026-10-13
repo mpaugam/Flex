@@ -14,7 +14,7 @@ interface Props {
   b: TimelineItem;
 }
 
-const SHEET_MAX = 36;
+const SHEET_MAX = 120;
 
 /** Export menu of the compare page: before/after image, timelapse, share link. */
 export default function ExportMenu({ slot, a, b, items }: Props & { items: TimelineItem[] }) {
@@ -117,6 +117,8 @@ function SheetDialog({
 }) {
   const [chosen, setChosen] = useState<Set<number>>(() => new Set(initial));
   const [sharing, setSharing] = useState(false);
+  // Auto: one row up to 6 photos, then balanced rows. A number makes a long sheet.
+  const [columns, setColumns] = useState(0);
   const ids = items.filter((i) => chosen.has(i.photo_id)).map((i) => i.photo_id);
   const valid = ids.length >= 2 && ids.length <= SHEET_MAX;
 
@@ -132,7 +134,7 @@ function SheetDialog({
   if (sharing) {
     return (
       <ShareDialog
-        body={{ kind: "compare", photo_ids: ids }}
+        body={{ kind: "compare", photo_ids: ids, columns: columns || null }}
         description={strings.share.whatSheet}
         initialLook={look}
         onClose={onClose}
@@ -170,13 +172,24 @@ function SheetDialog({
           </button>
         ))}
       </div>
+      <label className="field">
+        <span className="field-label">{strings.sheet.layout}</span>
+        <select className="input" value={columns} onChange={(e) => setColumns(Number(e.target.value))}>
+          <option value={0}>{strings.sheet.auto}</option>
+          {[2, 3, 4, 5, 6, 8].map((n) => (
+            <option key={n} value={n}>
+              {strings.sheet.columns(n)}
+            </option>
+          ))}
+        </select>
+      </label>
       {look.blur_face && <p className="field-hint">{strings.exportMenu.blurHint}</p>}
       <div className={styles.actions}>
         <button className="btn btn-ghost" onClick={onClose}>
           {strings.timelapse.close}
         </button>
         {valid ? (
-          <a className="btn btn-primary" href={api.sheetImageUrl(ids, look)} download>
+          <a className="btn btn-primary" href={api.sheetImageUrl(ids, look, columns || undefined)} download>
             {strings.sheet.download}
           </a>
         ) : (

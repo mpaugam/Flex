@@ -144,7 +144,11 @@ Pose detection is optional at runtime: if the model is missing or fails, store n
 - `GET /api/export` (ZIP of photos + CSV), `GET /api/health` (status and version), `GET /api/reminders/status` (due, last_entry_on, next_due_on)
 - Admin: list accounts, delete an account (with its files), open or close registration.
 - Every export below takes the **look**: `blur_face`, `blur_background`, `even_colours` (query parameters, or fields of the JSON body), off by default. The web app's export menu starts from the viewer's toggles.
-- `GET /api/export/compare.png?a=&b=`: before/after image; `GET /api/export/sheet.png?ids=`: contact sheet of 2 to 36 photos of one timeline (photo ids, rendered oldest first). Both are a "sheet": every photo the same size in the timeline's display frame, a caption band of the same height under each (date, weight), the same white margin on every side; one row up to 6 photos, then balanced rows, an incomplete last row centred.
+- `GET /api/export/compare.png?a=&b=`: before/after image; `GET /api/export/sheet.png?ids=`: contact sheet of 2 to 120 photos of one timeline (photo ids, rendered oldest first; `columns=` 1 to 12 makes a long sheet, else one row up to 6 photos, then balanced rows). Both are a "sheet", designed like the app:
+  - every photo the same size in the timeline's display frame, with rounded corners, and corners the photo doesn't cover filled with a soft neutral taken from its own tones;
+  - a caption band of the same height under each, in Inter (bundled, SIL OFL): the date in semibold, weight and body fat, and from the second photo on, the weight change since the first as a pill;
+  - the same white margin on every side, an incomplete last row centred;
+  - a footer with the slot, the number of sessions and the date range on the left, the Flex wordmark on the right.
 - `POST /api/export/timelapse` (slot, range, format gif or mp4, `seconds` per photo, default 0.5, and the look) as a background job, with a status endpoint and a cached result. Frames are rendered server side with Pillow by applying the same alignment matrix (use the inverse matrix with `Image.transform` AFFINE, output canvas = reference aspect at a fixed height such as 1080). MP4 needs ffmpeg in the backend image; it is written at 10 fps, each photo repeated to last its time. Every frame has the same caption band and the Flex wordmark at its bottom right (`app/assets/wordmark.png`).
 - Share links: `POST`, `GET` and `DELETE /api/shares` (create, list, revoke), and public read-only `GET /api/public/shares/{token}` plus its images (see Security and privacy).
 
@@ -163,7 +167,9 @@ Requested on 2026-10-12, for users who arrive with a photo history.
 Photos first: on a 16:9 desktop screen, the date, the four photos and the details card fit without scrolling. The photo size is computed from the space left once the card below is measured.
 
 **Home (viewer)**
-- **Title row:** the date (largest text), the phase chip, "Session n of N". On the right, "Compare this" and four icon toggles with tooltips: Ghost, Even colours, Blur background, Guides. Each toggle is remembered in the browser.
+- **Title row:** the date, the phase chip, "Session n of N". On the right, "Compare this" and icon toggles with tooltips: Ghost, Even colours, Blur background, Guides, and Focus mode. The display toggles are remembered in the browser.
+- **Focus mode:** the browser's full screen shows the viewer alone (no header, no details card), the photos as large as possible, and the weight and body fat in the title row. Escape leaves it.
+- **Status badge:** a small, quiet chip at the bottom left of a photo that needs a look or was adjusted by hand; nothing when the alignment is good.
 - **Photos:** one panel per slot present in the history, all the same size, each in its timeline's display frame.
   - On hover, a panel shows Replace and Adjust; an empty panel offers "Add photo" for the current session.
   - Under each panel, one grey line: the framing hint ("Framing matches the reference", or what differed), the full text on hover.
@@ -224,7 +230,7 @@ Sober, clean, modern. The photos are the content, the interface stays out of the
 - **Ghost** (viewer): the previous photo of each timeline at 35% over the current one. **Difference** (compare): the second photo with `mix-blend-mode: difference`.
 - **Reminder**: `usual_hour` from the capture times of the last photos (median, when most are within two hours of it).
 - **Import**: a photo without EXIF date takes the date written in its file or folder name.
-- **Year in review**: `GET /api/export/recap.png?year=&slot=` (first and last photo of the year, sessions, changes, weight curve, wordmark). Contact sheets can be shared (`photo_ids` on a compare share link).
+- **Year in review**: `GET /api/export/recap.png?year=&slot=`: the first and last photo of the year as a sheet, the title and date range, stat tiles (sessions, weight, body fat, waist changes), an area chart of the weight with its first and last values, and the wordmark. Contact sheets can be shared (`photo_ids` on a compare share link).
 - **Database snapshots**: daily SQLite online backup in `DATA_DIR/backups`, `BACKUP_KEEP` kept, listed for the admin. A deleted account's rows stay in the snapshots until they rotate out.
 - **Even colours** (`app/colour.py`): each photo's background colour is the median of the wall, above hip height, outside the person's box (the floor is left out: its share changes with the framing). `colour_stats` caches it per photo; `colour_gain` in the timeline gives per-channel gains towards one common target, the front reference's background, so all slots and sessions match. Gains are clamped to 0.5 to 2. The viewer applies them with an SVG colour matrix, exports with Pillow. Changing the measure bumps `COLOUR_RULES`, and the stored stats are recomputed at startup.
 - **Background blur** (`app/segmentation.py`): U^2-Net "human seg" (Apache 2.0, onnxruntime) on a crop around the person found by the pose model, about 0.5 s per photo. The viewer draws the sharp photo through the mask over a blurred copy (SVG mask and feGaussianBlur); exports compose with Pillow and compute a missing mask on the spot, or refuse rather than export an unblurred room. Never used for alignment.

@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
@@ -9,7 +16,16 @@ import type { Entry, Slot, Timeline, TimelineItem } from "../types";
 import { SLOTS } from "../types";
 import AdjustDialog from "./AdjustDialog";
 import Hero, { framingText, HeroTitle } from "./Hero";
-import { AlertIcon, BlurIcon, CheckIcon, ColumnsIcon, ContrastIcon, GhostIcon, GuidesIcon } from "./Icons";
+import {
+  AlertIcon,
+  BlurIcon,
+  FocusIcon,
+  CheckIcon,
+  ColumnsIcon,
+  ContrastIcon,
+  GhostIcon,
+  GuidesIcon,
+} from "./Icons";
 import Scrubber from "./Scrubber";
 import EyeIcon from "./EyeIcon";
 import Stage from "./Stage";
@@ -77,13 +93,21 @@ export default function Viewer() {
       return !v;
     });
   }
-  const [adjusting, setAdjusting] = useState<{ photoId: number; title: string } | null>(null);
+  const [adjusting, setAdjusting] = useState<{
+    photoId: number;
+    title: string;
+  } | null>(null);
   const [editing, setEditing] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [list, slots] = await Promise.all([api.entries(), api.timelineSlots()]);
-      const loaded = await Promise.all(slots.map((s) => api.timeline(s.slot, s.label)));
+      const [list, slots] = await Promise.all([
+        api.entries(),
+        api.timelineSlots(),
+      ]);
+      const loaded = await Promise.all(
+        slots.map((s) => api.timeline(s.slot, s.label)),
+      );
       const byKey: Record<string, Timeline> = {};
       loaded.forEach((t) => (byKey[columnKey(t.slot, t.label)] = t));
       setEntries(list);
@@ -146,16 +170,20 @@ export default function Viewer() {
   // scrubbing. Bonus columns only when bonus photos are shown; one per label.
   const columns = useMemo<Column[]>(() => {
     const keys = new Set(Object.keys(timelines));
-    const out: Column[] = SLOTS.filter((s) => s !== "bonus" && keys.has(s)).map((slot) => ({
-      key: slot,
-      slot,
-      title: strings.slots[slot],
-    }));
+    const out: Column[] = SLOTS.filter((s) => s !== "bonus" && keys.has(s)).map(
+      (slot) => ({
+        key: slot,
+        slot,
+        title: strings.slots[slot],
+      }),
+    );
     if (user?.show_bonus) {
       // The bonus label of the current entry first, then the others.
       const current = entry?.photos.find((p) => p.slot === "bonus");
       const bonusKeys = [...keys].filter((k) => k.startsWith("bonus:"));
-      const currentKey = current ? columnKey("bonus", current.bonus_label) : null;
+      const currentKey = current
+        ? columnKey("bonus", current.bonus_label)
+        : null;
       const key = currentKey ?? bonusKeys[0];
       if (key && timelines[key]) {
         out.push({
@@ -171,6 +199,25 @@ export default function Viewer() {
   // Same height for every stage, as large as the space allows: the width of the column, and
   // the first screen minus the details card below, so date, photos and trend fit together.
   const area = useRef<HTMLDivElement>(null);
+  // Focus mode: the browser's full screen on the viewer, photos only, with the date, weight
+  // and body fat kept in the title row. Escape leaves it (the browser handles that).
+  const root = useRef<HTMLDivElement>(null);
+  const [focus, setFocus] = useState(false);
+  useEffect(() => {
+    const sync = () =>
+      setFocus(
+        document.fullscreenElement === root.current && root.current != null,
+      );
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+  function toggleFocus() {
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else {
+      root.current?.requestFullscreen().catch(() => setFocus((v) => !v));
+    }
+  }
   const details = useRef<HTMLElement>(null);
   const [box, setBox] = useState({ width: 0, height: 0 });
   const detailsHeight = useRef(0);
@@ -183,13 +230,20 @@ export default function Viewer() {
       // the size of the card at rest is kept, and the page scrolls to the form.
       const card = details.current;
       const rect = element.getBoundingClientRect();
-      if (card && !card.dataset.editing) {
+      if (!card) {
+        detailsHeight.current = BOTTOM_MARGIN; // focus mode: no card under the photos
+      } else if (!card.dataset.editing) {
         // From the bottom of the photos to the bottom of the card, plus a bottom margin.
-        detailsHeight.current = card.getBoundingClientRect().bottom - rect.bottom + BOTTOM_MARGIN;
+        detailsHeight.current =
+          card.getBoundingClientRect().bottom - rect.bottom + BOTTOM_MARGIN;
       }
       setBox({
         width: element.clientWidth,
-        height: window.innerHeight - (rect.top + window.scrollY) - detailsHeight.current - 4,
+        height:
+          window.innerHeight -
+          (rect.top + window.scrollY) -
+          detailsHeight.current -
+          4,
       });
     };
     const observer = new ResizeObserver(measure);
@@ -212,7 +266,10 @@ export default function Viewer() {
   // A short window still gets usable photos (the page scrolls); the width always wins.
   const stageHeight = Math.max(
     0,
-    Math.min(Math.max(240, box.height - NOTE_H), (box.width - reserved - GAP * (columns.length - 1)) / totalAspect),
+    Math.min(
+      Math.max(240, box.height - NOTE_H),
+      (box.width - reserved - GAP * (columns.length - 1)) / totalAspect,
+    ),
   );
 
   // "Compare this": the first pick waits here; a second pick on another date opens Compare.
@@ -224,10 +281,14 @@ export default function Viewer() {
       return;
     }
     if (comparePick.id === entry.id) return;
-    const [a, b] = [comparePick, entry].sort((x, y) => x.taken_on.localeCompare(y.taken_on));
+    const [a, b] = [comparePick, entry].sort((x, y) =>
+      x.taken_on.localeCompare(y.taken_on),
+    );
     // The first panel with a photo on both dates.
     const both = columns.find((c) =>
-      [a.id, b.id].every((id) => timelines[c.key]?.items.some((i) => i.entry_id === id)),
+      [a.id, b.id].every((id) =>
+        timelines[c.key]?.items.some((i) => i.entry_id === id),
+      ),
     );
     const slot = (both ?? columns[0])?.slot ?? "front";
     setComparePick(null);
@@ -238,7 +299,11 @@ export default function Viewer() {
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement;
-      if (adjusting || target.closest("input, textarea, select, [role='slider']")) return;
+      if (
+        adjusting ||
+        target.closest("input, textarea, select, [role='slider']")
+      )
+        return;
       if (event.key === "ArrowUp") select(index + 1);
       else if (event.key === "ArrowDown") select(index - 1);
       else return;
@@ -269,7 +334,8 @@ export default function Viewer() {
 
   // Edit opens in the details card: keep the whole form in view.
   useEffect(() => {
-    if (editing) details.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (editing)
+      details.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [editing]);
 
   async function toggleBonus() {
@@ -278,7 +344,8 @@ export default function Viewer() {
   }
 
   if (error && !entries) return <p className={styles.message}>{error}</p>;
-  if (!entries) return <p className={styles.message}>{strings.viewer.loading}</p>;
+  if (!entries)
+    return <p className={styles.message}>{strings.viewer.loading}</p>;
   if (!entries.length) {
     return (
       <div className={styles.message}>
@@ -292,17 +359,53 @@ export default function Viewer() {
   }
 
   const toggles = [
-    { key: "ghost", on: ghost, flip: () => setGhost((v) => !v), Icon: GhostIcon, label: strings.viewer.ghost, hint: strings.viewer.ghostHint },
-    { key: "even", on: evenColours, flip: toggleEvenColours, Icon: ContrastIcon, label: strings.viewer.evenColours, hint: strings.viewer.evenColoursHint },
-    { key: "blur", on: blurBackground, flip: toggleBlur, Icon: BlurIcon, label: strings.viewer.blurBackground, hint: strings.viewer.blurBackgroundHint },
-    { key: "guides", on: showGuides, flip: () => setShowGuides((v) => !v), Icon: GuidesIcon, label: strings.nav.guides, hint: strings.viewer.guidesHint },
+    {
+      key: "ghost",
+      on: ghost,
+      flip: () => setGhost((v) => !v),
+      Icon: GhostIcon,
+      label: strings.viewer.ghost,
+      hint: strings.viewer.ghostHint,
+    },
+    {
+      key: "even",
+      on: evenColours,
+      flip: toggleEvenColours,
+      Icon: ContrastIcon,
+      label: strings.viewer.evenColours,
+      hint: strings.viewer.evenColoursHint,
+    },
+    {
+      key: "blur",
+      on: blurBackground,
+      flip: toggleBlur,
+      Icon: BlurIcon,
+      label: strings.viewer.blurBackground,
+      hint: strings.viewer.blurBackgroundHint,
+    },
+    {
+      key: "guides",
+      on: showGuides,
+      flip: () => setShowGuides((v) => !v),
+      Icon: GuidesIcon,
+      label: strings.nav.guides,
+      hint: strings.viewer.guidesHint,
+    },
+    {
+      key: "focus",
+      on: focus,
+      flip: toggleFocus,
+      Icon: FocusIcon,
+      label: strings.viewer.focus,
+      hint: strings.viewer.focusHint,
+    },
   ];
 
   return (
-    <div className={styles.viewer}>
+    <div ref={root} className={styles.viewer} data-focus={focus || undefined}>
       <div className={styles.main}>
         <div className={styles.titleRow}>
-          <HeroTitle entries={entries} index={index} />
+          <HeroTitle entries={entries} index={index} withMetrics={focus} />
           <div className={styles.tools}>
             {comparePick && (
               <span className={`chip ${styles.pick}`}>
@@ -353,9 +456,15 @@ export default function Viewer() {
         )}
         <div ref={area} className={styles.stages}>
           {columns.map((column, i) => {
-            const item = timelines[column.key]?.items.find((it) => it.entry_id === entry?.id);
+            const item = timelines[column.key]?.items.find(
+              (it) => it.entry_id === entry?.id,
+            );
             return (
-              <div key={column.key} className={styles.column} style={{ width: stageHeight * aspects[i] }}>
+              <div
+                key={column.key}
+                className={styles.column}
+                style={{ width: stageHeight * aspects[i] }}
+              >
                 <Stage
                   title={column.title}
                   timeline={timelines[column.key] ?? null}
@@ -367,14 +476,20 @@ export default function Viewer() {
                   evenColours={evenColours}
                   blurBackground={blurBackground}
                   onHide={column.slot === "bonus" ? toggleBonus : undefined}
-                  onAdjust={(photoId) => setAdjusting({ photoId, title: column.title })}
+                  onAdjust={(photoId) =>
+                    setAdjusting({ photoId, title: column.title })
+                  }
                   onUpload={async (file) => {
                     if (!entry) return;
                     try {
                       await api.putPhoto(entry.id, column.slot, file);
                       setError(null);
                     } catch (e) {
-                      setError(e instanceof ApiError ? e.message : strings.errors.generic);
+                      setError(
+                        e instanceof ApiError
+                          ? e.message
+                          : strings.errors.generic,
+                      );
                     }
                     await load();
                     window.dispatchEvent(new Event("flex:changed"));
@@ -400,12 +515,29 @@ export default function Viewer() {
           )}
         </div>
         {/* Below the photos: the session's numbers and the trend, in one card. */}
-        <section ref={details} className={`card ${styles.details}`} data-editing={editing || undefined}>
-          <Hero entries={entries} index={index} editing={editing} onEditing={setEditing} onChanged={load} />
-          {!editing && (
-            <TrendsCard entries={entries} index={index} unit={user?.weight_unit ?? "kg"} onSelect={select} />
-          )}
-        </section>
+        {!focus && (
+          <section
+            ref={details}
+            className={`card ${styles.details}`}
+            data-editing={editing || undefined}
+          >
+            <Hero
+              entries={entries}
+              index={index}
+              editing={editing}
+              onEditing={setEditing}
+              onChanged={load}
+            />
+            {!editing && (
+              <TrendsCard
+                entries={entries}
+                index={index}
+                unit={user?.weight_unit ?? "kg"}
+                onSelect={select}
+              />
+            )}
+          </section>
+        )}
       </div>
       <div className={styles.rail}>
         <Scrubber
@@ -432,8 +564,6 @@ export default function Viewer() {
   );
 }
 
-
-
 /** Under each photo: how its framing differs from the timeline's reference, if it does. */
 function FramingNote({ item }: { item: TimelineItem | undefined }) {
   if (!item) return <p className={styles.note} />;
@@ -451,7 +581,11 @@ function FramingNote({ item }: { item: TimelineItem | undefined }) {
   const text = item.framing.map(framingText).join(", ");
   const sentence = text.charAt(0).toUpperCase() + text.slice(1);
   return (
-    <p className={styles.note} data-tone="warn" title={`${strings.framing.title}: ${text}`}>
+    <p
+      className={styles.note}
+      data-tone="warn"
+      title={`${strings.framing.title}: ${text}`}
+    >
       <AlertIcon size={13} />
       <span>{sentence}</span>
     </p>
