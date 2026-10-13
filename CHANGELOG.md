@@ -6,6 +6,8 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-10-13
+
 ### Added
 - **Instagram cards**: a before/after card sized for a story (9:16) or a post (4:5), dark, with the change in big type, both aligned photos and the weight, body fat and waist changes. In the web export menu (`GET /api/export/social.png`).
 
@@ -141,7 +143,8 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 The first versions: accounts and single sign-on, uploads, pose detection and skeleton alignment, the alignment lab, viewer and timeline, adjust dialog and review queue, compare, exports (before/after, timelapse, face blur), share links, ZIP import with manual sorting, reminders, and deployment scripts.
 
-[Unreleased]: https://github.com/mpaugam/Flex/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/mpaugam/Flex/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/mpaugam/Flex/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/mpaugam/Flex/compare/v0.8.6...v0.9.0
 [0.8.6]: https://github.com/mpaugam/Flex/compare/v0.8.5...v0.8.6
 [0.8.5]: https://github.com/mpaugam/Flex/compare/v0.8.4...v0.8.5
