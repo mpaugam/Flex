@@ -27,7 +27,8 @@ The full product and technical spec is in `docs/SPEC.md`. Read the relevant sect
 - `docs/SPEC.md`: spec. `docker-compose.yml`: standalone stack (one named volume for `/data`).
 - `scripts/deploy.ps1` + `deploy/`: deployment into an existing compose stack on a Docker host. The host is in `deploy/deploy.local.json` (git ignored).
 - `mobile/`: Android app (Kotlin, Compose). Build with Android Studio's JDK: `JAVA_HOME=<Android Studio>/jbr ./gradlew assembleDebug`.
-- `docs/`: `SPEC.md` (product and technical spec), `MOBILE.md` (Android app), `TODO.md` (what is next).
+- `docs/`: `SPEC.md` (product and technical spec), `MOBILE.md` (Android app), `TODO.md` (what is next), `images/` (README screenshots, mannequin only).
+- `CHANGELOG.md`, `SECURITY.md`, `CONTRIBUTING.md`. `scripts/demo/`: synthetic mannequin series and seeding.
 - `.claude/agents/`: project agents (`flex-auditor`, `alignment-lab`, `ui-checker`, `ui-designer`, `flex-deployer`).
 
 ## Commands
@@ -36,7 +37,7 @@ Backend (from `backend/`, with the venv in `backend/.venv`):
 
 - Install: `pip install -r requirements.txt -r requirements-dev.txt`, then `python scripts/fetch_models.py` (pose and segmentation models, about 480 MB, checksum-verified, git ignored)
 - Tests: `pytest`
-- Lint: `ruff check . && ruff format --check .`
+- Lint: `ruff check . ../scripts && ruff format --check . ../scripts`
 - Run locally: `alembic upgrade head && uvicorn app.main:app --reload` (set `DATA_DIR=./data` in `backend/.env`)
 - New migration: `alembic revision --autogenerate -m "message"`, then review the file.
 - Alignment lab: `python -m app.align_check ../testdata/private/front --reference medoid --out ../lab_output/front` (overlays, residuals.csv, jumps.csv, contact sheet, flipbooks). `--self-test 3` measures the algorithm alone on synthetic re-shots. Change alignment code only with lab numbers before and after.
@@ -44,13 +45,18 @@ Backend (from `backend/`, with the venv in `backend/.venv`):
 
 Frontend (from `frontend/`):
 
-- Install: `npm ci`. Dev server: `npm run dev` (proxies `/api` to `localhost:8000`). Build: `npm run build`. Typecheck and lint: `npm run lint`.
+- Install: `npm ci`. Dev server: `npm run dev` (proxies `/api` to `localhost:8000`). Build: `npm run build`. Typecheck: `npm run lint`. Unit tests: `npm test` (vitest).
+- End-to-end: `npx playwright test` (`e2e/`). It starts its own backend (`backend/scripts/e2e_server.py`: fresh data, no pose model, mannequin fixtures) and Vite, on ports 8000 and 5173, so stop local servers first.
 
-Full stack: `docker compose up --build`, then open http://localhost:8080.
+Demo data without real photos: `python scripts/demo/mannequin.py <dir>` (synthetic mannequin series, detected by the real pose model), then `python scripts/demo/seed.py <dir>` into a running server. README screenshots (`docs/images/`) come from it.
+
+Full stack: `docker compose up -d --build` (without `--build`, compose pulls the published images), then open http://localhost:8080.
+
+Releasing: bump the version (below), move **Unreleased** in `CHANGELOG.md` to it, commit, and push a `vX.Y.Z` tag: `.github/workflows/release.yml` publishes the images to GitHub Container Registry and the GitHub release with the APK.
 
 ## Deploying
 
-- Bump the version identically in `backend/app/__init__.py`, `backend/pyproject.toml` and `frontend/package.json`.
+- Bump the version identically in `backend/app/__init__.py`, `backend/pyproject.toml`, `frontend/package.json` and `mobile/app/build.gradle.kts` (`versionName`, and `versionCode` + 1). Every user-visible change gets a line in `CHANGELOG.md`.
 - `.\scripts\deploy.ps1 -Stage` builds, copies and loads the images on the host (no sudo). Starting them needs `sudo docker compose up -d flex-backend flex` on the host, which **the user types**: never ask for, store or use the sudo password, never add sudoers rules. `-List` and `-Rollback <version>` exist.
 - Before staging, smoke-test the backend image locally (`docker run` it with `DATA_DIR=/tmp/data`, then `/api/health`) and, after a migration, run `alembic upgrade head` on a copy of the production database inside a throwaway container on the host.
 - After the user starts it, check `/api/health` reports the new version. A change of `ALIGNMENT_RULES` refits every cached status at startup; a change of `COLOUR_RULES` recomputes the colour stats.

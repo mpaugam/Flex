@@ -35,6 +35,7 @@ fun LoginScreen(container: AppContainer, onSignedIn: () -> Unit) {
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     Column(
@@ -79,6 +80,7 @@ fun LoginScreen(container: AppContainer, onSignedIn: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
         )
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        notice?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         Button(
             enabled = !busy && server.startsWith("http") && username.isNotBlank() && password.isNotEmpty(),
             onClick = {
@@ -103,5 +105,26 @@ fun LoginScreen(container: AppContainer, onSignedIn: () -> Unit) {
             },
             modifier = Modifier.fillMaxWidth(),
         ) { Text(if (busy) "Signing in…" else "Sign in") }
+        androidx.compose.material3.TextButton(
+            enabled = !busy && server.startsWith("http"),
+            onClick = {
+                error = null
+                scope.launch {
+                    notice = try {
+                        container.prefs.serverUrl = server
+                        if (!container.api.authConfig().password_reset_email) {
+                            "This server cannot send email: ask your administrator for a reset link."
+                        } else if (username.isBlank()) {
+                            "Type your username or email above, then tap again."
+                        } else {
+                            container.api.forgotPassword(mapOf("login" to username.trim()))
+                            "If the account has an email address, a reset link is on its way."
+                        }
+                    } catch (e: Exception) {
+                        "Cannot reach the server: ${e.message ?: e.javaClass.simpleName}"
+                    }
+                }
+            },
+        ) { Text("Forgot your password?") }
     }
 }

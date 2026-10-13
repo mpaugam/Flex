@@ -33,7 +33,9 @@ Cleartext is allowed by the manifest so that home addresses work. The app's chec
 
 - `POST /api/auth/login` with `{"username", "password", "return_token": true}` returns the JWT, sent as `Authorization: Bearer` afterwards.
 - The token is encrypted with an AES key that never leaves the Android Keystore. App data is excluded from cloud backups and device transfers (`res/xml/data_extraction_rules.xml`), so it is set again on a new phone. The password is never stored.
-- A 401 (expired token, password changed, "sign out everywhere") clears the token and returns to the sign-in screen.
+- Sessions slide: when the server sends a fresh token (`X-Flex-Token`, once the current one has used half its lifetime), the app stores it. Background syncs keep it fresh, so a phone in use never has to sign in again.
+- A 401 (token unused for `SESSION_DAYS`, password changed, "sign out everywhere", account deleted) clears the token and returns to the sign-in screen.
+- "Forgot your password?" on the sign-in screen asks the server for a reset link by email when it can send one, else says to ask the administrator.
 
 ## Screens
 
@@ -64,6 +66,8 @@ Cleartext is allowed by the manifest so that home addresses work. The app's chec
 - Server and version, account, app version.
 - Health Connect import.
 - The gallery copy switch, with a note about cloud photo backups.
+- **Backup:** "Save a backup…" downloads the backup ZIP (every photo and all the data) into a file picked with the system picker: the phone, or a cloud drive such as Google Drive, without Flex talking to it. "Restore…" sends such a ZIP back to the server and follows the restore.
+- Delete the account, confirmed with the password.
 
 ## Background work
 
@@ -80,7 +84,7 @@ Cleartext is allowed by the manifest so that home addresses work. The app's chec
 
 ## Next
 
-- Release signing and a versioned APK, possibly served by the Flex server for updates.
+- Release signing: the release workflow signs the APK when the signing secrets exist (see `mobile/README.md`); until then releases carry a debug build. Possibly an update check against the server.
 - Framing hints right after an upload, once detection has run.
 - An offline queue for uploads made without network.
 - A home-screen widget (last photo, days since).

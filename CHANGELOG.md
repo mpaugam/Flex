@@ -1,0 +1,145 @@
+# Changelog
+
+Every release of Flex: the server (web app and API, one Docker image each) and the Android app share one version number. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Until 1.0, a minor version may change the API or need a migration (run automatically at start).
+
+To upgrade, pull the new images and restart: `docker compose pull && docker compose up -d`. A backup first never hurts (**Settings → Your data → Download**).
+
+## [Unreleased]
+
+## [0.9.0] - 2026-10-13
+
+### Added
+- **Backup and restore.** The data export is now a full backup: every photo, the entries, and the joints, references and manual adjustments of every photo (`flex-backup.json`). **Settings → Restore a backup** rebuilds an account from it, on the same server or another one, without running the pose model again. Restoring merges: existing entries and photos are kept, only what is missing is added, and restoring twice changes nothing.
+- **Android: save a backup anywhere** with the system file picker, Google Drive and other cloud drives included, and restore one.
+- **Forgotten password.** With email set up (`SMTP_*` settings), "Forgot your password?" sends a reset link that works once, for an hour. Without email, the admin creates the same link from the admin page and hands it over.
+- **Email** in Settings (optional), used only for reset links and reminders.
+- **Photo reminders by email**, one per due period, in the morning.
+- **Calendar**: the photo reminder as a recurring event, added to Google Calendar in one click, or as an `.ics` file for any calendar app.
+- **Delete your own account**, confirmed with your password (web and Android). When the admin leaves, the oldest account becomes admin.
+- **Play** on the home screen (or Space): goes through every session, oldest first, at three speeds.
+- **Focus mode** shows the trend chart across the whole width under the photos.
+- Android: "Forgot your password?" on the sign-in screen.
+- Published Docker images on GitHub Container Registry (amd64 and arm64): `docker compose up -d` no longer needs a build. `FLEX_VERSION` pins a release.
+- Releases on GitHub with these notes and the Android APK.
+- A synthetic mannequin photo series (`scripts/demo`), for demos, screenshots and tests. README screenshots.
+- `SECURITY.md`, `CONTRIBUTING.md`, this changelog.
+- Tests: frontend unit tests (vitest), end-to-end tests of the main flows in a real browser (Playwright), and the Android build and lint, all in CI. The Docker job now starts the stack and checks it answers.
+
+### Changed
+- **Sessions renew themselves while in use** (web and Android): a phone or browser you use never has to sign in again. One left unused for `SESSION_DAYS` (30 days by default) does.
+- Content Security Policy: `media-src` and `object-src` set; `Cross-Origin-Opener-Policy: same-origin`.
+- The server logs a warning when `SECRET_KEY` is shorter than 32 characters.
+
+### Fixed
+- Arrow keys now move through sessions even right after clicking a toolbar button.
+
+### Migration
+- Adds `email`, `email_reminders` and `reminder_emailed_on` to users. Automatic at start.
+
+## [0.8.6] - 2026-10-13
+
+### Added
+- Long contact sheets: up to 120 photos, as a grid or with a chosen number of photos per row; also for share links.
+- Focus mode on the home screen: full screen, photos only, with the date, weight and body fat.
+
+### Changed
+- Exports redesigned like the app: Inter typeface, rounded photos, captions with date, weight, body fat and a change pill, a footer with the range and the wordmark. Uncovered corners take a neutral tone from the photo itself.
+- Year in review with stat tiles and a weight chart.
+- Smaller date and a quieter alignment badge on the home screen.
+
+### Fixed
+- No light halo around the body with background blur in exports and videos.
+
+## [0.8.5] - 2026-10-13
+
+### Changed
+- Documentation rewritten and checked against the code.
+
+### Fixed
+- Android: the session token is encrypted with the Keystore and excluded from backups and transfers; background work only runs over an encrypted path; Health Connect skips invalid readings; a retried upload never creates a second session.
+- A person mask written for a photo deleted meanwhile is removed. Public contact sheets are cached.
+- `.gitignore` no longer hides the Android `data` package.
+
+## [0.8.4] - 2026-10-13
+
+### Added
+- **Background blur** in the viewer and in exports (U²-Net human segmentation, run locally).
+- Exports and share links use the viewer's look: face blur, background blur, even colours.
+- Android: each shot is also saved to `Pictures/Flex/<date>/` before the upload.
+
+### Changed
+- Photos-first home screen: the numbers and trends sit under the photos.
+- Even colours match all slots of a session, from the wall behind you.
+
+## [0.8.3] - 2026-10-13
+
+### Added
+- **Even colours**: white balance and exposure matched across photos, from the background.
+- Active phase shown beside the date.
+
+### Migration
+- Adds the photo colour statistics.
+
+## [0.8.2] - 2026-10-13
+
+### Changed
+- Redesign as a 2026 health app: metric tiles, trends always visible, framing notes under the photos.
+- Android: avatar menu, square camera button, top bars with a back arrow, generic silhouette for a first session.
+
+## [0.8.1] - 2026-10-13
+
+### Added
+- Android app, first version: timeline, camera with a ghost of the reference and a level, compare, weight and measurements, reminders, Health Connect import.
+
+### Changed
+- Design pass on the web app.
+
+## [0.8.0] - 2026-10-12
+
+### Added
+- Tape measurements (waist, chest, arm, thigh) and training phases (bulk, cut, maintain, recovery).
+- Framing hints: farther or closer, tilted, off-centre, head or feet at the edge.
+- Ghost of the previous photo, difference view in Compare, year in review.
+- Daily database snapshots (`BACKUP_KEEP`), listed on the admin page.
+- Import: dates read from file names when photos have no EXIF date.
+
+### Migration
+- Adds the measurements and the phase to entries.
+
+## [0.7.1] - 2026-10-12
+
+### Fixed
+- The backend did not start from a Windows checkout (CRLF line ends in its entrypoint).
+
+## [0.7.0] - 2026-10-12
+
+### Added
+- Contact sheets; timelapses with a chosen time per photo and the wordmark.
+
+### Changed
+- Even margins on exported sheets.
+
+## [0.6.0] - 2026-10-12
+
+### Added
+- "Compare this" from the home screen; hide or show the Extra photos.
+
+### Fixed
+- Security fixes from the first audit.
+
+## [0.5.0] and earlier - 2026-10-12
+
+The first versions: accounts and single sign-on, uploads, pose detection and skeleton alignment, the alignment lab, viewer and timeline, adjust dialog and review queue, compare, exports (before/after, timelapse, face blur), share links, ZIP import with manual sorting, reminders, and deployment scripts.
+
+[Unreleased]: https://github.com/mpaugam/Flex/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/mpaugam/Flex/compare/v0.8.6...v0.9.0
+[0.8.6]: https://github.com/mpaugam/Flex/compare/v0.8.5...v0.8.6
+[0.8.5]: https://github.com/mpaugam/Flex/compare/v0.8.4...v0.8.5
+[0.8.4]: https://github.com/mpaugam/Flex/compare/v0.8.3...v0.8.4
+[0.8.3]: https://github.com/mpaugam/Flex/compare/v0.8.2...v0.8.3
+[0.8.2]: https://github.com/mpaugam/Flex/compare/v0.8.1...v0.8.2
+[0.8.1]: https://github.com/mpaugam/Flex/compare/v0.8.0...v0.8.1
+[0.8.0]: https://github.com/mpaugam/Flex/compare/v0.7.1...v0.8.0
+[0.7.1]: https://github.com/mpaugam/Flex/compare/v0.7.0...v0.7.1
+[0.7.0]: https://github.com/mpaugam/Flex/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/mpaugam/Flex/releases/tag/v0.6.0

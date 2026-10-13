@@ -1,18 +1,21 @@
 # TODO
 
-What is next, most useful first. What is done is described in the README and in `docs/SPEC.md`.
+What is next, most useful first. What is done is described in the README, `docs/SPEC.md` and `CHANGELOG.md`.
 
-## Now
+## Before 1.0
 
 1. **Try the Android app on a real phone.** It builds and its logic is reviewed, but no session has been shot with it yet. Check:
-   - sign-in;
+   - sign-in, and that the session renews (no sign-in again after a month of use);
    - the camera, ghost and level;
    - the four shots and the upload;
    - the gallery copy;
    - the Health Connect import;
-   - the reminders.
-2. **Android release:** a signing key (in `mobile/keystore.properties`, git ignored), `assembleRelease`, and a version number shown in Settings. Possibly an update check against the server.
-3. **Android: framing hints right after an upload.** Poll the timeline until detection has run, then show the hints of each new photo.
+   - the reminders;
+   - backup to Google Drive and restore.
+2. **Android release signing.** Create the release keystore, keep it safe (updates need the same key), and add its four secrets to the repository (see `mobile/README.md`), so releases carry a signed APK instead of a debug build. Then a version check against the server, so the app can say when an update is out.
+3. **Try the email setup on a real mail provider**: reset link and reminder delivered, not in spam (SPF and DKIM of the sender domain are the operator's).
+4. **Make the repository public**: last look at the history and the README, enable private vulnerability reporting (`SECURITY.md`), check the first release workflow run (images on GitHub Container Registry set to public, APK attached).
+5. **Android: framing hints right after an upload.** Poll the timeline until detection has run, then show the hints of each new photo.
 
 ## Later
 
@@ -21,6 +24,7 @@ What is next, most useful first. What is done is described in the README and in 
 - Expose share links outside the home network, for example with a tunnel. They are off by default (`SHARE_LINKS_ENABLED`).
 - Real-world measurements from the optional height: only if a reliable calibration exists.
 - Scene registration as a cross-check of the alignment (see the SPEC roadmap).
+- Translations: every UI string is already in `frontend/src/strings.ts`.
 
 ## Decided against
 
@@ -28,3 +32,4 @@ What is next, most useful first. What is done is described in the README and in 
 - **Automatic slot guessing at import.** The user sorts every photo.
 - **Perspective correction.** It would distort the body; the framing check tells the user what to change instead.
 - **A phone layout or PWA for the web app.** The Android app covers the phone.
+- **Google Drive inside Flex** (OAuth, API keys). Backups reach Google Drive through Android's file picker, and whole-server copies through rclone, so Flex never talks to a third party.

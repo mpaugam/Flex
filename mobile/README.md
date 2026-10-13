@@ -15,6 +15,12 @@ cd mobile
 
 For a signed release, create `mobile/keystore.properties` (git ignored) with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`. Never commit it or the keystore.
 
+Every GitHub release also carries the APK. It is signed with the release key when the repository has these secrets, else it is a debug build:
+- `ANDROID_KEYSTORE_BASE64`: the keystore file, base64 encoded (`base64 -w0 release.jks`);
+- `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+
+Keep the keystore safe: Android only installs updates signed with the same key.
+
 ## First launch
 
 1. Install Tailscale on the phone and join the tailnet of the server. At home on the same Wi-Fi, this is optional.
@@ -24,6 +30,7 @@ For a signed release, create `mobile/keystore.properties` (git ignored) with `st
    - `https://<host>.<tailnet>.ts.net` if you use `tailscale serve`.
 3. Sign in with your Flex account. The app keeps an encrypted session token, never the password.
 4. Optional: **Settings → Import from Health Connect** to fill weight and body fat from your scale. After that, the sync runs on its own.
+5. Optional: **Settings → Save a backup…** keeps every photo and all your data in one ZIP, on the phone or in a cloud drive such as Google Drive.
 
 ## Privacy notes
 

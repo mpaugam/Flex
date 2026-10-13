@@ -6,7 +6,11 @@ Each session holds up to four photos (front, back, side and one extra pose), wit
 
 There are two clients: a web app (desktop first) and a native Android app (`mobile/`) that reaches your server over Tailscale.
 
-> **Status: beta.** Used daily on real photo histories. Expect rough edges, especially in the Android app.
+> **Status: beta.** Used daily on real photo histories. Expect rough edges, especially in the Android app. What changed in each version: [CHANGELOG.md](CHANGELOG.md).
+
+![The home screen: a session's front, back and side photos, aligned, with weight, body fat and the trend](docs/images/home.png)
+
+<sub>Screenshots show a synthetic mannequin (`scripts/demo`), not a real person.</sub>
 
 ## Features
 
@@ -19,8 +23,13 @@ There are two clients: a web app (desktop first) and a native Android app (`mobi
   - **Even colours**: white balance and exposure matched across all photos, from the wall behind you.
   - **Blur background**: the room blurred, the body sharp.
   - **Guides**: horizontal lines through head, shoulders, hips, knees and feet.
-  - **Focus mode**: full screen, photos only, with the date, weight and body fat.
+  - **Focus mode**: full screen, photos only, with the date, weight, body fat and the trend across the bottom.
+- **Play** (or Space) goes through every session, oldest first.
 - Display only: your stored photos are never modified.
+
+| Focus mode | Compare |
+|---|---|
+| ![Focus mode: the photos, large, and the trend across the bottom](docs/images/focus.png) | ![Compare: a wipe between the first and the last session](docs/images/compare.png) |
 
 **Alignment**
 - A quality status per photo (aligned, check, adjusted by hand) and a **review page** for the ones that need a look.
@@ -37,18 +46,22 @@ There are two clients: a web app (desktop first) and a native Android app (`mobi
   - read-only share links with an expiry.
 - Each export can use face blur, background blur and even colours.
 
+<img src="docs/images/before-after.png" alt="A before/after export: the first and last session side by side, with dates, weight, body fat and the change" width="560">
+
 **Data**
 - **Import a ZIP** of an existing photo history. You sort each photo yourself (Front, Back, Side, Extra), and photos of the same day become one session. Dates come from EXIF, else from the file name.
-- **Export all your data** as a ZIP of photos plus a CSV.
-- Photo reminders, kg or lb (cm or in), light and dark themes, optional single sign-on (OIDC).
-- An admin page: accounts, registration, database snapshots.
+- **Back up and restore**: one ZIP holds every photo and all your data (joints, references and adjustments included), and restores on this server or another. From the Android app, save it straight to a cloud drive such as Google Drive.
+- **Photo reminders**: in the app, by email, or as a recurring event in Google Calendar or any calendar app.
+- kg or lb (cm or in), light and dark themes, optional single sign-on (OIDC).
+- **Accounts**: sessions that renew while you use them, a forgotten password by email (or a link from the admin), and deleting your own account.
+- An admin page: accounts, reset links, registration, database snapshots.
 
 **Android app**
 - A camera with your reference photo as a ghost (or a generic silhouette for your first session), a level and a timer.
 - The four shots, then one upload.
 - Timeline, compare, and weight and measurements.
 - Weight and body fat imported from **Health Connect** (smart scales, Google Health).
-- Local reminders.
+- Local reminders, backup to a cloud drive.
 
 See [`mobile/README.md`](mobile/README.md).
 
@@ -63,16 +76,19 @@ See [`mobile/README.md`](mobile/README.md).
 
 ## Quick start
 
-Requirements: Docker with the compose plugin, and about 2 GB of disk for the images (the backend image is about 1.6 GB, models included).
+Requirements: Docker with the compose plugin, and about 2 GB of disk for the images (the backend image is about 1.6 GB, models included). The images are published for amd64 and arm64 (a Raspberry Pi 5 works).
 
 ```sh
 git clone https://github.com/mpaugam/Flex.git flex
 cd flex
 cp .env.example .env   # optional, every setting has a default
-docker compose up -d --build
+docker compose up -d
 ```
 
 Open http://localhost:8080. **The first account you create becomes the administrator.** The admin can close registration afterwards.
+
+- `docker compose up -d --build` builds the images from your checkout instead of pulling them.
+- **Upgrading:** `docker compose pull && docker compose up -d`. Migrations run at start. `FLEX_VERSION` in `.env` pins a release; read the [changelog](CHANGELOG.md) first.
 
 Already have progress photos? Use **Add entry → Import a ZIP**.
 
@@ -87,7 +103,7 @@ All settings are environment variables, read from `.env` next to `docker-compose
 | `FLEX_TRUSTED_PROXY` | `127.0.0.1/32` | Address or network of your reverse proxy. The client address it forwards is used for rate limiting; anyone else's forwarded address is ignored. |
 | `SECRET_KEY` | generated | Signs session tokens. If empty, a random key is created once and kept in the data volume. |
 | `COOKIE_SECURE` | `false` | Set to `true` when served over HTTPS. |
-| `SESSION_DAYS` | `30` | Session lifetime. |
+| `SESSION_DAYS` | `30` | Session lifetime. Sessions in use renew themselves, so only a device left unused that long signs out. |
 | `ALLOW_REGISTRATION` | `true` | Default for "registration open". The first account can always register. Once the admin changes it in the app, the app setting wins. |
 | `MAX_UPLOAD_MB` | `25` | Maximum size of one photo. The web server also caps a whole upload at 128 MB, enough for four photos at this limit. |
 | `MAX_IMPORT_MB` | `2048` | Maximum size of a ZIP archive. The web server caps imports at 2100 MB, so higher values have no effect without changing `frontend/templates/default.conf.template`. |
@@ -95,7 +111,9 @@ All settings are environment variables, read from `.env` next to `docker-compose
 | `SHARE_LINKS_ENABLED` | `false` | Allow read-only public share links with an expiry. |
 | `BACKUP_KEEP` | `7` | Daily database snapshots kept in the data folder (`backups/`). `0` turns them off. |
 | `FLEX_THREADS` | CPU quota | Threads used by the models. By default, the container's CPU limit (`cpus:`), else every core. |
-| `PUBLIC_URL` | | Public URL of the app, needed for single sign-on redirects. |
+| `FLEX_VERSION` | `latest` | Release of the images to run, for example `0.9.0`. |
+| `PUBLIC_URL` | | Public URL of the app, for links in emails and single sign-on redirects. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | `587`, `starttls` | Optional email, for password reset links and photo reminders. On when `SMTP_HOST`, `SMTP_FROM` and `PUBLIC_URL` are set. Your own mail server or provider; nothing else is ever sent. |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | | Optional OpenID Connect login, enabled only when all three are set. Redirect URI: `<PUBLIC_URL>/api/auth/oidc/callback`. |
 | `OIDC_SCOPES` | `openid profile` | Scopes requested from the OIDC provider. |
 
@@ -129,7 +147,9 @@ Alignment fixes position, scale and tilt, but it can't fix a change of perspecti
 
 ## Backup and restore
 
-All data (database and photos) lives in `/data` in the backend container: the `flex-data` volume with the default compose file.
+**Your own data, any time:** **Settings → Your data → Download** gives one ZIP with every photo at full size, a CSV of your sessions, and everything Flex needs to restore them (`flex-backup.json`: joints, references, adjustments). **Restore a backup** in the same place puts it back, on this server or another; existing sessions are kept and only what is missing is added. The Android app saves the same ZIP wherever the file picker reaches, Google Drive included.
+
+**The whole server:** all data (database and photos) lives in `/data` in the backend container: the `flex-data` volume with the default compose file.
 
 - **Snapshots.** Every day Flex writes a consistent snapshot of the database in `/data/backups/` and keeps the last `BACKUP_KEEP`. A plain copy of the data folder, even while the app runs, therefore always holds a good database. Copying that folder somewhere else is up to you.
 - **Full copy, app stopped:**
@@ -140,7 +160,7 @@ All data (database and photos) lives in `/data` in the backend container: the `f
   ```
   The volume is named `<project>_flex-data`, where the project is the folder name by default (`docker volume ls`).
 - **Restore.** Stop the stack, extract the archive into an empty volume with `tar xzf`, then start again.
-- **Per user.** Each user can download a ZIP of their photos and a CSV of their sessions from **Settings → Your data**.
+- **Off-site copies.** A scheduled copy of the data folder to another disk or a cloud drive keeps you safe from a dead disk. For example with [rclone](https://rclone.org) (Google Drive, S3, and many more), run daily by cron on the host: `rclone sync /path/to/flex-data remote:flex-backup`. Use the snapshot in `backups/` if the copy runs while the app writes.
 - **Deleted accounts.** Deleting an account removes its photos at once. Its rows remain in the database snapshots until they rotate out, after `BACKUP_KEEP` days.
 
 ## Limits
@@ -167,7 +187,14 @@ DATA_DIR=./data alembic upgrade head && DATA_DIR=./data uvicorn app.main:app --r
 cd frontend
 npm ci
 npm run dev
+npm test                  # unit tests
+npx playwright test       # end-to-end tests, start their own servers
+
+# Demo data: a synthetic mannequin, 12 sessions, into the running server (account demo)
+python scripts/demo/mannequin.py demo && python scripts/demo/seed.py demo
 ```
+
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Security issues: [SECURITY.md](SECURITY.md).
 
 ### Alignment lab
 

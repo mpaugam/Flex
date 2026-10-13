@@ -79,3 +79,8 @@ desktop.ini
 
 # --- Deployment target (host names stay out of the public repo) ---
 deploy/deploy.local.json
+
+# --- Test output ---
+frontend/e2e/.fixtures/
+frontend/test-results/
+frontend/playwright-report/

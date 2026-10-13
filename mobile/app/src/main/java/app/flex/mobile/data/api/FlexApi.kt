@@ -22,6 +22,25 @@ interface FlexApi {
     @GET("api/auth/me")
     suspend fun me(): User
 
+    @GET("api/auth/config")
+    suspend fun authConfig(): AuthConfig
+
+    /** Emails a reset link when the account has an email and the server can send mail. */
+    @POST("api/auth/forgot")
+    suspend fun forgotPassword(@Body body: Map<String, String>): Any
+
+    /** Deletes the account; {"password": ...}. */
+    @POST("api/auth/me/delete")
+    suspend fun deleteMe(@Body body: Map<String, String>): retrofit2.Response<Unit>
+
+    /** Restore a backup ZIP (the data export); runs in the background on the server. */
+    @Multipart
+    @POST("api/imports/restore")
+    suspend fun startRestore(@Part file: MultipartBody.Part): RestoreJob
+
+    @GET("api/imports/restore/{id}")
+    suspend fun restoreJob(@Path("id") id: String): RestoreJob
+
     @GET("api/timeline/slots")
     suspend fun timelineSlots(): List<TimelineSlot>
 
@@ -57,6 +76,20 @@ interface FlexApi {
 
 data class Health(val status: String, val version: String)
 
+data class AuthConfig(val registration_open: Boolean, val password_reset_email: Boolean = false)
+
+data class RestoreJob(
+    val id: String,
+    val state: String,
+    val total: Int,
+    val done: Int,
+    val created_entries: Int,
+    val updated_entries: Int,
+    val photos: Int,
+    val skipped: List<String>,
+    val error: String?,
+)
+
 data class LoginRequest(val username: String, val password: String, val return_token: Boolean = true)
 
 data class Session(val user: User, val access_token: String?)
@@ -66,6 +99,7 @@ data class User(
     val username: String,
     val weight_unit: String,
     val show_bonus: Boolean,
+    val has_password: Boolean = true,
 )
 
 data class TimelineSlot(val slot: String, val label: String?, val count: Int)

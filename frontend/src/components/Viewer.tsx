@@ -335,12 +335,13 @@ export default function Viewer() {
       const target = event.target as HTMLElement;
       if (
         adjusting ||
-        target.closest("input, textarea, select, button, [role='slider']")
+        target.closest("input, textarea, select, [role='slider']")
       )
         return;
       if (event.key === "ArrowUp") select(index + 1);
       else if (event.key === "ArrowDown") select(index - 1);
-      else if (event.key === " ") togglePlay();
+      // Space on a focused button presses that button instead.
+      else if (event.key === " " && !target.closest("button, a")) togglePlay();
       else return;
       event.preventDefault();
     }

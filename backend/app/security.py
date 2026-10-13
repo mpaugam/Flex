@@ -1,6 +1,7 @@
 """Password hashing, JWT sessions and the instance secret key."""
 
 import hashlib
+import logging
 import os
 import secrets
 from datetime import UTC, datetime, timedelta
@@ -41,6 +42,10 @@ def get_secret_key() -> str:
     """SECRET_KEY from the environment, else a key generated once and kept in the data volume."""
     settings = get_settings()
     if settings.secret_key:
+        if len(settings.secret_key) < 32:
+            logging.getLogger(__name__).warning(
+                "SECRET_KEY is shorter than 32 characters: use a longer random value"
+            )
         return settings.secret_key
     path = settings.data_dir / "secret_key"
     if path.exists():

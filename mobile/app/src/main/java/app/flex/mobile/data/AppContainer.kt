@@ -38,6 +38,11 @@ class AppContainer(context: Context) {
             prefs.token = null
             signedOut.value = true
         }
+        // Sliding session: past half its lifetime, the server sends a fresh token with any
+        // answer. Background syncs keep it fresh too, so a phone in use never signs out.
+        response.header("X-Flex-Token")?.let { fresh ->
+            if (token != null && prefs.token == token) prefs.token = fresh
+        }
         response
     }
 

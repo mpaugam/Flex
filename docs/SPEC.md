@@ -24,15 +24,19 @@ The most important feature of Flex is that photos of the same slot line up preci
 
 - **Backend:** Python, FastAPI, SQLAlchemy 2, SQLite (single file in the data volume). Schema managed with Alembic from the start (`render_as_batch` for SQLite). `alembic upgrade head` runs automatically at container start, and `create_all` is not used.
 - **Frontend:** React + Vite, served by nginx, which also proxies `/api` to the backend (same origin, so cookies work).
-- **Auth:** local accounts (username + password, argon2), session in an httpOnly SameSite=Lax cookie (JWT) for the web app. The same JWT is also accepted as an `Authorization: Bearer` token (the login endpoint can return it on request), so the future native app can authenticate without backend changes. Optional OIDC login (authlib), enabled only if `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` are set.
-- The first registered account becomes admin. The admin has a small admin screen to open or close registration (`ALLOW_REGISTRATION` is only the default, the DB setting wins once set) and to delete accounts.
+- **Auth:** local accounts (username + password, argon2), session in an httpOnly SameSite=Lax cookie (JWT) for the web app. The same JWT is also accepted as an `Authorization: Bearer` token (the login endpoint can return it on request), so the native app authenticates the same way. Optional OIDC login (authlib), enabled only if `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` are set.
+- **Sessions slide** (`app/session_refresh.py`): a successful authenticated request whose token has used up half of `SESSION_DAYS` gets a new one, as a new cookie for the web app or in the `X-Flex-Token` header (with `X-Flex-Token-Expires`) for Bearer clients, which store it. A device in use never signs out; one left unused for `SESSION_DAYS` does. The new token keeps the `token_version`, so a revoked session stays revoked. Responses that set or clear the session themselves (login, logout, password change) are left alone.
+- **Password reset** without a stored secret: a JWT with `purpose: "reset"`, valid an hour, carrying a fingerprint of the current password hash, so it works once (the reset changes the hash) and dies with any password change. It is sent by email when SMTP is set up (`POST /api/auth/forgot` answers 202 whatever the account, rate limited per client), or created by the admin to hand over (`POST /api/admin/users/{id}/reset-link`). The link is `/reset#token=...`: the token stays in the fragment, out of server and proxy logs. A reset bumps `token_version`.
+- **Email** is optional: `SMTP_HOST`, `SMTP_FROM` and `PUBLIC_URL` turn it on. It is the operator's own SMTP server, and only reset links and photo reminders are sent.
+- The first registered account becomes admin. The admin has a small admin screen to open or close registration (`ALLOW_REGISTRATION` is only the default, the DB setting wins once set), to delete accounts and to create reset links.
+- **Users delete their own account** (`POST /api/auth/me/delete`), confirmed with the password, or with the username for a single sign-on account. When the last admin leaves, the oldest remaining account becomes admin.
 - **Alignment:** automatic by pose detection (RTMPose through onnxruntime, see Alignment) with a manual adjustment fallback.
 - **Deployment:** docker compose (backend, frontend), one named volume for `/data` (db + photos). The same images can join an existing compose stack (`deploy/compose.shared-example.yml`, `scripts/deploy.ps1`: build locally, copy and `docker load` over SSH; the start, which needs sudo, is typed by the operator).
 - **Two clients.** The web app (Docker), desktop first. A native Android app (`mobile/`, see `docs/MOBILE.md`) for the phone: camera with a ghost of the reference, level, reminders, Health Connect. No phone layout or PWA for the web app.
 
 ## Data model
 
-- **User:** id, username, password_hash (nullable for OIDC), oidc_sub (nullable), weight_unit (kg or lb), is_admin (bool, true for the first registered account), reminder_interval (weekly, biweekly, monthly or off, default monthly), show_bonus (bool, default true), height_cm (nullable, optional profile field, shown in ft/in if the user prefers imperial), token_version (int, bumped on password change or "log out everywhere" to revoke every JWT), created_at.
+- **User:** id, username, password_hash (nullable for OIDC), oidc_sub (nullable), weight_unit (kg or lb), is_admin (bool, true for the first registered account), reminder_interval (weekly, biweekly, monthly or off, default monthly), show_bonus (bool, default true), height_cm (nullable, optional profile field, shown in ft/in if the user prefers imperial), email (nullable, unique, lower case, only for reset links and reminders), email_reminders (bool), reminder_emailed_on (date of the last reminder email), token_version (int, bumped on password change or "log out everywhere" to revoke every JWT), created_at.
 - **ShareLink:** id, user_id, token (`secrets.token_urlsafe(32)`, unique), kind (compare or timelapse), params (JSON: slot, photo_ids and their file_ids, dates or range, format and seconds for a timelapse, and the look: blur_face, blur_background, even_colours), created_at, expires_at (required), revoked_at (nullable).
 - **Entry:** id, user_id, taken_on (date), weight_kg (nullable, always stored in kg), body_fat_pct (nullable, optional, percent), note.
 - **Photo:** id, entry_id, slot (front, back, side, bonus), bonus_label (nullable, unused by the UI), file_id (uuid), width, height, exif_taken_at, landmarks (JSON: `{"model": ..., "points": {name: [x, y, score, spread]}, "edited": [names]}`, x and y normalized to [0, 1), spread = test-time augmentation standard deviation as a fraction of the image height, editable by the user), facing (left, right or null, side slot), align_residual (RMS fit error as a fraction of body height), align_status (pending until detection has run, then good, review, poor or manual), adj_dx, adj_dy, adj_scale, adj_rot, adj_reference_id (manual adjustment and the reference it was made against), flip (bool, side slot), is_reference (bool), and the alignment cache: align_matrix, align_reason, align_stretch, align_flags (see Transforms).
@@ -129,7 +133,7 @@ Pose detection is optional at runtime: if the model is missing or fails, store n
 
 ## API sketch
 
-- Auth: `POST /api/auth/register`, `/login`, `/logout`, `GET /api/auth/me`, `GET /api/auth/config` (registration_open, oidc_enabled), `PATCH /api/auth/me` (unit), `POST /api/auth/password`, OIDC login and callback.
+- Auth: `POST /api/auth/register`, `/login`, `/logout`, `/logout-all`, `GET /api/auth/me`, `GET /api/auth/config` (registration_open, oidc_enabled, share_links_enabled, password_reset_email), `PATCH /api/auth/me` (unit, reminder interval, height, email, email reminders), `POST /api/auth/password`, `POST /api/auth/forgot` and `/reset`, `POST /api/auth/me/delete`, OIDC login and callback.
 - `POST /api/exif`
 - `GET /api/entries`, `GET /api/entries/{id}`, `POST /api/entries` (multipart: taken_on, weight, unit, body_fat, note, bonus_label, front, back, side, bonus), `PATCH` and `DELETE /api/entries/{id}`
 - `PUT /api/entries/{id}/photos/{slot}`, `DELETE /api/photos/{id}`
@@ -141,8 +145,9 @@ Pose detection is optional at runtime: if the model is missing or fails, store n
 - `GET /api/alignment/review` (photos with status review or poor, or with consistency flags, newest first, with reason, flags and thumbnail URL).
 - `GET /api/timeline/slots` (the timelines that exist: one per slot and one per bonus label, with photo counts).
 - `GET /api/timeline?slot=front&label=` returns `ref_aspect`, `reference_id`, `reference_is_chosen`, `suggested_reference_id` (the medoid, from 3 photos) and items with entry id, date, weight, body fat, aspect, `matrix` (SVG order, manual adjustment included), align status, residual, reason, flags (`camera`, `jump`), `mirrored`, `is_reference`, `adjust` (when it applies) and image URLs. It only reads the alignment cache (`align_matrix`, `align_reason`, `align_stretch`, `align_flags` on Photo), which `realign_slot()` refreshes whenever anything in the slot changes (about 10 ms per photo).
-- `GET /api/export` (ZIP of photos + CSV), `GET /api/health` (status and version), `GET /api/reminders/status` (due, last_entry_on, next_due_on)
-- Admin: list accounts, delete an account (with its files), open or close registration.
+- `GET /api/export` (the backup ZIP, see Backup and restore), `GET /api/health` (status and version), `GET /api/reminders/status` (due, last_entry_on, next_due_on, usual_hour), `GET /api/reminders/calendar.ics` (the reminder as a recurring event: from the next due day at the usual hour, else 10:00, every interval, with a 15 minute alarm)
+- `POST /api/imports/restore` (multipart `file`, 202 with a job) and `GET /api/imports/restore/{id}` (progress, counts, what was skipped).
+- Admin: list accounts, delete an account (with its files), create a reset link, open or close registration, list database snapshots.
 - Every export below takes the **look**: `blur_face`, `blur_background`, `even_colours` (query parameters, or fields of the JSON body), off by default. The web app's export menu starts from the viewer's toggles.
 - `GET /api/export/compare.png?a=&b=`: before/after image; `GET /api/export/sheet.png?ids=`: contact sheet of 2 to 120 photos of one timeline (photo ids, rendered oldest first; `columns=` 1 to 12 makes a long sheet, else one row up to 6 photos, then balanced rows). Both are a "sheet", designed like the app:
   - every photo the same size in the timeline's display frame, with rounded corners, and corners the photo doesn't cover filled with a soft neutral taken from its own tones;
@@ -162,13 +167,24 @@ Requested on 2026-10-12, for users who arrive with a photo history.
 - Unfinished imports are listed (`GET /api/imports`) and can be resumed (choices are kept in the browser) or discarded (`DELETE /api/imports/{batch}`); they are forgotten after 7 days.
 - The UI says **Extra** for the bonus slot (the user's word); the API and the database keep `bonus`.
 
+## Backup and restore
+
+Requested on 2026-10-13: a backup a user can keep anywhere and restore on any server.
+
+- The data export (`GET /api/export`) is the backup: every photo at full size under `photos/`, `entries.csv` for people, and `flex-backup.json` for Flex (format `flex-backup`, version 1): the profile, then every entry with its numbers, phase and note, and per photo its file, slot, label, capture time, joints (detected and corrected), whether it is the reference, and its manual adjustment with the file of the reference it was made against.
+- Restore (`app/restore.py`) runs in a thread, one commit per entry. It merges: the n-th entry of a day matches the n-th existing entry of that day, else it is created; existing numbers and photos are kept, and only empty fields and free slots are filled, so restoring twice changes nothing. The profile (units, reminder, height) only applies to an account without entries. A restored reference stays one only if its timeline has none. Joints come from the backup, so the alignment is back without running the pose model; a photo without valid joints is detected again.
+- The full size of a Flex backup is already a clean JPEG (no metadata, sRGB, at most 3000 px): it is kept byte for byte, so a backup and restore cycle loses nothing. Anything else goes through the normal upload pipeline.
+- The manifest is validated field by field (numbers in range, known slots and phases, joints with the stored shape) and file names are checked (no absolute paths, no `..`). Size limits are those of imports; the upload goes through `/api/imports` for the web server's large body limit.
+- Cloud drives: the web app downloads the ZIP; the Android app saves it, or reads it back, through the system file picker, which reaches Google Drive and other cloud drives without Flex talking to them. For a whole instance, a scheduled copy of the data folder (with its daily database snapshots) to any storage, for example with rclone, is the operator's choice (README).
+
 ## UI
 
 Photos first: on a 16:9 desktop screen, the date, the four photos and the details card fit without scrolling. The photo size is computed from the space left once the card below is measured.
 
 **Home (viewer)**
-- **Title row:** the date, the phase chip, "Session n of N". On the right, "Compare this" and icon toggles with tooltips: Ghost, Even colours, Blur background, Guides, and Focus mode. The display toggles are remembered in the browser.
-- **Focus mode:** the browser's full screen shows the viewer alone (no header, no details card), the photos as large as possible, and the weight and body fat in the title row. Escape leaves it.
+- **Title row:** the date, the phase chip, "Session n of N". On the right, "Compare this", **Play**, and icon toggles with tooltips: Ghost, Even colours, Blur background, Guides, and Focus mode. The display toggles are remembered in the browser.
+- **Play** (or Space): goes through every session, oldest first, and stops on the newest; started on the newest, it starts over from the oldest. Three speeds (1.5, 0.8 and 0.4 s per session) while playing. The next photos are loaded ahead.
+- **Focus mode:** the browser's full screen shows the viewer alone (no header, no details card), the photos as large as possible, the weight and body fat in the title row, and the trend chart across the whole width under the photos. Escape leaves it.
 - **Status badge:** a small, quiet chip at the bottom left of a photo that needs a look or was adjusted by hand; nothing when the alignment is good.
 - **Photos:** one panel per slot present in the history, all the same size, each in its timeline's display frame.
   - On hover, a panel shows Replace and Adjust; an empty panel offers "Add photo" for the current session.
@@ -231,6 +247,7 @@ Sober, clean, modern. The photos are the content, the interface stays out of the
 - **Reminder**: `usual_hour` from the capture times of the last photos (median, when most are within two hours of it).
 - **Import**: a photo without EXIF date takes the date written in its file or folder name.
 - **Year in review**: `GET /api/export/recap.png?year=&slot=`: the first and last photo of the year as a sheet, the title and date range, stat tiles (sessions, weight, body fat, waist changes), an area chart of the weight with its first and last values, and the wordmark. Contact sheets can be shared (`photo_ids` on a compare share link).
+- **Reminders by email** (`app/notify.py`): once an hour, from 9:00 server time, users with an email and email reminders on, whose session is due, get one email per due period (`reminder_emailed_on`). A failed send is retried the next hour. **Calendar**: the .ics event above, and a Google Calendar link built by the web app (the user opens it; Flex sends nothing to Google).
 - **Database snapshots**: daily SQLite online backup in `DATA_DIR/backups`, `BACKUP_KEEP` kept, listed for the admin. A deleted account's rows stay in the snapshots until they rotate out.
 - **Even colours** (`app/colour.py`): each photo's background colour is the median of the wall, above hip height, outside the person's box (the floor is left out: its share changes with the framing). `colour_stats` caches it per photo; `colour_gain` in the timeline gives per-channel gains towards one common target, the front reference's background, so all slots and sessions match. Gains are clamped to 0.5 to 2. The viewer applies them with an SVG colour matrix, exports with Pillow. Changing the measure bumps `COLOUR_RULES`, and the stored stats are recomputed at startup.
 - **Background blur** (`app/segmentation.py`): U^2-Net "human seg" (Apache 2.0, onnxruntime) on a crop around the person found by the pose model, about 0.5 s per photo. The viewer draws the sharp photo through the mask over a blurred copy (SVG mask and feGaussianBlur); exports compose with Pillow and compute a missing mask on the spot, or refuse rather than export an unblurred room. Never used for alignment.
@@ -251,7 +268,11 @@ Sober, clean, modern. The photos are the content, the interface stays out of the
 
 ## Repo hygiene
 
-README (features, quick start with docker compose, env vars table, deployment, capture guide, backup and restore, limits), `.env.example`, `.gitignore` (data, models, photos, node_modules, .env, Android build outputs and signing files), LICENSE (MIT), backend tests with pytest, GitHub Actions for tests and the frontend build.
+README (features, quick start with docker compose, env vars table, deployment, capture guide, backup and restore, limits), CHANGELOG, SECURITY, CONTRIBUTING, `.env.example`, `.gitignore` (data, models, photos, node_modules, .env, Android build outputs and signing files), LICENSE (MIT).
+
+- **Tests:** pytest for the backend; vitest for the frontend helpers; Playwright end-to-end tests of the main flows against the real API (`frontend/e2e`, fixtures from the mannequin); Android build and lint. All run in CI.
+- **Demo data:** `scripts/demo/mannequin.py` renders a synthetic mannequin series (no real person) that the real pose model detects; `scripts/demo/seed.py` loads it into a server. README screenshots come from it.
+- **Releases:** a `vX.Y.Z` tag publishes the images to GitHub Container Registry (`ghcr.io/<owner>/flex-backend` and `flex-frontend`, amd64 and arm64) and a GitHub release with the CHANGELOG section and the Android APK (signed when the signing secrets exist).
 
 ## Status
 

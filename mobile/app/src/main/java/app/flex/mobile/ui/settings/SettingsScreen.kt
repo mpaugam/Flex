@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -58,7 +59,9 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit, onSignedOut: () 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
     app.flex.mobile.ui.compare.BackBar("Settings", onBack)
     Column(
-        Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        Modifier
+            .verticalScroll(androidx.compose.foundation.rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Server: $url", style = MaterialTheme.typography.bodyLarge)
@@ -98,10 +101,12 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit, onSignedOut: () 
                 container.prefs.galleryCopy = it
             })
         }
+        BackupSection(container)
         OutlinedButton(onClick = {
             container.prefs.token = null
             onSignedOut()
         }) { Text("Sign out") }
+        DeleteAccount(container, onSignedOut)
     }
 }
 }

@@ -1,5 +1,8 @@
+# Runs the published images (GitHub Container Registry). FLEX_VERSION pins a release
+# (default: latest). `docker compose up -d --build` builds them from this checkout instead.
 services:
   backend:
+    image: ghcr.io/mpaugam/flex-backend:${FLEX_VERSION:-latest}
     build: ./backend
     restart: unless-stopped
     env_file:
@@ -12,6 +15,7 @@ services:
     # Not published: only reachable through the frontend's nginx.
 
   frontend:
+    image: ghcr.io/mpaugam/flex-frontend:${FLEX_VERSION:-latest}
     build: ./frontend
     restart: unless-stopped
     depends_on:
