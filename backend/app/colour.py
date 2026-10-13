@@ -16,6 +16,7 @@ from PIL import Image
 from app.alignment.anchors import MIN_SCORE
 
 SAMPLE_HEIGHT = 300  # px: plenty for a median
+COLOUR_RULES = 2  # bump when the measure changes: stored stats are recomputed at startup
 GAIN_RANGE = (0.5, 2.0)
 
 
@@ -35,16 +36,23 @@ def background_colour(jpeg: bytes, landmarks: dict | None) -> list[float] | None
     ]
     if len(points) >= 4:
         xs, ys = [p[0] for p in points], [p[1] for p in points]
+        # The wall only: above hip height. The floor (often wood) takes a share of the frame
+        # that changes with the framing, and would tint the correction.
+        hips = [
+            v[1] for n, v in landmarks["points"].items() if n.endswith("_hip") and v[2] >= MIN_SCORE
+        ]
+        mask[int((sum(hips) / len(hips) if hips else 0.55) * h) :, :] = False
         width = max(xs) - min(xs)
         left, right = min(xs) - 0.4 * width - 0.05, max(xs) + 0.4 * width + 0.05
         top = min(ys) - 0.1
         mask[max(0, int(top * h)) :, max(0, int(left * w)) : min(w, int(right * w) + 1)] = False
-    else:  # no body found: the outer strips only
+    else:  # no body found: the outer strips of the upper half only
         mask[:, int(0.15 * w) : int(0.85 * w)] = False
+        mask[int(0.55 * h) :, :] = False
 
     sample = pixels[mask]
     sample = sample[(sample.min(axis=1) > 8) & (sample.max(axis=1) < 247)]
-    if len(sample) < 0.05 * h * w:
+    if len(sample) < 0.02 * h * w:
         return None
     return [round(float(v), 2) for v in np.median(sample, axis=0)]
 

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api";
 import { formatDay } from "../format";
 import { strings } from "../strings";
-import type { ShareLink, Slot, TimelapseJob, TimelineItem } from "../types";
+import type { Look, ShareLink, Slot, TimelapseJob, TimelineItem } from "../types";
 import Modal from "./Modal";
 import Popover from "./Popover";
 import styles from "./ExportMenu.module.css";
@@ -18,7 +18,7 @@ const SHEET_MAX = 36;
 
 /** Export menu of the compare page: before/after image, timelapse, share link. */
 export default function ExportMenu({ slot, a, b, items }: Props & { items: TimelineItem[] }) {
-  const [blur, setBlur] = useState(false);
+  const [look, setLook] = useState<Look>(viewerLook);
   const [sharesEnabled, setSharesEnabled] = useState(false);
   const [dialog, setDialog] = useState<"sheet" | "recap" | "timelapse" | "share" | null>(null);
 
@@ -34,14 +34,10 @@ export default function ExportMenu({ slot, a, b, items }: Props & { items: Timel
       <Popover label={strings.exportMenu.title} className="btn" button={strings.exportMenu.title}>
         {(close) => (
           <div className={styles.menu}>
-            <label className={styles.check}>
-              <input type="checkbox" checked={blur} onChange={(e) => setBlur(e.target.checked)} />
-              {strings.exportMenu.blur}
-            </label>
-            {blur && <p className={styles.hint}>{strings.exportMenu.blurHint}</p>}
+            <LookChecks look={look} onChange={setLook} />
             <a
               className={styles.item}
-              href={api.compareImageUrl(a.photo_id, b.photo_id, blur)}
+              href={api.compareImageUrl(a.photo_id, b.photo_id, look)}
               download
               onClick={close}
             >
@@ -89,17 +85,17 @@ export default function ExportMenu({ slot, a, b, items }: Props & { items: Timel
         )}
       </Popover>
       {dialog === "sheet" && (
-        <SheetDialog items={items} initial={[a.photo_id, b.photo_id]} blur={blur} onClose={() => setDialog(null)} />
+        <SheetDialog items={items} initial={[a.photo_id, b.photo_id]} look={look} onClose={() => setDialog(null)} />
       )}
-      {dialog === "recap" && <RecapDialog slot={slot} items={items} blur={blur} onClose={() => setDialog(null)} />}
+      {dialog === "recap" && <RecapDialog slot={slot} items={items} look={look} onClose={() => setDialog(null)} />}
       {dialog === "timelapse" && (
-        <TimelapseDialog slot={slot} a={a} b={b} blur={blur} onClose={() => setDialog(null)} />
+        <TimelapseDialog slot={slot} a={a} b={b} look={look} onClose={() => setDialog(null)} />
       )}
       {dialog === "share" && (
         <ShareDialog
           body={{ kind: "compare", a: a.photo_id, b: b.photo_id }}
           description={strings.share.what}
-          initialBlur
+          initialLook={{ ...look, blur_face: true }}
           onClose={() => setDialog(null)}
         />
       )}
@@ -111,12 +107,12 @@ export default function ExportMenu({ slot, a, b, items }: Props & { items: Timel
 function SheetDialog({
   items,
   initial,
-  blur,
+  look,
   onClose,
 }: {
   items: TimelineItem[];
   initial: number[];
-  blur: boolean;
+  look: Look;
   onClose: () => void;
 }) {
   const [chosen, setChosen] = useState<Set<number>>(() => new Set(initial));
@@ -138,7 +134,7 @@ function SheetDialog({
       <ShareDialog
         body={{ kind: "compare", photo_ids: ids }}
         description={strings.share.whatSheet}
-        initialBlur={blur}
+        initialLook={look}
         onClose={onClose}
       />
     );
@@ -174,13 +170,13 @@ function SheetDialog({
           </button>
         ))}
       </div>
-      {blur && <p className="field-hint">{strings.exportMenu.blurHint}</p>}
+      {look.blur_face && <p className="field-hint">{strings.exportMenu.blurHint}</p>}
       <div className={styles.actions}>
         <button className="btn btn-ghost" onClick={onClose}>
           {strings.timelapse.close}
         </button>
         {valid ? (
-          <a className="btn btn-primary" href={api.sheetImageUrl(ids, blur)} download>
+          <a className="btn btn-primary" href={api.sheetImageUrl(ids, look)} download>
             {strings.sheet.download}
           </a>
         ) : (
@@ -198,12 +194,12 @@ function SheetDialog({
 function RecapDialog({
   slot,
   items,
-  blur,
+  look,
   onClose,
 }: {
   slot: Slot;
   items: TimelineItem[];
-  blur: boolean;
+  look: Look;
   onClose: () => void;
 }) {
   const counts = new Map<number, number>();
@@ -231,13 +227,13 @@ function RecapDialog({
       ) : (
         <p className="error">{strings.recap.none}</p>
       )}
-      {blur && <p className="field-hint">{strings.exportMenu.blurHint}</p>}
+      {look.blur_face && <p className="field-hint">{strings.exportMenu.blurHint}</p>}
       <div className={styles.actions}>
         <button className="btn btn-ghost" onClick={onClose}>
           {strings.timelapse.close}
         </button>
         {years.length > 0 && (
-          <a className="btn btn-primary" href={api.recapImageUrl(year, slot, blur)} download>
+          <a className="btn btn-primary" href={api.recapImageUrl(year, slot, look)} download>
             {strings.sheet.download}
           </a>
         )}
@@ -250,9 +246,9 @@ function TimelapseDialog({
   slot,
   a,
   b,
-  blur,
+  look,
   onClose,
-}: Props & { blur: boolean; onClose: () => void }) {
+}: Props & { look: Look; onClose: () => void }) {
   const [range, setRange] = useState<"all" | "between">("all");
   const [format, setFormat] = useState<"mp4" | "gif">("mp4");
   const [seconds, setSeconds] = useState(0.5);
@@ -268,7 +264,7 @@ function TimelapseDialog({
     end: range === "between" ? last.taken_on : null,
     format,
     seconds,
-    blur_face: blur,
+    ...look,
   };
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -295,7 +291,7 @@ function TimelapseDialog({
       <ShareDialog
         body={{ kind: "timelapse", ...params }}
         description={strings.share.whatTimelapse}
-        initialBlur={blur}
+        initialLook={look}
         onClose={onClose}
       />
     );
@@ -331,7 +327,7 @@ function TimelapseDialog({
           </select>
         </label>
       </div>
-      {blur && <p className="field-hint">{strings.exportMenu.blurHint}</p>}
+      {look.blur_face && <p className="field-hint">{strings.exportMenu.blurHint}</p>}
 
       {job && job.status !== "done" && !error && (
         <div className={styles.progress}>
@@ -379,16 +375,16 @@ function ShareLinkButton({ onClick }: { onClick: () => void }) {
 export function ShareDialog({
   body,
   description,
-  initialBlur,
+  initialLook,
   onClose,
 }: {
   body: Record<string, unknown>;
   description: string;
-  initialBlur: boolean;
+  initialLook: Look;
   onClose: () => void;
 }) {
   const [days, setDays] = useState(7);
-  const [blur, setBlur] = useState(initialBlur);
+  const [look, setLook] = useState<Look>(initialLook);
   const [link, setLink] = useState<ShareLink | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -397,7 +393,7 @@ export function ShareDialog({
   async function create() {
     setError(null);
     try {
-      setLink(await api.createShare({ ...body, expires_days: days, blur_face: blur }));
+      setLink(await api.createShare({ ...body, expires_days: days, ...look }));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : strings.errors.generic);
     }
@@ -418,11 +414,7 @@ export function ShareDialog({
               ))}
             </select>
           </label>
-          <label className={styles.check}>
-            <input type="checkbox" checked={blur} onChange={(e) => setBlur(e.target.checked)} />
-            {strings.exportMenu.blur}
-          </label>
-          <p className="field-hint">{strings.exportMenu.blurHint}</p>
+          <LookChecks look={look} onChange={setLook} />
         </>
       ) : (
         <input className="input" readOnly value={absolute} onFocus={(e) => e.target.select()} />
@@ -449,5 +441,34 @@ export function ShareDialog({
         )}
       </div>
     </Modal>
+  );
+}
+
+/** The viewer's toggles, remembered in the browser: exports look like what is on screen. */
+function viewerLook(): Look {
+  const read = (key: string) => {
+    try {
+      return localStorage.getItem(key) === "1";
+    } catch {
+      return false;
+    }
+  };
+  return { blur_face: false, blur_background: read("flex.blurBackground"), even_colours: read("flex.evenColours") };
+}
+
+function LookChecks({ look, onChange }: { look: Look; onChange: (look: Look) => void }) {
+  const box = (key: keyof Look, label: string) => (
+    <label className={styles.check}>
+      <input type="checkbox" checked={look[key]} onChange={(e) => onChange({ ...look, [key]: e.target.checked })} />
+      {label}
+    </label>
+  );
+  return (
+    <>
+      {box("blur_face", strings.exportMenu.blur)}
+      {look.blur_face && <p className={styles.hint}>{strings.exportMenu.blurHint}</p>}
+      {box("blur_background", strings.viewer.blurBackground)}
+      {box("even_colours", strings.viewer.evenColours)}
+    </>
   );
 }

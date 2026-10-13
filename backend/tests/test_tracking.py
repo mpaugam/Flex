@@ -272,3 +272,47 @@ def test_no_mask_without_the_model(alice, fake):  # noqa: F811
     alice.post("/api/entries", data={"taken_on": "2024-01-01"}, files={"front": textured_jpeg()})
     item = alice.get("/api/timeline", params={"slot": "front"}).json()["items"][0]
     assert item["urls"]["mask"] is None
+
+
+def test_exports_apply_the_viewer_look(alice, fake, monkeypatch):  # noqa: F811
+    from app import alignment_service
+
+    fake(Similarity(), Similarity())
+    ids = []
+    for day in ("2024-01-01", "2024-02-01"):
+        entry = alice.post(
+            "/api/entries", data={"taken_on": day}, files={"front": textured_jpeg()}
+        ).json()
+        ids.append(entry["photos"][0]["id"])
+    params = {"a": ids[0], "b": ids[1]}
+    plain = alice.get("/api/export/compare.png", params=params).content
+
+    # Background blur without the segmentation model: refused, never silently unblurred.
+    refused = alice.get("/api/export/compare.png", params={**params, "blur_background": True})
+    assert refused.status_code == 422
+    assert "background" in refused.json()["detail"]
+
+    monkeypatch.setattr(alignment_service, "get_segmenter", lambda: FakeSegmenter())
+    blurred = alice.get("/api/export/compare.png", params={**params, "blur_background": True})
+    assert blurred.status_code == 200 and blurred.content != plain
+    evened = alice.get("/api/export/compare.png", params={**params, "even_colours": True})
+    assert evened.status_code == 200
+    sheet = alice.get(
+        "/api/export/sheet.png",
+        params={"ids": ",".join(map(str, ids)), "blur_background": True, "even_colours": True},
+    )
+    assert sheet.status_code == 200
+
+
+def test_apply_gains_and_background_blur():
+    from app.render import apply_gains, blur_background
+
+    image = Image.new("RGB", (60, 100), (100, 100, 100))
+    assert apply_gains(image, [1.5, 1.0, 0.5]).getpixel((0, 0)) == (150, 100, 50)
+    assert apply_gains(image, None) is image
+    noisy = Image.effect_noise((60, 100), 80).convert("RGB")
+    mask = Image.new("L", (60, 100), 0)
+    mask.paste(255, (20, 0, 40, 100))
+    out = blur_background(noisy, mask)
+    assert out.getpixel((30, 50)) == noisy.getpixel((30, 50))  # the person stays sharp
+    assert out.getpixel((5, 50)) != noisy.getpixel((5, 50))  # the room is blurred

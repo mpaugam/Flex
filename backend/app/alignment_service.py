@@ -12,7 +12,7 @@ from functools import lru_cache
 
 import numpy as np
 from PIL import Image
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
@@ -424,10 +424,20 @@ ALIGNMENT_RULES = 2  # 2: thresholds 2% / 4% and display frames (0.4.0)
 RULES_KEY = "alignment_rules"
 
 
+COLOUR_KEY = "colour_rules"
+
+
 def refresh_if_rules_changed() -> None:
     from app.app_settings import get_value, set_value
+    from app.colour import COLOUR_RULES
 
     with get_sessionmaker()() as db:
+        # A new background measure: forget the stored stats, they are measured again on the
+        # next timeline loads (about 20 ms per photo).
+        if get_value(db, COLOUR_KEY, None) != COLOUR_RULES:
+            db.execute(update(Photo).values(colour_stats=None))
+            set_value(db, COLOUR_KEY, COLOUR_RULES)
+            db.commit()
         if get_value(db, RULES_KEY, None) == ALIGNMENT_RULES:
             return
         keys = db.execute(

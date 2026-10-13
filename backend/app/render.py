@@ -4,6 +4,7 @@ face blur used by every export and share link.
 Each frame is resampled once, from the full variant, with the same matrix the viewer uses.
 """
 
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
@@ -101,10 +102,77 @@ def blur_face(image: Image.Image, landmarks: dict | None) -> Image.Image:
     return image
 
 
-def source_image(photo: Photo, user_id: int, blur: bool) -> Image.Image:
+@dataclass(frozen=True)
+class Look:
+    """How exported photos look, as chosen in the viewer: face blur (privacy), background
+    blur (the room), colours evened to the common target. Off by default."""
+
+    blur_face: bool = False
+    blur_background: bool = False
+    even_colours: bool = False
+
+
+BACKGROUND_BLUR = 0.014  # radius, fraction of the image height (same as the viewer)
+
+
+def apply_gains(image: Image.Image, gains: list[float] | None) -> Image.Image:
+    """Per-channel multipliers (app.colour.gains), as the viewer's colour matrix does."""
+    if not gains:
+        return image
+    bands = [
+        band.point(lambda v, g=g: min(255, round(v * g)))
+        for band, g in zip(image.split(), gains, strict=True)
+    ]
+    return Image.merge("RGB", bands)
+
+
+def blur_background(image: Image.Image, mask: Image.Image) -> Image.Image:
+    """The person sharp (mask white), everything else blurred."""
+    mask = mask.convert("L").resize(image.size, Image.Resampling.BILINEAR)
+    blurred = image.filter(ImageFilter.GaussianBlur(BACKGROUND_BLUR * image.height))
+    return Image.composite(image, blurred, mask)
+
+
+def styled(
+    image: Image.Image,
+    landmarks: dict | None,
+    look: Look,
+    gains: list[float] | None,
+    mask: Image.Image | None,
+) -> Image.Image:
+    """Colours first (as the camera would have), then the background, then the face."""
+    if look.even_colours:
+        image = apply_gains(image, gains)
+    if look.blur_background:
+        if mask is None:
+            raise BlurUnavailable(
+                "The person outline of this photo is not ready yet, so its background "
+                "cannot be blurred. Try again in a minute."
+            )
+        image = blur_background(image, mask)
+    if look.blur_face:
+        image = blur_face(image, landmarks)
+    return image
+
+
+def source_image(
+    photo: Photo, user_id: int, look: Look, gains: list[float] | None = None
+) -> Image.Image:
     path = storage.variant_path(user_id, photo.file_id, "full")
     image = Image.open(path).convert("RGB")
-    return blur_face(image, photo.landmarks) if blur else image
+    return styled(image, photo.landmarks, look, gains, person_mask(user_id, photo, look))
+
+
+def person_mask(user_id: int, photo: Photo, look: Look) -> Image.Image | None:
+    """The photo's mask, computed now if it is missing (needs the segmentation model)."""
+    if not look.blur_background:
+        return None
+    from app.alignment_service import write_mask
+
+    path = storage.variant_path(user_id, photo.file_id, "mask")
+    if not path.exists() and photo.landmarks:
+        write_mask(user_id, photo.file_id, photo.landmarks)
+    return Image.open(path) if path.exists() else None
 
 
 def render_aligned(

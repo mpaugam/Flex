@@ -23,12 +23,15 @@ from sqlalchemy.orm import Session
 
 from app import render
 from app.alignment_service import (
+    colour_target,
     display_frame,
+    ensure_colour_stats,
     final_matrix,
     reference_of,
     slot_key,
     slot_photos,
 )
+from app.colour import gains
 from app.config import get_settings
 from app.models import Entry, Photo, Slot, User, WeightUnit
 from app.schemas import LB_PER_KG
@@ -74,9 +77,16 @@ def timeline_of(db: Session, user: User, photo: Photo) -> tuple[list[Photo], Pho
     return photos, reference_of(photos)
 
 
-def aligned_frame(photo: Photo, reference: Photo | None, user: User, blur: bool, height: int):
+def aligned_frame(
+    photo: Photo,
+    reference: Photo | None,
+    user: User,
+    look: render.Look,
+    height: int,
+    target: list[float] | None = None,
+):
     try:
-        source = render.source_image(photo, user.id, blur)
+        source = render.source_image(photo, user.id, look, gains(photo.colour_stats, target))
     except render.BlurUnavailable as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
     frame = display_frame(reference or photo)
@@ -95,7 +105,15 @@ def sheet_layout(count: int) -> tuple[int, int]:
     return columns, height
 
 
-def sheet_png(db: Session, user: User, photos: list[Photo], blur: bool) -> bytes:
+def colour_target_for(db: Session, user: User, photos: list[Photo], look: render.Look):
+    """The common colour target, with the photos' own stats measured, when evening."""
+    if not look.even_colours:
+        return None
+    ensure_colour_stats(db, user.id, photos)
+    return colour_target(db, user.id)
+
+
+def sheet_png(db: Session, user: User, photos: list[Photo], look: render.Look) -> bytes:
     """Aligned photos of one timeline side by side, in the given order, with date and weight
     under each. Two photos make the before/after image."""
     if len({slot_key(p) for p in photos}) != 1:
@@ -108,9 +126,10 @@ def sheet_png(db: Session, user: User, photos: list[Photo], blur: bool) -> bytes
         )
     _, reference = timeline_of(db, user, photos[0])
     columns, height = sheet_layout(len(photos))
+    target = colour_target_for(db, user, photos, look)
     panels = [
         (
-            aligned_frame(photo, reference, user, blur, height),
+            aligned_frame(photo, reference, user, look, height, target),
             [day_text(photo.entry.taken_on), weight_text(photo, user)],
         )
         for photo in photos
@@ -120,7 +139,7 @@ def sheet_png(db: Session, user: User, photos: list[Photo], blur: bool) -> bytes
     return out.getvalue()
 
 
-def recap_png(db: Session, user: User, year: int, slot: Slot, blur: bool) -> bytes:
+def recap_png(db: Session, user: User, year: int, slot: Slot, look: render.Look) -> bytes:
     """Year in review: the first and last photo of the year in one slot, side by side,
     with the number of sessions, the changes over the year and a weight curve."""
     entries = list(
@@ -142,9 +161,10 @@ def recap_png(db: Session, user: User, year: int, slot: Slot, blur: bool) -> byt
         )
     first, last = photos[0], photos[-1]
     _, reference = timeline_of(db, user, first)
+    target = colour_target_for(db, user, [first, last], look)
     panels = [
         (
-            aligned_frame(p, reference, user, blur, COMPARE_HEIGHT),
+            aligned_frame(p, reference, user, look, COMPARE_HEIGHT, target),
             [day_text(p.entry.taken_on), weight_text(p, user)],
         )
         for p in (first, last)
@@ -181,8 +201,8 @@ def recap_png(db: Session, user: User, year: int, slot: Slot, blur: bool) -> byt
     return out.getvalue()
 
 
-def compare_png(db: Session, user: User, a: Photo, b: Photo, blur: bool) -> bytes:
-    return sheet_png(db, user, [a, b], blur)
+def compare_png(db: Session, user: User, a: Photo, b: Photo, look: render.Look) -> bytes:
+    return sheet_png(db, user, [a, b], look)
 
 
 # --- Timelapse jobs ---
@@ -235,9 +255,9 @@ def start_timelapse(
     reference: Photo | None,
     fmt: str,
     seconds: float,
-    blur: bool,
+    look: render.Look,
 ) -> Job:
-    if blur:
+    if look.blur_face:
         missing = [p for p in photos if not p.landmarks]
         if missing:
             raise HTTPException(
@@ -251,12 +271,18 @@ def start_timelapse(
         "frame": list(display_frame(reference or photos[0])),
         "fmt": fmt,
         "seconds": seconds,
-        "blur": blur,
+        "blur": look.blur_face,
+        "background": look.blur_background,
         "unit": user.weight_unit.value,
         "weights": [p.entry.weight_kg for p in photos],
         # Where the blur goes: a corrected face point must not keep serving the old video.
-        "faces": [p.landmarks for p in photos] if blur else None,
+        "faces": [p.landmarks for p in photos] if look.blur_face else None,
+        "gains": None,
     }
+    target = colour_target_for(db, user, photos, look)
+    frame_gains = [gains(p.colour_stats, target) for p in photos]
+    if look.even_colours:
+        key_data["gains"] = frame_gains
     key = hashlib.sha256(json.dumps(key_data, sort_keys=True, default=str).encode()).hexdigest()[
         :24
     ]
@@ -281,18 +307,19 @@ def start_timelapse(
             "landmarks": p.landmarks,
             "matrix": final_matrix(p, reference),
             "lines": [day_text(p.entry.taken_on), weight_text(p, user)],
+            "gains": g,
         }
-        for p in photos
+        for p, g in zip(photos, frame_gains, strict=True)
     ]
     frame = display_frame(reference or photos[0])
     threading.Thread(
-        target=_render_timelapse, args=(job, frames, frame, fmt, seconds, blur), daemon=True
+        target=_render_timelapse, args=(job, frames, frame, fmt, seconds, look), daemon=True
     ).start()
     return job
 
 
 def _render_timelapse(
-    job: Job, frames: list[dict], frame: tuple, fmt: str, seconds: float, blur: bool
+    job: Job, frames: list[dict], frame: tuple, fmt: str, seconds: float, look: render.Look
 ):
     from PIL import Image
 
@@ -308,8 +335,15 @@ def _render_timelapse(
                 source = Image.open(
                     storage.variant_path(job.user_id, item["file_id"], "full")
                 ).convert("RGB")
-                if blur:
-                    source = render.blur_face(source, item["landmarks"])
+                mask = None
+                if look.blur_background:
+                    mask_path = storage.variant_path(job.user_id, item["file_id"], "mask")
+                    if not mask_path.exists() and item["landmarks"]:
+                        from app.alignment_service import write_mask
+
+                        write_mask(job.user_id, item["file_id"], item["landmarks"])
+                    mask = Image.open(mask_path) if mask_path.exists() else None
+                source = render.styled(source, item["landmarks"], look, item["gains"], mask)
                 image = render.render_aligned(source, item["matrix"], frame, height)
                 image = render.caption(image, item["lines"], logo=True)
                 images.append(image)

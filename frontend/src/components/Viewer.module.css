@@ -12,7 +12,7 @@
   flex: 1;
   min-width: 0;
   gap: var(--space-3);
-  padding-bottom: var(--space-10);
+  padding-bottom: var(--space-4);
 }
 
 /* The scrubber stays beside the photos while the page scrolls to the details. */
@@ -174,8 +174,8 @@
 .details {
   display: grid;
   grid-template-columns: minmax(300px, 5fr) minmax(0, 7fr);
-  min-height: 232px;
-  margin-top: var(--space-5);
+  min-height: 150px;
+  margin-top: var(--space-3);
   scroll-margin: var(--space-6);
 }
 

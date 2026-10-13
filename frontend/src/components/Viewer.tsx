@@ -17,11 +17,11 @@ import TrendsCard from "./TrendsCard";
 import styles from "./Viewer.module.css";
 
 const GAP = 16;
+const BOTTOM_MARGIN = 20; // px under the details card
 const NOTE_H = 32; // px, the framing note under each photo
 const COLLAPSED = 96; // px, the Extra column when its photos are hidden
 // px of the details card (metrics and trends) left visible under the photos on the first
 // screen, so people see there is more below.
-const PEEK = 72;
 const POLL_MS = 2500;
 const WHEEL_STEP = 60; // accumulated wheel delta per entry
 
@@ -111,6 +111,20 @@ export default function Viewer() {
   const pending = Object.values(timelines).some((t) =>
     t.items.some((i) => i.align_status === "pending"),
   );
+  // Background blur: masks of older photos are computed after the first visit; reload until
+  // the shown photos have theirs.
+  const awaitingMasks =
+    blurBackground &&
+    entries != null &&
+    Object.values(timelines).some((t) =>
+      t.items.some((i) => i.entry_id === entries[index]?.id && !i.urls.mask),
+    );
+  useEffect(() => {
+    if (!awaitingMasks) return;
+    const timer = window.setTimeout(load, POLL_MS * 2);
+    return () => window.clearTimeout(timer);
+  }, [awaitingMasks, timelines, load]);
+
   useEffect(() => {
     if (!pending) return;
     const timer = window.setTimeout(load, POLL_MS);
@@ -155,19 +169,32 @@ export default function Viewer() {
   }, [timelines, user?.show_bonus, entry]);
 
   // Same height for every stage, as large as the space allows: the width of the column, and
-  // the first screen minus a peek of the details card below.
+  // the first screen minus the details card below, so date, photos and trend fit together.
   const area = useRef<HTMLDivElement>(null);
+  const details = useRef<HTMLElement>(null);
   const [box, setBox] = useState({ width: 0, height: 0 });
+  const detailsHeight = useRef(0);
   useLayoutEffect(() => {
     const element = area.current;
     if (!element) return;
-    const measure = () =>
+    const measure = () => {
+      // Everything under the photos (notes, the details card, margins) is measured, whatever
+      // the photo size, so date, photos and trend fit on one screen. The edit form is taller:
+      // the size of the card at rest is kept, and the page scrolls to the form.
+      const card = details.current;
+      const rect = element.getBoundingClientRect();
+      if (card && !card.dataset.editing) {
+        // From the bottom of the photos to the bottom of the card, plus a bottom margin.
+        detailsHeight.current = card.getBoundingClientRect().bottom - rect.bottom + BOTTOM_MARGIN;
+      }
       setBox({
         width: element.clientWidth,
-        height: window.innerHeight - (element.getBoundingClientRect().top + window.scrollY) - PEEK,
+        height: window.innerHeight - (rect.top + window.scrollY) - detailsHeight.current - 4,
       });
+    };
     const observer = new ResizeObserver(measure);
     observer.observe(element);
+    if (details.current) observer.observe(details.current);
     window.addEventListener("resize", measure);
     return () => {
       observer.disconnect();
@@ -241,7 +268,6 @@ export default function Viewer() {
   }, [index, count, select]);
 
   // Edit opens in the details card: keep the whole form in view.
-  const details = useRef<HTMLElement>(null);
   useEffect(() => {
     if (editing) details.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [editing]);

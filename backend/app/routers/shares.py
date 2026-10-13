@@ -23,6 +23,7 @@ from app.deps import get_current_user
 from app.models import Entry, Photo, ShareKind, ShareLink, Slot, User
 from app.photo_service import get_owned_photo
 from app.ratelimit import RateLimiter
+from app.render import Look
 
 router = APIRouter(prefix="/api", tags=["shares"])
 
@@ -48,6 +49,8 @@ class ShareIn(BaseModel):
     kind: ShareKind
     expires_days: int = Field(description="1, 7 or 30")
     blur_face: bool = True
+    blur_background: bool = False
+    even_colours: bool = False
     # compare: a and b, or photo_ids for a contact sheet (2 to 36 photos of one timeline)
     a: int | None = None
     b: int | None = None
@@ -109,7 +112,7 @@ def create_share(
         else:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose two photos")
         # Render now: refuses early (other slot, blur impossible) and fills nothing public.
-        exports.sheet_png(db, user, chosen, body.blur_face)
+        exports.sheet_png(db, user, chosen, _look(body))
         params = {
             "photo_ids": [p.id for p in chosen],
             "file_ids": [p.file_id for p in chosen],
@@ -124,9 +127,7 @@ def create_share(
         photos, reference = exports.timelapse_photos(
             db, user, body.slot, None, body.start, body.end
         )
-        exports.start_timelapse(
-            db, user, photos, reference, body.format, body.seconds, body.blur_face
-        )
+        exports.start_timelapse(db, user, photos, reference, body.format, body.seconds, _look(body))
         params = {
             "photo_ids": [p.id for p in photos],
             "file_ids": [p.file_id for p in photos],
@@ -138,6 +139,8 @@ def create_share(
             "photos": len(photos),
         }
     params["blur_face"] = body.blur_face
+    params["blur_background"] = body.blur_background
+    params["even_colours"] = body.even_colours
     link = ShareLink(
         user_id=user.id,
         token=secrets.token_urlsafe(32),
@@ -180,6 +183,10 @@ def revoke_share(
 
 
 # --- Public, no account ---
+
+
+def _look(body) -> Look:
+    return Look(body.blur_face, body.blur_background, body.even_colours)
 
 
 def _seconds(params: dict) -> float:
@@ -241,13 +248,17 @@ def public_share(token: str, request: Request, response: Response, db: Session =
 @router.get("/public/shares/{token}/media")
 def public_media(token: str, request: Request, db: Session = Depends(get_db)):
     link, user, photos = _live_link(db, token, request)
-    blur = bool(link.params.get("blur_face"))
+    look = Look(
+        blur_face=bool(link.params.get("blur_face")),
+        blur_background=bool(link.params.get("blur_background")),
+        even_colours=bool(link.params.get("even_colours")),
+    )
     if link.kind == ShareKind.compare:
-        png = exports.sheet_png(db, user, photos, blur)
+        png = exports.sheet_png(db, user, photos, look)
         return Response(png, media_type="image/png", headers=PUBLIC_HEADERS)
     _, reference = exports.timeline_of(db, user, photos[0])
     job = exports.start_timelapse(
-        db, user, photos, reference, link.params["format"], _seconds(link.params), blur
+        db, user, photos, reference, link.params["format"], _seconds(link.params), look
     )
     if job.status != "done":
         # Still rendering (first view, or the cache was cleared): the page retries.

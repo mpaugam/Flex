@@ -26,6 +26,13 @@ export interface AuthConfig {
   share_links_enabled: boolean;
 }
 
+/** How exports and share links render the photos (the viewer's choices by default). */
+export interface Look {
+  blur_face: boolean;
+  blur_background: boolean;
+  even_colours: boolean;
+}
+
 export interface PhotoUrls {
   thumb: string;
   display: string;

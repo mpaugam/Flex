@@ -22,6 +22,7 @@ from app.db import get_db
 from app.deps import get_current_user
 from app.models import Entry, Slot, User
 from app.photo_service import get_owned_photo
+from app.render import Look
 from app.schemas import LB_PER_KG, MEASUREMENTS
 
 router = APIRouter(prefix="/api", tags=["export"])
@@ -103,12 +104,16 @@ def compare_image(
     a: int,
     b: int,
     blur_face: bool = False,
+    blur_background: bool = False,
+    even_colours: bool = False,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     """Side by side before/after, both photos aligned, date and weight under each."""
     photo_a, photo_b = get_owned_photo(db, user, a), get_owned_photo(db, user, b)
-    png = exports.compare_png(db, user, photo_a, photo_b, blur_face)
+    png = exports.compare_png(
+        db, user, photo_a, photo_b, Look(blur_face, blur_background, even_colours)
+    )
     name = f"flex-{photo_a.entry.taken_on}-vs-{photo_b.entry.taken_on}.png"
     return Response(
         png,
@@ -124,6 +129,8 @@ def compare_image(
 def sheet_image(
     ids: str,
     blur_face: bool = False,
+    blur_background: bool = False,
+    even_colours: bool = False,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -141,7 +148,7 @@ def sheet_image(
         (get_owned_photo(db, user, i) for i in photo_ids),
         key=lambda p: (p.entry.taken_on, p.entry.id),
     )
-    png = exports.sheet_png(db, user, photos, blur_face)
+    png = exports.sheet_png(db, user, photos, Look(blur_face, blur_background, even_colours))
     name = f"flex-{photos[0].entry.taken_on}-to-{photos[-1].entry.taken_on}.png"
     return Response(
         png,
@@ -158,11 +165,13 @@ def recap_image(
     year: int = Query(ge=1970, le=2100),
     slot: Slot = Slot.front,
     blur_face: bool = False,
+    blur_background: bool = False,
+    even_colours: bool = False,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     """Year in review: first and last photo of the year, sessions, changes, weight curve."""
-    png = exports.recap_png(db, user, year, slot, blur_face)
+    png = exports.recap_png(db, user, year, slot, Look(blur_face, blur_background, even_colours))
     return Response(
         png,
         media_type="image/png",
@@ -181,6 +190,8 @@ class TimelapseIn(BaseModel):
     format: Literal["gif", "mp4"] = "mp4"
     seconds: float = Field(default=0.5, ge=0.1, le=5)  # per photo
     blur_face: bool = False
+    blur_background: bool = False
+    even_colours: bool = False
 
 
 class TimelapseJob(BaseModel):
@@ -206,7 +217,13 @@ def start_timelapse(
         db, user, body.slot, body.label, body.start, body.end
     )
     job = exports.start_timelapse(
-        db, user, photos, reference, body.format, body.seconds, body.blur_face
+        db,
+        user,
+        photos,
+        reference,
+        body.format,
+        body.seconds,
+        Look(body.blur_face, body.blur_background, body.even_colours),
     )
     return _job_out(job)
 

@@ -7,6 +7,7 @@ import type {
   ImportBatch,
   ImportResult,
   ImportSummary,
+  Look,
   Phase,
   Photo,
   PhotoAlignment,
@@ -55,6 +56,12 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 function json(method: string, body: unknown): RequestInit {
   return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
 }
+
+const lookParams = (look: Look) => ({
+  blur_face: String(look.blur_face),
+  blur_background: String(look.blur_background),
+  even_colours: String(look.even_colours),
+});
 
 export const api = {
   // Auth
@@ -131,21 +138,20 @@ export const api = {
   deleteUser: (id: number) => request<void>(`/admin/users/${id}`, { method: "DELETE" }),
 
   // Exports
-  compareImageUrl: (a: number, b: number, blur: boolean) =>
-    `/api/export/compare.png?${new URLSearchParams({ a: String(a), b: String(b), blur_face: String(blur) })}`,
-  recapImageUrl: (year: number, slot: Slot, blur: boolean) =>
-    `/api/export/recap.png?${new URLSearchParams({ year: String(year), slot, blur_face: String(blur) })}`,
+  compareImageUrl: (a: number, b: number, look: Look) =>
+    `/api/export/compare.png?${new URLSearchParams({ a: String(a), b: String(b), ...lookParams(look) })}`,
+  recapImageUrl: (year: number, slot: Slot, look: Look) =>
+    `/api/export/recap.png?${new URLSearchParams({ year: String(year), slot, ...lookParams(look) })}`,
   adminBackups: () => request<{ name: string; size: number }[]>("/admin/backups"),
-  sheetImageUrl: (photoIds: number[], blur: boolean) =>
-    `/api/export/sheet.png?${new URLSearchParams({ ids: photoIds.join(","), blur_face: String(blur) })}`,
+  sheetImageUrl: (photoIds: number[], look: Look) =>
+    `/api/export/sheet.png?${new URLSearchParams({ ids: photoIds.join(","), ...lookParams(look) })}`,
   startTimelapse: (body: {
     slot: Slot;
     start?: string | null;
     end?: string | null;
     format: "gif" | "mp4";
     seconds: number;
-    blur_face: boolean;
-  }) => request<TimelapseJob>("/export/timelapse", json("POST", body)),
+  } & Look) => request<TimelapseJob>("/export/timelapse", json("POST", body)),
   timelapse: (id: string) => request<TimelapseJob>(`/export/timelapse/${id}`),
 
   // Share links
