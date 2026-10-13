@@ -1,28 +1,37 @@
 package app.flex.mobile.ui.timeline
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Compare
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,7 +44,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.flex.mobile.data.AppContainer
 import app.flex.mobile.data.api.Timeline
@@ -44,6 +61,7 @@ import app.flex.mobile.ui.theme.Warn
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private val SLOT_NAMES = mapOf("front" to "Front", "back" to "Back", "side" to "Side", "bonus" to "Extra")
 private val DAY = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH)
@@ -122,9 +140,8 @@ fun TimelineScreen(
     }
 
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-        // The bottom is kept for the camera button, so the slider and chips never sit under it.
-        Column(Modifier.fillMaxSize().padding(bottom = FAB_ZONE)) {
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(item?.let { formatDay(it.taken_on) } ?: "Flex", style = MaterialTheme.typography.headlineMedium)
                     val entry = entries.firstOrNull { it.id == item?.entry_id }
@@ -167,64 +184,209 @@ fun TimelineScreen(
                     }
                 }
             }
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(20.dp)) }
-            if (t != null && item != null) {
-                val frame = t.frame
-                AlignedPhoto(
-                    bitmap = bitmap,
-                    matrix = item.matrix,
-                    frame = frame,
-                    ghost = ghostBitmap,
-                    ghostMatrix = previous?.matrix,
-                    modifier = Modifier
-                        .padding(horizontal = 20.dp, vertical = 12.dp)
-                        .weight(1f, fill = false)
-                        .aspectRatio((frame[2] / frame[3]).toFloat())
-                        .clip(RoundedCornerShape(14.dp))
-                        .align(Alignment.CenterHorizontally)
-                        .pointerInput(slots.size) {
-                            var dx = 0f
-                            detectHorizontalDragGestures(
-                                onDragStart = { dx = 0f },
-                                onDragEnd = {
-                                    if (dx < -80 && slotIndex < slots.lastIndex) slotIndex++
-                                    if (dx > 80 && slotIndex > 0) slotIndex--
-                                },
-                            ) { _, amount -> dx += amount }
-                        },
-                )
-                if (item.framing.isNotEmpty()) {
-                    Text(
-                        "Framing: " + item.framing.joinToString(", ") { framingText(it.code, it.value) },
-                        color = Warn,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(horizontal = 20.dp),
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
+            // The photo and its time control share the space above the action bar.
+            Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (t != null && item != null) {
+                    val frame = t.frame
+                    AlignedPhoto(
+                        bitmap = bitmap,
+                        matrix = item.matrix,
+                        frame = frame,
+                        ghost = ghostBitmap,
+                        ghostMatrix = previous?.matrix,
+                        modifier = Modifier
+                            .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                            .weight(1f, fill = false)
+                            .aspectRatio((frame[2] / frame[3]).toFloat())
+                            .clip(RoundedCornerShape(20.dp))
+                            .pointerInput(slots.size) {
+                                var dx = 0f
+                                detectHorizontalDragGestures(
+                                    onDragStart = { dx = 0f },
+                                    onDragEnd = {
+                                        if (dx < -80 && slotIndex < slots.lastIndex) slotIndex++
+                                        if (dx > 80 && slotIndex > 0) slotIndex--
+                                    },
+                                ) { _, amount -> dx += amount }
+                            },
                     )
-                }
-                if (t.items.size > 1) {
-                    Slider(
-                        value = index.toFloat(),
-                        onValueChange = { index = it.toInt() },
-                        valueRange = 0f..t.items.lastIndex.toFloat(),
-                        steps = (t.items.size - 2).coerceAtLeast(0),
-                        modifier = Modifier.padding(horizontal = 20.dp),
-                    )
-                }
-                Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = ghost, onClick = { ghost = !ghost }, label = { Text("Overlay previous session") })
-                    FilterChip(selected = false, onClick = onCompare, label = { Text("Compare") })
+                    if (item.framing.isNotEmpty()) {
+                        Text(
+                            "Framing: " + item.framing.joinToString(", ") { framingText(it.code, it.value) },
+                            color = Warn,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                        )
+                    }
+                    if (t.items.size > 1) {
+                        TimeControl(
+                            index = index,
+                            count = t.items.size,
+                            first = t.items.first().taken_on,
+                            last = t.items.last().taken_on,
+                            onIndex = { index = it },
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                        )
+                    }
                 }
             }
+            ActionBar(
+                showViews = t != null && item != null,
+                ghost = ghost,
+                onGhost = { ghost = !ghost },
+                onCompare = onCompare,
+                onCapture = onCapture,
+            )
+        }
+    }
+}
+
+private val SHORT_DAY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+
+/** The session scrubber, drawn as a timeline: thin track, a tick per session when few, end dates. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimeControl(
+    index: Int,
+    count: Int,
+    first: String,
+    last: String,
+    onIndex: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    val rail = MaterialTheme.colorScheme.surfaceContainerHighest
+    val tick = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+    val ring = MaterialTheme.colorScheme.surface
+    Column(modifier.fillMaxWidth()) {
+        Slider(
+            value = index.toFloat(),
+            onValueChange = { onIndex(it.roundToInt()) },
+            valueRange = 0f..(count - 1).toFloat(),
+            steps = (count - 2).coerceAtLeast(0),
+            modifier = Modifier.fillMaxWidth().height(40.dp),
+            thumb = {
+                Box(
+                    Modifier
+                        .size(24.dp)
+                        .shadow(2.dp, CircleShape)
+                        .background(ring, CircleShape)
+                        .padding(4.dp)
+                        .background(accent, CircleShape),
+                )
+            },
+            track = { state ->
+                Canvas(Modifier.fillMaxWidth().height(24.dp)) {
+                    val y = size.height / 2
+                    val h = 4.dp.toPx()
+                    val span = state.valueRange.endInclusive - state.valueRange.start
+                    val f = if (span > 0f) (state.value - state.valueRange.start) / span else 1f
+                    drawLine(rail, Offset(0f, y), Offset(size.width, y), h, StrokeCap.Round)
+                    drawLine(accent, Offset(0f, y), Offset(size.width * f, y), h, StrokeCap.Round)
+                    if (count <= MAX_TICKS) {
+                        val r = 1.5.dp.toPx()
+                        for (i in 0 until count) {
+                            val x = size.width * i / (count - 1)
+                            if (x > size.width * f) drawCircle(tick, r, Offset(x, y))
+                        }
+                    }
+                }
+            },
+        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                LocalDate.parse(first).format(SHORT_DAY),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                "${index + 1} of $count",
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                LocalDate.parse(last).format(SHORT_DAY),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+/** Above 40 sessions the ticks would crowd; the track alone reads better. */
+private const val MAX_TICKS = 40
+
+/**
+ * The bottom bar (Material 3 Expressive toolbar + FAB): the view tools share a pill that takes the
+ * width, the camera is the one accent button at the end, both 56 dp tall.
+ */
+@Composable
+private fun ActionBar(
+    showViews: Boolean,
+    ghost: Boolean,
+    onGhost: () -> Unit,
+    onCompare: () -> Unit,
+    onCapture: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (showViews) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.weight(1f),
+            ) {
+                Row(Modifier.height(56.dp).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ToolSegment(Icons.Outlined.Layers, "Overlay", ghost, onGhost, Modifier.weight(1f))
+                    ToolSegment(Icons.Outlined.Compare, "Compare", false, onCompare, Modifier.weight(1f))
+                }
+            }
+        } else {
+            Spacer(Modifier.weight(1f))
         }
         FloatingActionButton(
             onClick = onCapture,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
+            shape = RoundedCornerShape(18.dp),
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            elevation = FloatingActionButtonDefaults.elevation(2.dp, 2.dp, 2.dp, 4.dp),
         ) { Icon(Icons.Filled.PhotoCamera, contentDescription = "New photo session") }
     }
 }
 
-/** Camera button (56 dp) with its 20 dp margin, plus room to breathe above it. */
-private val FAB_ZONE = 92.dp
+@Composable
+private fun ToolSegment(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = if (selected) colors.secondaryContainer else Color.Transparent,
+        contentColor = if (selected) colors.primary else colors.onSurface,
+        modifier = modifier.fillMaxHeight().semantics { this.selected = selected },
+    ) {
+        Row(
+            Modifier.padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        }
+    }
+}
 
 fun framingText(code: String, value: Double?): String {
     val v = value?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: ""

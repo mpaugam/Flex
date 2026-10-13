@@ -29,7 +29,7 @@ The full product and technical spec is in `docs/SPEC.md`. Read the relevant sect
 - `mobile/`: Android app (Kotlin, Compose). Build with Android Studio's JDK: `JAVA_HOME=<Android Studio>/jbr ./gradlew assembleDebug`.
 - `docs/`: `SPEC.md` (product and technical spec), `MOBILE.md` (Android app), `TODO.md` (what is next), `images/` (README screenshots, mannequin only).
 - `CHANGELOG.md`, `SECURITY.md`, `CONTRIBUTING.md`. `scripts/demo/`: synthetic mannequin series and seeding.
-- `.claude/agents/`: project agents (`flex-auditor`, `alignment-lab`, `ui-checker`, `ui-designer`, `flex-deployer`).
+- `.claude/agents/`: project agents (`flex-auditor`, `alignment-lab`, `ui-checker`, `ui-designer`, `android-designer`, `flex-deployer`).
 
 ## Commands
 
