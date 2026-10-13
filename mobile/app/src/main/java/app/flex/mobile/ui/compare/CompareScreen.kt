@@ -2,7 +2,6 @@ package app.flex.mobile.ui.compare
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -17,13 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,9 +41,20 @@ import app.flex.mobile.data.api.Timeline
 import app.flex.mobile.data.api.TimelineItem
 import app.flex.mobile.data.api.TimelineSlot
 import app.flex.mobile.ui.timeline.AlignedPhoto
-import app.flex.mobile.ui.timeline.formatDay
+import app.flex.mobile.ui.common.BackBar
+import app.flex.mobile.ui.common.SessionPicker
+import app.flex.mobile.ui.common.SlotSwitcher
+import app.flex.mobile.ui.common.TNUM
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.UnfoldMore
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.text.font.FontWeight
 
-private val SLOT_NAMES = mapOf("front" to "Front", "back" to "Back", "side" to "Side", "bonus" to "Extra")
 
 /** Before / after of one slot with a wipe: drag across the photo to move the line. */
 @Composable
@@ -61,8 +66,10 @@ fun CompareScreen(container: AppContainer, onBack: () -> Unit) {
     var b by remember { mutableIntStateOf(0) }
     var split by remember { mutableFloatStateOf(0.5f) }
 
+    var imperial by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         slots = runCatching { container.api.timelineSlots().filter { it.count > 1 } }.getOrDefault(emptyList())
+        imperial = runCatching { container.api.me().weight_unit == "lb" }.getOrDefault(false)
     }
     val slot = slots.getOrNull(slotIndex)
     LaunchedEffect(slot) {
@@ -76,21 +83,24 @@ fun CompareScreen(container: AppContainer, onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         BackBar("Compare", onBack)
-        if (slots.isNotEmpty()) {
-            SecondaryTabRow(selectedTabIndex = slotIndex) {
-                slots.forEachIndexed { i, s ->
-                    Tab(selected = i == slotIndex, onClick = { slotIndex = i }, text = { Text(SLOT_NAMES[s.slot] ?: s.slot) })
-                }
-            }
-        } else {
-            Text("Add a second session to compare.", modifier = Modifier.padding(20.dp))
+        if (slots.size > 1) {
+            SlotSwitcher(slots.map { it.slot }, slotIndex, { slotIndex = it }, Modifier.padding(horizontal = 16.dp))
+        } else if (slots.isEmpty()) {
+            Text(
+                "Add a second session to compare.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(20.dp),
+            )
         }
         val t = timeline ?: return@Column
         val itemA = t.items.getOrNull(a) ?: return@Column
         val itemB = t.items.getOrNull(b) ?: return@Column
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-            DatePicker("Before", t.items, a, Modifier.weight(1f)) { a = it }
-            DatePicker("After", t.items, b, Modifier.weight(1f)) { b = it }
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            SessionPicker("Before", t.items, a, Modifier.weight(1f)) { a = it }
+            SessionPicker("After", t.items, b, Modifier.weight(1f), accent = true) { b = it }
         }
         var bitmapA by remember { mutableStateOf<Bitmap?>(null) }
         var bitmapB by remember { mutableStateOf<Bitmap?>(null) }
@@ -101,11 +111,11 @@ fun CompareScreen(container: AppContainer, onBack: () -> Unit) {
         val frame = t.frame
         Box(
             Modifier
-                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp)
                 .weight(1f, fill = false)
                 .aspectRatio((frame[2] / frame[3]).toFloat())
                 .align(Alignment.CenterHorizontally)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(24.dp))
                 .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }
                 .pointerInput(Unit) {
                     detectHorizontalDragGestures { change, _ -> split = (change.position.x / widthPx).coerceIn(0f, 1f) }
@@ -124,60 +134,76 @@ fun CompareScreen(container: AppContainer, onBack: () -> Unit) {
                 },
             )
             val density = LocalDensity.current
+            val x = with(density) { (widthPx * split).toDp() }
             Box(
                 Modifier
-                    .offset(x = with(density) { (widthPx * split).toDp() } - 1.dp)
+                    .offset(x = x - 1.dp)
                     .width(2.dp)
                     .fillMaxHeight()
                     .background(Color.White),
             )
+            // The handle: a round grip on the line, so the wipe reads as draggable.
+            Surface(
+                shape = CircleShape,
+                color = Color.White,
+                contentColor = Color(0xFF0D1117),
+                shadowElevation = 3.dp,
+                modifier = Modifier.align(Alignment.CenterStart).offset(x = x - 20.dp).size(40.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.UnfoldMore, contentDescription = null, modifier = Modifier.rotate(90f).size(22.dp))
+                }
+            }
+            PhotoTag("Before", Modifier.align(Alignment.BottomStart))
+            PhotoTag("After", Modifier.align(Alignment.BottomEnd))
         }
+        Row(
+            Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            deltas(itemA, itemB, imperial).forEach { DeltaChip(it) }
+        }
+    }
+}
+
+@Composable
+private fun PhotoTag(text: String, modifier: Modifier) {
+    Surface(
+        shape = CircleShape,
+        color = Color.Black.copy(alpha = 0.5f),
+        contentColor = Color.White,
+        modifier = modifier.padding(12.dp),
+    ) {
         Text(
-            delta(itemA, itemB),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
+            text,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
         )
     }
 }
 
 @Composable
-private fun DatePicker(label: String, items: List<TimelineItem>, selected: Int, modifier: Modifier, onPick: (Int) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box(modifier) {
-        TextButton(onClick = { open = true }) { Text("$label: ${formatDay(items[selected].taken_on)}") }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            items.forEachIndexed { i, item ->
-                DropdownMenuItem(text = { Text(formatDay(item.taken_on)) }, onClick = {
-                    onPick(i)
-                    open = false
-                })
-            }
-        }
+private fun DeltaChip(text: String) {
+    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = TNUM),
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+        )
     }
 }
 
-private fun delta(a: TimelineItem, b: TimelineItem): String {
+private fun deltas(a: TimelineItem, b: TimelineItem, imperial: Boolean): List<String> {
     val days = java.time.temporal.ChronoUnit.DAYS.between(
         java.time.LocalDate.parse(a.taken_on),
         java.time.LocalDate.parse(b.taken_on),
     )
-    val weight = if (a.weight_kg != null && b.weight_kg != null) " · %+.1f kg".format(b.weight_kg - a.weight_kg) else ""
-    return "$days days apart$weight"
-}
-
-/** Top bar with a back arrow and the screen title, as on every Android app. */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable
-fun BackBar(title: String, onBack: () -> Unit) {
-    androidx.compose.material3.TopAppBar(
-        title = { Text(title) },
-        navigationIcon = {
-            androidx.compose.material3.IconButton(onClick = onBack) {
-                androidx.compose.material3.Icon(
-                    androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                )
-            }
-        },
-    )
+    val out = mutableListOf("$days days apart")
+    if (a.weight_kg != null && b.weight_kg != null) {
+        val change = (b.weight_kg - a.weight_kg) * if (imperial) 2.20462262185 else 1.0
+        out += "%+.1f %s".format(change, if (imperial) "lb" else "kg").replace('-', '−')
+    }
+    return out
 }

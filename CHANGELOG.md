@@ -10,7 +10,10 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 - **Instagram cards**: a before/after card sized for a story (9:16) or a post (4:5), dark, with the change in big type, both aligned photos and the weight, body fat and waist changes. In the web export menu (`GET /api/export/social.png`).
 
 ### Changed
-- Android: the timeline's bottom is a time control with the first and last dates and an action bar (Overlay, Compare, camera); the whole app uses Flex's blue in light and dark.
+- **Android redesign**: metric tiles with changes at the top of the timeline, a pill slot switcher, a time control with the first and last dates, an action bar (Overlay, Compare, Share, camera); a camera screen like a camera app; restyled compare, settings, sign-in and measurements; Flex's blue everywhere, light and dark.
+- **Android: pinch to zoom** on the timeline photo, kept while stepping through time; **tap the left or right third** for the previous or next session (the horizontal swipe no longer switches slots: use the slot switcher); double-tap to zoom in or out.
+- **Android: Instagram cards**: pick the sessions, story or post and the look, preview, then share (Instagram is in the share sheet) or save to the gallery.
+- Android: Compare shows the weight change in the user's unit.
 
 ## [0.9.0] - 2026-10-13
 

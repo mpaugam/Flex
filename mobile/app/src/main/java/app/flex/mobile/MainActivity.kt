@@ -8,13 +8,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import app.flex.mobile.ui.capture.CaptureScreen
 import app.flex.mobile.ui.compare.CompareScreen
 import app.flex.mobile.ui.login.LoginScreen
 import app.flex.mobile.ui.settings.SettingsScreen
+import app.flex.mobile.ui.share.ShareScreen
 import app.flex.mobile.ui.theme.FlexTheme
 import app.flex.mobile.ui.timeline.TimelineScreen
 
@@ -54,12 +57,35 @@ class MainActivity : ComponentActivity() {
                                 container,
                                 onCapture = { nav.navigate("capture") },
                                 onCompare = { nav.navigate("compare") },
+                                onShare = { slot, label, photo ->
+                                    nav.navigate("share?slot=$slot&label=${android.net.Uri.encode(label ?: "")}&photo=$photo")
+                                },
                                 onSettings = { nav.navigate("settings") },
                                 onSignedOut = { nav.navigate("login") { popUpTo(0) } },
                             )
                         }
                         composable("compare") {
                             CompareScreen(container, onBack = { nav.popBackStack() })
+                        }
+                        composable(
+                            "share?slot={slot}&label={label}&photo={photo}",
+                            arguments = listOf(
+                                navArgument("slot") { defaultValue = "front" },
+                                navArgument("label") { defaultValue = "" },
+                                navArgument("photo") {
+                                    type = NavType.IntType
+                                    defaultValue = 0
+                                },
+                            ),
+                        ) { entry ->
+                            val args = entry.arguments
+                            ShareScreen(
+                                container,
+                                slot = args?.getString("slot") ?: "front",
+                                label = args?.getString("label")?.ifEmpty { null },
+                                photoId = args?.getInt("photo") ?: 0,
+                                onBack = { nav.popBackStack() },
+                            )
                         }
                         composable("capture") {
                             CaptureScreen(container, onDone = { nav.popBackStack() })

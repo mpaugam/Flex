@@ -44,12 +44,18 @@ Cleartext is allowed by the manifest so that home addresses work. The app's chec
 - Warns about plain HTTP outside a home or Tailscale address.
 
 **Timeline**
-- One slot at a time: tabs, or swipe.
+- One slot at a time, chosen in the slot switcher.
 - Each photo is drawn with the alignment matrix and display frame from `/api/timeline`, exactly as on the web.
+- On the photo: a tap on the left third goes to the previous session, on the right third to the next (stories style, with a tick of haptics). Pinch zooms (up to 5x), one finger pans while zoomed, a double tap in the middle zooms in there or back out. The zoom is a view transform over the aligned rendering, kept per slot while moving through time, so one muscle can be followed across the series; the photo never leaves its frame.
 - A slider over the dates, and "Overlay previous session" (ghost).
 - The framing hints of the photo.
-- The session's weight, body fat and waist, with an edit dialog (all tape measurements). Values are in the user's units: kg and cm, or lb and in. Only the fields that changed are sent.
+- The session's metrics as tiles (weight, body fat, each tape measurement it has), each with its change since the previous session that recorded it, and an edit dialog for all of them. Values are in the user's units: kg and cm, or lb and in. Only the fields that changed are sent.
 - Avatar menu: Settings, Sign out.
+
+**Share (before and after)**
+- From the timeline's Share action: a card rendered by the server (`/api/export/social.png`), Story 9:16 or Post 4:5.
+- Before and after sessions of one slot (defaults: the first session and the one on screen), and the look switches: blur face (with a note that it is not anonymity), blur background, even colours. The card preview follows every choice.
+- Share hands the PNG to the Android share sheet (Instagram, messages, …) through a FileProvider limited to `cache/shared/`, which holds only the last card. Save writes it to `Pictures/Flex/`.
 
 **New session (camera)**
 - The slot's reference photo as a ghost, with adjustable opacity. Without a reference yet, a generic silhouette with head and feet lines.
@@ -60,7 +66,7 @@ Cleartext is allowed by the manifest so that home addresses work. The app's chec
 - A retry after a failure puts the photos into the session if the first attempt reached the server, instead of creating a second one.
 
 **Compare**
-- Before and after of one slot, with a wipe line to drag.
+- Before and after of one slot, with a wipe line to drag (or tap), and the days and weight between them.
 
 **Settings**
 - Server and version, account, app version.

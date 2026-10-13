@@ -3,7 +3,6 @@ package app.flex.mobile.ui.timeline
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,27 +16,29 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Compare
+import androidx.compose.material.icons.outlined.IosShare
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,31 +50,39 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.flex.mobile.data.AppContainer
 import app.flex.mobile.data.api.Timeline
 import app.flex.mobile.data.api.TimelineSlot
+import app.flex.mobile.ui.common.SlotSwitcher
+import app.flex.mobile.ui.common.TNUM
 import app.flex.mobile.ui.theme.Warn
+import java.time.temporal.ChronoUnit
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val SLOT_NAMES = mapOf("front" to "Front", "back" to "Back", "side" to "Side", "bonus" to "Extra")
 private val DAY = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH)
+private val WEEKDAY = DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)
 
 fun formatDay(day: String): String = LocalDate.parse(day).format(DAY)
 
-/** One slot at a time (tabs, or swipe), the aligned photo, a scrubber over the dates. */
+/**
+ * One slot at a time (the slot switcher), the aligned photo, a scrubber over the dates.
+ * On the photo: pinch to zoom, one finger to pan while zoomed, tap left or right for the
+ * previous or next session. The zoom is kept per slot while moving through time.
+ */
 @Composable
 fun TimelineScreen(
     container: AppContainer,
     onCapture: () -> Unit,
     onCompare: () -> Unit,
+    onShare: (slot: String, label: String?, photoId: Int) -> Unit,
     onSettings: () -> Unit,
     onSignedOut: () -> Unit,
 ) {
@@ -88,6 +97,8 @@ fun TimelineScreen(
     var editing by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
+    // Per slot: a zoom on the abs of the front says nothing about the back.
+    val zooms = remember { mutableStateMapOf<String, PhotoZoom>() }
 
     LaunchedEffect(Unit) {
         runCatching { container.api.timelineSlots().filter { it.count > 0 } }
@@ -141,82 +152,100 @@ fun TimelineScreen(
 
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Header: weekday and day count over a big date, the avatar at the end.
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Column(Modifier.weight(1f)) {
-                    Text(item?.let { formatDay(it.taken_on) } ?: "Flex", style = MaterialTheme.typography.headlineMedium)
-                    val entry = entries.firstOrNull { it.id == item?.entry_id }
-                    if (entry != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                metricsLine(entry, imperial).ifEmpty { "No weight yet" },
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            androidx.compose.material3.TextButton(onClick = { editing = true }) {
-                                Text(if (entry.weight_kg == null) "Add" else "Edit")
-                            }
-                        }
-                        if (editing) {
-                            MetricsDialog(
-                                container,
-                                entry,
-                                imperial,
-                                onDismiss = { editing = false },
-                                onSaved = {
-                                    editing = false
-                                    reload++
-                                },
-                            )
-                        }
+                    if (item != null && t != null) {
+                        val day = LocalDate.parse(item.taken_on)
+                        val since = ChronoUnit.DAYS.between(LocalDate.parse(t.items.first().taken_on), day)
+                        Text(
+                            day.format(WEEKDAY) + if (since > 0) " · day $since" else " · first session",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
+                    Text(
+                        item?.let { formatDay(it.taken_on) } ?: "Flex",
+                        style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = TNUM),
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
                 UserMenu(username, onSettings) {
                     container.prefs.token = null
                     onSignedOut()
                 }
             }
-            if (slots.isNotEmpty()) {
-                SecondaryTabRow(selectedTabIndex = slotIndex) {
-                    slots.forEachIndexed { i, s ->
-                        Tab(selected = i == slotIndex, onClick = { slotIndex = i }, text = {
-                            Text(SLOT_NAMES[s.slot] ?: s.slot)
-                        })
-                    }
+            val entry = entries.firstOrNull { it.id == item?.entry_id }
+            if (entry != null) {
+                MetricTiles(
+                    entry,
+                    entries,
+                    imperial,
+                    onEdit = { editing = true },
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                )
+                if (editing) {
+                    MetricsDialog(
+                        container,
+                        entry,
+                        imperial,
+                        onDismiss = { editing = false },
+                        onSaved = {
+                            editing = false
+                            reload++
+                        },
+                    )
                 }
+            }
+            if (slots.size > 1) {
+                SlotSwitcher(
+                    slots.map { it.slot },
+                    slotIndex,
+                    { slotIndex = it },
+                    Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                )
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
             // The photo and its time control share the space above the action bar.
             Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (t != null && item != null) {
+                if (t != null && item != null && slot != null) {
                     val frame = t.frame
-                    AlignedPhoto(
-                        bitmap = bitmap,
-                        matrix = item.matrix,
-                        frame = frame,
-                        ghost = ghostBitmap,
-                        ghostMatrix = previous?.matrix,
+                    val zoomKey = "${slot.slot}|${slot.label}"
+                    ZoomStage(
+                        zoom = zooms[zoomKey] ?: PhotoZoom(),
+                        onZoom = { zooms[zoomKey] = it },
+                        onStep = { dir ->
+                            val next = index + dir
+                            if (next in t.items.indices) {
+                                index = next
+                                true
+                            } else {
+                                false
+                            }
+                        },
                         modifier = Modifier
                             .padding(start = 16.dp, end = 16.dp, top = 16.dp)
                             .weight(1f, fill = false)
                             .aspectRatio((frame[2] / frame[3]).toFloat())
-                            .clip(RoundedCornerShape(20.dp))
-                            .pointerInput(slots.size) {
-                                var dx = 0f
-                                detectHorizontalDragGestures(
-                                    onDragStart = { dx = 0f },
-                                    onDragEnd = {
-                                        if (dx < -80 && slotIndex < slots.lastIndex) slotIndex++
-                                        if (dx > 80 && slotIndex > 0) slotIndex--
-                                    },
-                                ) { _, amount -> dx += amount }
-                            },
-                    )
+                            .clip(RoundedCornerShape(24.dp)),
+                    ) {
+                        AlignedPhoto(
+                            bitmap = bitmap,
+                            matrix = item.matrix,
+                            frame = frame,
+                            ghost = ghostBitmap,
+                            ghostMatrix = previous?.matrix,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                     if (item.framing.isNotEmpty()) {
-                        Text(
-                            "Framing: " + item.framing.joinToString(", ") { framingText(it.code, it.value) },
-                            color = Warn,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                        FramingNote(
+                            item.framing.joinToString(", ") { framingText(it.code, it.value) },
+                            Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
                         )
                     }
                     if (t.items.size > 1) {
@@ -226,19 +255,31 @@ fun TimelineScreen(
                             first = t.items.first().taken_on,
                             last = t.items.last().taken_on,
                             onIndex = { index = it },
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
                         )
                     }
                 }
             }
             ActionBar(
                 showViews = t != null && item != null,
+                canPair = (t?.items?.size ?: 0) > 1,
                 ghost = ghost,
                 onGhost = { ghost = !ghost },
                 onCompare = onCompare,
+                onShare = { if (slot != null && item != null) onShare(slot.slot, slot.label, item.photo_id) },
                 onCapture = onCapture,
             )
         }
+    }
+}
+
+/** The framing hints of the photo, as a quiet warning line. */
+@Composable
+private fun FramingNote(text: String, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = Warn, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("Framing: $text", color = Warn, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -322,14 +363,16 @@ private const val MAX_TICKS = 40
 
 /**
  * The bottom bar (Material 3 Expressive toolbar + FAB): the view tools share a pill that takes the
- * width, the camera is the one accent button at the end, both 56 dp tall.
+ * width, each an icon over its label; the camera is the one accent button at the end. 64 dp tall.
  */
 @Composable
 private fun ActionBar(
     showViews: Boolean,
+    canPair: Boolean,
     ghost: Boolean,
     onGhost: () -> Unit,
     onCompare: () -> Unit,
+    onShare: () -> Unit,
     onCapture: () -> Unit,
 ) {
     Row(
@@ -343,9 +386,12 @@ private fun ActionBar(
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = Modifier.weight(1f),
             ) {
-                Row(Modifier.height(56.dp).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.height(64.dp).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     ToolSegment(Icons.Outlined.Layers, "Overlay", ghost, onGhost, Modifier.weight(1f))
-                    ToolSegment(Icons.Outlined.Compare, "Compare", false, onCompare, Modifier.weight(1f))
+                    if (canPair) {
+                        ToolSegment(Icons.Outlined.Compare, "Compare", false, onCompare, Modifier.weight(1f))
+                        ToolSegment(Icons.Outlined.IosShare, "Share", false, onShare, Modifier.weight(1f))
+                    }
                 }
             }
         } else {
@@ -353,10 +399,11 @@ private fun ActionBar(
         }
         FloatingActionButton(
             onClick = onCapture,
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(20.dp),
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
             elevation = FloatingActionButtonDefaults.elevation(2.dp, 2.dp, 2.dp, 4.dp),
+            modifier = Modifier.size(64.dp),
         ) { Icon(Icons.Filled.PhotoCamera, contentDescription = "New photo session") }
     }
 }
@@ -377,13 +424,12 @@ private fun ToolSegment(
         contentColor = if (selected) colors.primary else colors.onSurface,
         modifier = modifier.fillMaxHeight().semantics { this.selected = selected },
     ) {
-        Row(
-            Modifier.padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
         ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
     }
 }
@@ -403,14 +449,6 @@ fun framingText(code: String, value: Double?): String {
     }
 }
 
-fun metricsLine(entry: app.flex.mobile.data.api.Entry, imperial: Boolean): String {
-    val parts = mutableListOf<String>()
-    entry.weight_kg?.let { parts += if (imperial) "%.1f lb".format(it * 2.20462262185) else "%.1f kg".format(it) }
-    entry.body_fat_pct?.let { parts += "%.1f%% fat".format(it) }
-    entry.waist_cm?.let { parts += if (imperial) "waist %.1f in".format(it / 2.54) else "waist %.1f cm".format(it) }
-    return parts.joinToString(" · ")
-}
-
 /** Round avatar with the account's initial; its menu holds the account, Settings and Sign out. */
 @Composable
 fun UserMenu(username: String, onSettings: () -> Unit, onSignOut: () -> Unit) {
@@ -419,13 +457,15 @@ fun UserMenu(username: String, onSettings: () -> Unit, onSignOut: () -> Unit) {
         androidx.compose.material3.Surface(
             onClick = { open = true },
             shape = androidx.compose.foundation.shape.CircleShape,
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            modifier = Modifier.padding(end = 12.dp).size(40.dp),
+            color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.padding(end = 12.dp).size(44.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Text(
                     username.take(1).uppercase().ifEmpty { "?" },
                     style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
         }

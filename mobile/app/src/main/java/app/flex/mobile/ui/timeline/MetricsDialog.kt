@@ -2,11 +2,15 @@ package app.flex.mobile.ui.timeline
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.ui.text.font.FontWeight
+import app.flex.mobile.ui.common.TNUM
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -57,29 +61,48 @@ fun MetricsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Weight and measurements") },
+        title = { Text("Measurements") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 @Composable
-                fun field(label: String, value: String, set: (String) -> Unit) = OutlinedTextField(
+                fun field(label: String, unit: String, value: String, modifier: Modifier, set: (String) -> Unit) = OutlinedTextField(
                     value = value,
                     onValueChange = set,
                     label = { Text(label) },
+                    suffix = { Text(unit) },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = TNUM),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = modifier,
                 )
-                field("Weight ($weightUnit)", weight) { weight = it }
-                field("Body fat (%)", fat) { fat = it }
-                field("Waist ($lengthUnit)", waist) { waist = it }
-                field("Chest ($lengthUnit)", chest) { chest = it }
-                field("Arm ($lengthUnit)", arm) { arm = it }
-                field("Thigh ($lengthUnit)", thigh) { thigh = it }
+
+                @Composable
+                fun heading(text: String) = Text(
+                    text,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                heading("Body")
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    field("Weight", weightUnit, weight, Modifier.weight(1f)) { weight = it }
+                    field("Body fat", "%", fat, Modifier.weight(1f)) { fat = it }
+                }
+                heading("Tape")
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    field("Waist", lengthUnit, waist, Modifier.weight(1f)) { waist = it }
+                    field("Chest", lengthUnit, chest, Modifier.weight(1f)) { chest = it }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    field("Arm", lengthUnit, arm, Modifier.weight(1f)) { arm = it }
+                    field("Thigh", lengthUnit, thigh, Modifier.weight(1f)) { thigh = it }
+                }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
-            TextButton(onClick = {
+            Button(onClick = {
                 scope.launch {
                     try {
                         val patch = mutableMapOf<String, Any?>()

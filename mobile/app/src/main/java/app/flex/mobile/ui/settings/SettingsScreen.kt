@@ -6,9 +6,28 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import app.flex.mobile.ui.common.BackBar
+import app.flex.mobile.ui.common.SectionCard
+import app.flex.mobile.ui.common.SettingRow
+import app.flex.mobile.ui.common.SwitchRow
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,57 +75,96 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit, onSignedOut: () 
         if (granted.containsAll(health.required)) importHealth() else healthMessage = "Permission not granted."
     }
     val url = container.prefs.serverUrl ?: ""
+    var gallery by remember { mutableStateOf(container.prefs.galleryCopy) }
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-    app.flex.mobile.ui.compare.BackBar("Settings", onBack)
-    Column(
-        Modifier
-            .verticalScroll(androidx.compose.foundation.rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text("Server: $url", style = MaterialTheme.typography.bodyLarge)
-        Text(server, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (url.startsWith("http") && !Prefs.isEncrypted(url) && !Prefs.isPrivateHttp(url)) {
-            Text("Plain HTTP outside Tailscale: photos travel unencrypted.", color = Warn)
-        }
-        Text("Signed in as $user", style = MaterialTheme.typography.bodyLarge)
-        Text("App ${BuildConfig.VERSION_NAME}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("Health Connect", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "Fills the weight and body fat of your sessions from Health Connect (scales, Google Health): the reading of the same day, else the closest within 2 days. Values typed in Flex are kept. Automatic: every time the app opens, and twice a day in the background once allowed.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall,
-        )
-        OutlinedButton(
-            enabled = health.available(),
-            onClick = {
-                scope.launch {
-                    if (health.granted()) importHealth() else askHealth.launch(health.permissions)
+        BackBar("Settings", onBack)
+        Column(
+            Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            // Who and where: the account on top, like every app's settings.
+            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(56.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(user.take(1).uppercase(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    Spacer(Modifier.width(16.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(user, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        Text("Signed in", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
-            },
-        ) { Text(if (health.available()) "Import from Health Connect" else "Health Connect not installed") }
-        healthMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-        var gallery by remember { mutableStateOf(container.prefs.galleryCopy) }
-        androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Copy shots to the gallery", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "Each photo is also saved in Pictures/Flex/<date> before the upload, so nothing is lost if it fails. A cloud photo backup (Google Photos) would upload that folder too: exclude it there, or turn this off.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                )
             }
-            androidx.compose.material3.Switch(checked = gallery, onCheckedChange = {
-                gallery = it
-                container.prefs.galleryCopy = it
-            })
+            SectionCard("Server") {
+                SettingRow("Address", url)
+                SettingRow("Version", server)
+                if (url.startsWith("http") && !Prefs.isEncrypted(url) && !Prefs.isPrivateHttp(url)) {
+                    SettingRow("Not encrypted", "Plain HTTP outside Tailscale: photos travel unencrypted.", supportingColor = Warn)
+                }
+            }
+            SectionCard("Health Connect") {
+                SettingRow(
+                    "Weight and body fat",
+                    "Fills the weight and body fat of your sessions from Health Connect (scales, Google Health): the reading of the same day, else the closest within 2 days. Values typed in Flex are kept. Automatic: every time the app opens, and twice a day in the background once allowed.",
+                )
+                FilledTonalButton(
+                    enabled = health.available(),
+                    onClick = {
+                        scope.launch {
+                            if (health.granted()) importHealth() else askHealth.launch(health.permissions)
+                        }
+                    },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                ) { Text(if (health.available()) "Import from Health Connect" else "Health Connect not installed") }
+                healthMessage?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                }
+            }
+            SectionCard("Photos") {
+                SwitchRow(
+                    "Copy shots to the gallery",
+                    "Each photo is also saved in Pictures/Flex/<date> before the upload, so nothing is lost if it fails. A cloud photo backup (Google Photos) would upload that folder too: exclude it there, or turn this off.",
+                    gallery,
+                ) {
+                    gallery = it
+                    container.prefs.galleryCopy = it
+                }
+            }
+            BackupSection(container)
+            SectionCard("Account") {
+                Surface(
+                    onClick = {
+                        container.prefs.token = null
+                        onSignedOut()
+                    },
+                    color = Color.Transparent,
+                ) {
+                    SettingRow("Sign out") {
+                        Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                DeleteAccount(container, onSignedOut)
+            }
+            Text(
+                "Flex for Android ${BuildConfig.VERSION_NAME}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
         }
-        BackupSection(container)
-        OutlinedButton(onClick = {
-            container.prefs.token = null
-            onSignedOut()
-        }) { Text("Sign out") }
-        DeleteAccount(container, onSignedOut)
     }
-}
 }

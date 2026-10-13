@@ -9,12 +9,14 @@ import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /** Manual dependency injection: one instance, built by FlexApp. The API client is rebuilt
@@ -89,6 +91,18 @@ class AppContainer(context: Context) {
                     response.body.byteStream().use { BitmapFactory.decodeStream(it) }
                 }
             }.getOrNull()?.also { bitmaps.put(path, it) }
+        }
+    }
+
+    /** The bytes of an API resource rendered on demand (an export image), with the same
+     * token. Not cached; cancelling the coroutine abandons the request. */
+    suspend fun fetch(path: String): ByteArray {
+        val base = prefs.serverUrl ?: throw IOException("No server configured")
+        return runInterruptible(Dispatchers.IO) {
+            http.newCall(Request.Builder().url(base + path).build()).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("Server error ${response.code}")
+                response.body.bytes()
+            }
         }
     }
 }

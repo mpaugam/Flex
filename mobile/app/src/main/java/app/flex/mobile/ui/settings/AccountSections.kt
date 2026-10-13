@@ -5,7 +5,17 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import app.flex.mobile.ui.common.SectionCard
+import app.flex.mobile.ui.common.SettingRow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -67,22 +77,27 @@ fun BackupSection(container: AppContainer) {
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Backup", style = MaterialTheme.typography.titleMedium)
-        Text(
+    SectionCard("Backup") {
+        SettingRow(
+            "Backup ZIP",
             "Every photo and all your data in one ZIP, saved where you choose: this phone, or a cloud drive such as Google Drive from the file picker. Restore puts it back, on this server or another one; existing sessions are kept.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(enabled = !busy, onClick = { saveTo.launch("flex-backup-${LocalDate.now()}.zip") }) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(enabled = !busy, onClick = { saveTo.launch("flex-backup-${LocalDate.now()}.zip") }) {
                 Text("Save a backup…")
             }
             OutlinedButton(enabled = !busy, onClick = { restoreFrom.launch(arrayOf("application/zip")) }) {
                 Text("Restore…")
             }
         }
-        message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        message?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
     }
 }
 
@@ -93,8 +108,10 @@ fun DeleteAccount(container: AppContainer, onSignedOut: () -> Unit) {
     var password by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    TextButton(onClick = { open = true }) {
-        Text("Delete account", color = MaterialTheme.colorScheme.error)
+    Surface(onClick = { open = true }, color = Color.Transparent) {
+        SettingRow("Delete account", "Removes every photo and session from the server.", titleColor = MaterialTheme.colorScheme.error) {
+            Icon(Icons.Outlined.DeleteForever, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+        }
     }
     if (!open) return
     AlertDialog(

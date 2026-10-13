@@ -65,6 +65,12 @@ There are two clients: a web app (desktop first) and a native Android app (`mobi
 - Timeline, compare, and weight and measurements.
 - Weight and body fat imported from **Health Connect** (smart scales, Google Health).
 - Local reminders, backup to a cloud drive.
+- Pinch to zoom on a muscle and keep the zoom while stepping through time (tap left or right).
+- Instagram story and post cards, shared straight from the app.
+
+| Timeline | Camera with the ghost | Instagram card |
+|---|---|---|
+| <img src="docs/images/android-timeline.png" alt="Android timeline: metric tiles, the aligned photo, the time control and the action bar" width="216"> | <img src="docs/images/android-capture.png" alt="Android camera: the reference as a ghost, a level line, the timer and the shutter" width="216"> | <img src="docs/images/android-share.png" alt="Android share screen: a preview of the Instagram story card, format, sessions and look" width="216"> |
 
 See [`mobile/README.md`](mobile/README.md).
 
