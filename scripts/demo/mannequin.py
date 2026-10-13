@@ -80,9 +80,7 @@ def front_body(px, py, b: Body, back: bool):
     torso = union(
         [
             capsule(px, py, (cx, 262), (cx, 336), 26, 32),  # neck
-            capsule(
-                px, py, (cx - sx + 28, 392), (cx + sx - 28, 392), 44, 44
-            ),  # shoulders
+            capsule(px, py, (cx - sx + 28, 392), (cx + sx - 28, 392), 44, 44),  # shoulders
             ellipse(px, py, (cx, 452), 142 * b.chest, 112),  # chest
             ellipse(px, py, (cx, 590), 110 * b.waist, 110),  # waist
             ellipse(px, py, (cx, 715), 132 * b.hips, 96),  # hips
@@ -107,9 +105,7 @@ def front_body(px, py, b: Body, back: bool):
         limbs += [
             capsule(px, py, hip, knee, 70 * b.legs, 46 * b.legs),
             capsule(px, py, knee, ankle, 46 * b.legs, 29),
-            ellipse(
-                px, py, (ankle[0] + side * (0 if back else 10), 1370), 32, 23
-            ),  # foot
+            ellipse(px, py, (ankle[0] + side * (0 if back else 10), 1370), 32, 23),  # foot
         ]
         mid = (hip[0] + (knee[0] - hip[0]) * 0.47, hip[1] + (knee[1] - hip[1]) * 0.47)
         shorts.append(capsule(px, py, hip, mid, 74 * b.legs, 64 * b.legs))
@@ -124,9 +120,7 @@ def side_body(px, py, b: Body):
         [
             capsule(px, py, (cx + 4, 262), (cx - 2, 336), 27, 32),  # neck
             ellipse(px, py, (cx + 2, 450), 84 * b.chest, 116),  # chest depth
-            ellipse(
-                px, py, (cx + 6 + b.belly * 0.6, 598), 72 * b.waist + b.belly * 0.4, 104
-            ),
+            ellipse(px, py, (cx + 6 + b.belly * 0.6, 598), 72 * b.waist + b.belly * 0.4, 104),
             ellipse(px, py, (cx - 8, 720), 90 * b.hips, 94),  # glutes
         ],
         48,
@@ -183,15 +177,11 @@ def render(slot: str, body: Body, seed: int) -> Image.Image:
     s = np.zeros((H, W), np.uint8)
     feet = ((x - W / 2) / 190) ** 2 + ((y - 1392) / 26) ** 2 < 1
     s[feet] = 120
-    shadow = (
-        np.asarray(Image.fromarray(s).filter(ImageFilter.GaussianBlur(18)), float) / 255
-    )
+    shadow = np.asarray(Image.fromarray(s).filter(ImageFilter.GaussianBlur(18)), float) / 255
     room *= (1 - 0.35 * shadow)[..., None]
     # Contact shadow on the wall, to the right of the body (light from the top left).
     wall_shadow = np.asarray(
-        Image.fromarray(((d < 0) * 90).astype(np.uint8)).filter(
-            ImageFilter.GaussianBlur(28)
-        ),
+        Image.fromarray(((d < 0) * 90).astype(np.uint8)).filter(ImageFilter.GaussianBlur(28)),
         float,
     )
     wall_shadow = np.roll(wall_shadow, (12, 26), axis=(0, 1)) / 255

@@ -57,9 +57,7 @@ def main() -> None:
             patch["phase"] = "cut"
         elif i == round(len(rows) * 0.55):
             patch["phase"] = "bulk"
-        client.patch(
-            f"/api/entries/{entry.json()['id']}", json=patch
-        ).raise_for_status()
+        client.patch(f"/api/entries/{entry.json()['id']}", json=patch).raise_for_status()
         print("added", day, flush=True)
 
     for _ in range(200):
