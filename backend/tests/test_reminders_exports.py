@@ -168,6 +168,44 @@ def test_compare_png(client, fake):
     assert blurred.content != response.content
 
 
+def test_sheet_panels_match_and_have_even_margins(client, fake):
+    """Every photo the same size with the same caption band, weight or not, and a white
+    margin on every side, top included."""
+    from app.render import sheet
+
+    photo = Image.new("RGB", (300, 500), (40, 40, 40))
+    out = sheet([(photo, ["1 January 2024", "80.0 kg"]), (photo, ["1 March 2024", ""])], 2)
+    margin = max(24, 500 // 30)
+    assert out.width == 2 * margin + 2 * 300 + margin
+    pixels = out.load()
+    assert pixels[margin + 10, margin // 2] == (255, 255, 255)  # margin above the photo
+    assert pixels[margin + 10, margin + 1] == (40, 40, 40)
+    assert pixels[out.width - margin - 10, margin + 1] == (40, 40, 40)  # same top for both
+
+    # Timelapse frames: the same size with or without a weight.
+    from app.render import caption
+
+    assert caption(photo, ["1 January 2024", "80.0 kg"]).size == caption(photo, ["x", ""]).size
+
+
+def test_contact_sheet_of_several_dates(client, fake):
+    register(client)
+    fake(Similarity(), Similarity(), Similarity())
+    ids = []
+    for day, weight in (("2024-01-01", "80"), ("2024-02-01", None), ("2024-03-01", "78")):
+        data = {"taken_on": day, **({"weight": weight} if weight else {})}
+        entry = client.post("/api/entries", data=data, files={"front": textured_jpeg()}).json()
+        ids.append(entry["photos"][0]["id"])
+    response = client.get("/api/export/sheet.png", params={"ids": ",".join(map(str, ids[::-1]))})
+    assert response.status_code == 200
+    assert "2024-01-01-to-2024-03-01" in response.headers["content-disposition"]
+    image = Image.open(io.BytesIO(response.content))
+    assert image.width > image.height  # one row of three
+    one = client.get("/api/export/sheet.png", params={"ids": str(ids[0])})
+    assert one.status_code == 422
+    assert client.get("/api/export/sheet.png", params={"ids": "1,x"}).status_code == 422
+
+
 def test_compare_png_refuses_blur_without_landmarks(client):
     register(client)
     a = client.post("/api/entries", data={"taken_on": "2024-01-01"}, files={"front": jpeg()}).json()
@@ -210,7 +248,9 @@ def test_timelapse(client, fake, fmt):
     fake(Similarity(), Similarity(1.02, 0, 0, 0), Similarity(0.98, 0, 0, 0))
     for day in ("2024-01-01", "2024-02-01", "2024-03-01"):
         client.post("/api/entries", data={"taken_on": day}, files={"front": jpeg()})
-    started = client.post("/api/export/timelapse", json={"slot": "front", "format": fmt, "fps": 2})
+    started = client.post(
+        "/api/export/timelapse", json={"slot": "front", "format": fmt, "seconds": 0.3}
+    )
     assert started.status_code == 202
     job = wait_for(client, started.json()["id"])
     assert job["status"] == "done", job
@@ -218,10 +258,17 @@ def test_timelapse(client, fake, fmt):
     if fmt == "gif":
         gif = Image.open(io.BytesIO(data))
         assert gif.n_frames == 3
+        assert gif.info["duration"] == 300  # ms per photo
+        # The wordmark sits at the bottom right of the caption band.
+        frame = gif.convert("RGB")
+        corner = frame.crop((frame.width * 3 // 4, frame.height - 40, frame.width, frame.height))
+        assert len(set(corner.getdata())) > 2
     else:
         assert data[4:8] == b"ftyp"
     # Same request again: served from the cache.
-    again = client.post("/api/export/timelapse", json={"slot": "front", "format": fmt, "fps": 2})
+    again = client.post(
+        "/api/export/timelapse", json={"slot": "front", "format": fmt, "seconds": 0.3}
+    )
     assert again.json()["status"] == "done"
 
 

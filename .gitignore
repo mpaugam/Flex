@@ -37,6 +37,7 @@ lab_output/
 *.mov
 *.MOV
 !frontend/public/**/*.png
+!backend/app/assets/*.png
 !frontend/src/assets/**/*.png
 !testdata/public/**
 !docs/images/**

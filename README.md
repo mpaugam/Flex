@@ -11,7 +11,7 @@ Each entry holds up to four photos (front, back, side and one extra pose), a wei
 - **Timeline viewer**: the four slots side by side, all panels the same size with the body at the same place, a Google Photos style scrubber, keyboard and mouse wheel navigation, optional guide lines (head, shoulders, hips, knees, feet), weight and body fat trends.
 - **Automatic alignment** with a quality status per photo (Aligned, Check alignment, Adjusted by hand) and a **review page** for the photos that need a look, which also suggests the best reference photo.
 - **Adjust dialog**: move, scale and rotate by hand against a ghost of the reference, flicker toggle, or drag the detected joints to fix a misdetection and let the alignment recompute.
-- **Compare** two dates with a wipe or blend, and **export** a before/after image, a timelapse (GIF or MP4) or a read-only share link with an expiry, each with an optional face blur.
+- **Compare** two dates with a wipe or blend, and **export** a before/after image, a contact sheet of any dates, a timelapse (GIF or MP4, time per photo of your choice) or a read-only share link with an expiry, each with an optional face blur.
 - **Import a ZIP** of an existing photo history: you see each photo and choose Front, Back, Side or Extra; photos of the same day become one entry.
 - Add or replace a single photo, or a session's weight, straight from the viewer.
 - **Export all your data** (ZIP of photos and a CSV of entries), photo reminders (a bell in the header), kg or lb, light and dark themes, an admin screen (registration, accounts), optional single sign-on (OIDC).

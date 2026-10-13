@@ -14,11 +14,13 @@ interface Props {
   b: TimelineItem;
 }
 
+const SHEET_MAX = 36;
+
 /** Export menu of the compare page: before/after image, timelapse, share link. */
-export default function ExportMenu({ slot, a, b }: Props) {
+export default function ExportMenu({ slot, a, b, items }: Props & { items: TimelineItem[] }) {
   const [blur, setBlur] = useState(false);
   const [sharesEnabled, setSharesEnabled] = useState(false);
-  const [dialog, setDialog] = useState<"timelapse" | "share" | null>(null);
+  const [dialog, setDialog] = useState<"sheet" | "timelapse" | "share" | null>(null);
 
   useEffect(() => {
     api
@@ -49,6 +51,15 @@ export default function ExportMenu({ slot, a, b }: Props) {
               className={styles.item}
               onClick={() => {
                 close();
+                setDialog("sheet");
+              }}
+            >
+              {strings.exportMenu.sheet}
+            </button>
+            <button
+              className={styles.item}
+              onClick={() => {
+                close();
                 setDialog("timelapse");
               }}
             >
@@ -68,6 +79,9 @@ export default function ExportMenu({ slot, a, b }: Props) {
           </div>
         )}
       </Popover>
+      {dialog === "sheet" && (
+        <SheetDialog items={items} initial={[a.photo_id, b.photo_id]} blur={blur} onClose={() => setDialog(null)} />
+      )}
       {dialog === "timelapse" && (
         <TimelapseDialog slot={slot} a={a} b={b} blur={blur} onClose={() => setDialog(null)} />
       )}
@@ -83,6 +97,80 @@ export default function ExportMenu({ slot, a, b }: Props) {
   );
 }
 
+/** Pick any dates of the timeline, download them side by side as one image. */
+function SheetDialog({
+  items,
+  initial,
+  blur,
+  onClose,
+}: {
+  items: TimelineItem[];
+  initial: number[];
+  blur: boolean;
+  onClose: () => void;
+}) {
+  const [chosen, setChosen] = useState<Set<number>>(() => new Set(initial));
+  const ids = items.filter((i) => chosen.has(i.photo_id)).map((i) => i.photo_id);
+  const valid = ids.length >= 2 && ids.length <= SHEET_MAX;
+
+  function toggle(id: number) {
+    setChosen((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  return (
+    <Modal title={strings.sheet.title} onClose={onClose} wide>
+      <p className="field-hint">{strings.sheet.hint}</p>
+      <div className={styles.sheetTools}>
+        <span className="tabular">
+          {ids.length} {strings.sheet.selected}
+          {ids.length > SHEET_MAX && ` · ${strings.sheet.max}`}
+        </span>
+        <span>
+          <button className="btn btn-ghost" onClick={() => setChosen(new Set(items.slice(0, SHEET_MAX).map((i) => i.photo_id)))}>
+            {strings.sheet.all}
+          </button>
+          <button className="btn btn-ghost" onClick={() => setChosen(new Set())}>
+            {strings.sheet.none}
+          </button>
+        </span>
+      </div>
+      <div className={styles.sheetGrid}>
+        {items.map((item) => (
+          <button
+            key={item.photo_id}
+            className={styles.sheetItem}
+            aria-pressed={chosen.has(item.photo_id)}
+            onClick={() => toggle(item.photo_id)}
+          >
+            <img src={item.urls.thumb} alt="" loading="lazy" />
+            <span className="tabular">{formatDay(item.taken_on)}</span>
+          </button>
+        ))}
+      </div>
+      {blur && <p className="field-hint">{strings.exportMenu.blurHint}</p>}
+      <div className={styles.actions}>
+        <button className="btn btn-ghost" onClick={onClose}>
+          {strings.timelapse.close}
+        </button>
+        {valid ? (
+          <a className="btn btn-primary" href={api.sheetImageUrl(ids, blur)} download>
+            {strings.sheet.download}
+          </a>
+        ) : (
+          <button className="btn btn-primary" disabled>
+            {strings.sheet.download}
+          </button>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
 function TimelapseDialog({
   slot,
   a,
@@ -92,7 +180,7 @@ function TimelapseDialog({
 }: Props & { blur: boolean; onClose: () => void }) {
   const [range, setRange] = useState<"all" | "between">("all");
   const [format, setFormat] = useState<"mp4" | "gif">("mp4");
-  const [fps, setFps] = useState(3);
+  const [seconds, setSeconds] = useState(0.5);
   const [job, setJob] = useState<TimelapseJob | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -104,7 +192,7 @@ function TimelapseDialog({
     start: range === "between" ? first.taken_on : null,
     end: range === "between" ? last.taken_on : null,
     format,
-    fps,
+    seconds,
     blur_face: blur,
   };
 
@@ -158,11 +246,11 @@ function TimelapseDialog({
           </select>
         </label>
         <label className="field">
-          <span className="field-label">{strings.timelapse.speed}</span>
-          <select className="input" value={fps} onChange={(e) => setFps(Number(e.target.value))}>
-            {[1, 2, 3, 4, 6, 8].map((n) => (
-              <option key={n} value={n}>
-                {n} {strings.timelapse.fps}
+          <span className="field-label">{strings.timelapse.perPhoto}</span>
+          <select className="input" value={seconds} onChange={(e) => setSeconds(Number(e.target.value))}>
+            {[0.2, 0.3, 0.5, 0.8, 1, 1.5, 2, 3].map((s) => (
+              <option key={s} value={s}>
+                {s} {strings.timelapse.seconds}
               </option>
             ))}
           </select>

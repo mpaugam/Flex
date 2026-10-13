@@ -123,12 +123,14 @@ export const api = {
   // Exports
   compareImageUrl: (a: number, b: number, blur: boolean) =>
     `/api/export/compare.png?${new URLSearchParams({ a: String(a), b: String(b), blur_face: String(blur) })}`,
+  sheetImageUrl: (photoIds: number[], blur: boolean) =>
+    `/api/export/sheet.png?${new URLSearchParams({ ids: photoIds.join(","), blur_face: String(blur) })}`,
   startTimelapse: (body: {
     slot: Slot;
     start?: string | null;
     end?: string | null;
     format: "gif" | "mp4";
-    fps: number;
+    seconds: number;
     blur_face: boolean;
   }) => request<TimelapseJob>("/export/timelapse", json("POST", body)),
   timelapse: (id: string) => request<TimelapseJob>(`/export/timelapse/${id}`),

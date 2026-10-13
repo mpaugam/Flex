@@ -104,7 +104,7 @@ export default function ComparePage() {
         </button>
         {timeline && itemA && itemB && (
           <div className={styles.exportSlot}>
-            <ExportMenu slot={timeline.slot} a={itemA} b={itemB} />
+            <ExportMenu slot={timeline.slot} a={itemA} b={itemB} items={timeline.items} />
           </div>
         )}
       </div>

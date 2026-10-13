@@ -9,7 +9,7 @@ import zipfile
 from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -113,13 +113,46 @@ def compare_image(
     )
 
 
+@router.get("/export/sheet.png")
+def sheet_image(
+    ids: str,
+    blur_face: bool = False,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Contact sheet: 2 to 36 photos of one timeline (comma-separated photo ids), aligned,
+    oldest first, with date and weight under each."""
+    try:
+        photo_ids = list(dict.fromkeys(int(i) for i in ids.split(",") if i.strip()))
+    except ValueError:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Invalid photo ids") from None
+    if len(photo_ids) > exports.SHEET_MAX:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, f"Choose 2 to {exports.SHEET_MAX} photos"
+        )
+    photos = sorted(
+        (get_owned_photo(db, user, i) for i in photo_ids),
+        key=lambda p: (p.entry.taken_on, p.entry.id),
+    )
+    png = exports.sheet_png(db, user, photos, blur_face)
+    name = f"flex-{photos[0].entry.taken_on}-to-{photos[-1].entry.taken_on}.png"
+    return Response(
+        png,
+        media_type="image/png",
+        headers={
+            "Content-Disposition": f'attachment; filename="{name}"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
 class TimelapseIn(BaseModel):
     slot: Slot
     label: str | None = Field(default=None, max_length=64)
     start: date | None = None
     end: date | None = None
     format: Literal["gif", "mp4"] = "mp4"
-    fps: int = Field(default=4, ge=1, le=30)
+    seconds: float = Field(default=0.5, ge=0.1, le=5)  # per photo
     blur_face: bool = False
 
 
@@ -146,7 +179,7 @@ def start_timelapse(
         db, user, body.slot, body.label, body.start, body.end
     )
     job = exports.start_timelapse(
-        db, user, photos, reference, body.format, body.fps, body.blur_face
+        db, user, photos, reference, body.format, body.seconds, body.blur_face
     )
     return _job_out(job)
 

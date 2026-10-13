@@ -56,7 +56,7 @@ class ShareIn(BaseModel):
     start: date | None = None
     end: date | None = None
     format: Literal["gif", "mp4"] = "mp4"
-    fps: int = Field(default=4, ge=1, le=30)
+    seconds: float = Field(default=0.5, ge=0.1, le=5)  # per photo
 
 
 class ShareOut(BaseModel):
@@ -114,7 +114,9 @@ def create_share(
         photos, reference = exports.timelapse_photos(
             db, user, body.slot, None, body.start, body.end
         )
-        exports.start_timelapse(db, user, photos, reference, body.format, body.fps, body.blur_face)
+        exports.start_timelapse(
+            db, user, photos, reference, body.format, body.seconds, body.blur_face
+        )
         params = {
             "photo_ids": [p.id for p in photos],
             "file_ids": [p.file_id for p in photos],
@@ -122,7 +124,7 @@ def create_share(
             "start": body.start.isoformat() if body.start else None,
             "end": body.end.isoformat() if body.end else None,
             "format": body.format,
-            "fps": body.fps,
+            "seconds": body.seconds,
             "photos": len(photos),
         }
     params["blur_face"] = body.blur_face
@@ -168,6 +170,11 @@ def revoke_share(
 
 
 # --- Public, no account ---
+
+
+def _seconds(params: dict) -> float:
+    """Seconds per photo. Links made before 0.7 stored a frame rate instead."""
+    return params["seconds"] if "seconds" in params else 1 / params["fps"]
 
 
 def _live_link(db: Session, token: str, request: Request) -> tuple[ShareLink, User, list[Photo]]:
@@ -230,7 +237,7 @@ def public_media(token: str, request: Request, db: Session = Depends(get_db)):
         return Response(png, media_type="image/png", headers=PUBLIC_HEADERS)
     _, reference = exports.timeline_of(db, user, photos[0])
     job = exports.start_timelapse(
-        db, user, photos, reference, link.params["format"], link.params["fps"], blur
+        db, user, photos, reference, link.params["format"], _seconds(link.params), blur
     )
     if job.status != "done":
         # Still rendering (first view, or the cache was cleared): the page retries.

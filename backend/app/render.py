@@ -4,6 +4,9 @@ face blur used by every export and share link.
 Each frame is resampled once, from the full variant, with the same matrix the viewer uses.
 """
 
+from functools import lru_cache
+from pathlib import Path
+
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
@@ -129,28 +132,73 @@ def font(size: int) -> ImageFont.ImageFont:
     return ImageFont.load_default(size=size)
 
 
-def caption(image: Image.Image, lines: list[str]) -> Image.Image:
-    """Date and weight on a light band under the photo."""
-    size = max(14, image.height // 40)
-    band = int(size * (1.6 + 1.35 * len(lines)))
-    out = Image.new("RGB", (image.width, image.height + band), (255, 255, 255))
-    out.paste(image, (0, 0))
-    draw = ImageDraw.Draw(out)
-    y = image.height + size * 0.8
-    for i, line in enumerate(lines):
+CAPTION_LINES = 2  # date, weight: every band has room for both, so panels match
+
+
+def _caption_metrics(photo_height: int) -> tuple[int, int]:
+    """Font size and band height of the caption under a photo of this height."""
+    size = max(14, photo_height // 40)
+    return size, int(size * (1.6 + 1.35 * CAPTION_LINES))
+
+
+def _draw_caption(draw: ImageDraw.ImageDraw, x: float, y: float, size: int, lines: list[str]):
+    y += size * 0.8
+    for i, line in enumerate(line for line in lines if line):
         draw.text(
-            (size, y),
+            (x, y),
             line,
             fill=(17, 20, 24) if i == 0 else (107, 114, 128),
             font=font(size if i == 0 else int(size * 0.8)),
         )
         y += size * 1.35
+
+
+WORDMARK = Path(__file__).parent / "assets" / "wordmark.png"
+
+
+@lru_cache
+def _wordmark(height: int) -> Image.Image:
+    mark = Image.open(WORDMARK).convert("RGBA")
+    return mark.resize((round(mark.width * height / mark.height), height), Image.Resampling.LANCZOS)
+
+
+def caption(image: Image.Image, lines: list[str], logo: bool = False) -> Image.Image:
+    """Date and weight on a light band under the photo, and the Flex wordmark at the bottom
+    right when logo is set. The band height does not depend on the lines, so every
+    timelapse frame has the same size, with or without a weight."""
+    size, band = _caption_metrics(image.height)
+    out = Image.new("RGB", (image.width, image.height + band), (255, 255, 255))
+    out.paste(image, (0, 0))
+    _draw_caption(ImageDraw.Draw(out), size, image.height, size, lines)
+    if logo:
+        mark = _wordmark(round(size * 1.3))
+        x = image.width - size - mark.width
+        y = image.height + (band - mark.height) // 2
+        out.paste(mark, (x, y), mark)
     return out
 
 
-def side_by_side(left: Image.Image, right: Image.Image, gap: int = 16) -> Image.Image:
-    height = max(left.height, right.height)
-    out = Image.new("RGB", (left.width + gap + right.width, height), (255, 255, 255))
-    out.paste(left, (0, 0))
-    out.paste(right, (left.width + gap, 0))
+def sheet(panels: list[tuple[Image.Image, list[str]]], columns: int) -> Image.Image:
+    """Photos of the same size in a grid, each with its caption band, on white with the same
+    margin on every side. A last, incomplete row is centred."""
+    width, height = panels[0][0].size
+    size, band = _caption_metrics(height)
+    margin = gap = max(24, height // 30)
+    rows = -(-len(panels) // columns)
+    out = Image.new(
+        "RGB",
+        (
+            2 * margin + columns * width + (columns - 1) * gap,
+            2 * margin + rows * (height + band) + (rows - 1) * gap,
+        ),
+        (255, 255, 255),
+    )
+    draw = ImageDraw.Draw(out)
+    for i, (image, lines) in enumerate(panels):
+        row, col = divmod(i, columns)
+        in_row = min(columns, len(panels) - row * columns)
+        x = margin + col * (width + gap) + (columns - in_row) * (width + gap) // 2
+        y = margin + row * (height + band + gap)
+        out.paste(image, (x, y))
+        _draw_caption(draw, x, y + height, size, lines)
     return out

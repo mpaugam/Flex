@@ -206,3 +206,11 @@ def test_cannot_share_someone_elses_photos(shares_on, fake):
         },
     )
     assert response.status_code == 404
+
+
+def test_old_timelapse_links_keep_their_speed():
+    """Links made before seconds per photo stored a frame rate."""
+    from app.routers.shares import _seconds
+
+    assert _seconds({"fps": 2}) == 0.5
+    assert _seconds({"seconds": 0.8}) == 0.8

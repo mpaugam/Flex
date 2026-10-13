@@ -276,8 +276,19 @@ export const strings = {
     blur: "Blur face",
     blurHint: "Not a guarantee of anonymity: body, tattoos and background can still identify someone.",
     image: "Download before/after image",
+    sheet: "Contact sheet…",
     timelapse: "Timelapse video",
     share: "Create share link",
+  },
+
+  sheet: {
+    title: "Contact sheet",
+    hint: "Pick the dates to put side by side, aligned like in the app. Oldest first.",
+    all: "All",
+    none: "None",
+    selected: "selected",
+    max: "At most 36 dates.",
+    download: "Download image",
   },
 
   timelapse: {
@@ -286,8 +297,8 @@ export const strings = {
     all: "Whole timeline",
     between: "Between Before and After",
     format: "Format",
-    speed: "Speed",
-    fps: "photos per second",
+    perPhoto: "Time per photo",
+    seconds: "s",
     create: "Create",
     rendering: "Rendering",
     download: "Download",

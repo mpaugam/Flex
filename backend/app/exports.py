@@ -82,22 +82,45 @@ def aligned_frame(photo: Photo, reference: Photo | None, user: User, blur: bool,
     return render.render_aligned(source, final_matrix(photo, reference), frame, height)
 
 
-def compare_png(db: Session, user: User, a: Photo, b: Photo, blur: bool) -> bytes:
-    if slot_key(a) != slot_key(b):
+SHEET_MAX = 36
+
+
+def sheet_layout(count: int) -> tuple[int, int]:
+    """(columns, photo height): one row up to 6 photos, then balanced rows of up to 6;
+    smaller photos as the sheet grows, so it stays a reasonable file."""
+    rows = -(-count // 6)
+    columns = -(-count // rows)
+    height = COMPARE_HEIGHT if count <= 4 else 900 if count <= 12 else 640
+    return columns, height
+
+
+def sheet_png(db: Session, user: User, photos: list[Photo], blur: bool) -> bytes:
+    """Aligned photos of one timeline side by side, in the given order, with date and weight
+    under each. Two photos make the before/after image."""
+    if len({slot_key(p) for p in photos}) != 1:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, "Both photos must be the same slot"
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "All photos must be the same slot"
         )
-    _, reference = timeline_of(db, user, a)
-    panels = []
-    for photo in (a, b):
-        frame = aligned_frame(photo, reference, user, blur, COMPARE_HEIGHT)
-        lines = [day_text(photo.entry.taken_on)]
-        if weight := weight_text(photo, user):
-            lines.append(weight)
-        panels.append(render.caption(frame, lines))
+    if not 2 <= len(photos) <= SHEET_MAX:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, f"Choose 2 to {SHEET_MAX} photos"
+        )
+    _, reference = timeline_of(db, user, photos[0])
+    columns, height = sheet_layout(len(photos))
+    panels = [
+        (
+            aligned_frame(photo, reference, user, blur, height),
+            [day_text(photo.entry.taken_on), weight_text(photo, user)],
+        )
+        for photo in photos
+    ]
     out = io.BytesIO()
-    render.side_by_side(*panels).save(out, "PNG", optimize=True)
+    render.sheet(panels, columns).save(out, "PNG", optimize=True)
     return out.getvalue()
+
+
+def compare_png(db: Session, user: User, a: Photo, b: Photo, blur: bool) -> bytes:
+    return sheet_png(db, user, [a, b], blur)
 
 
 # --- Timelapse jobs ---
@@ -149,7 +172,7 @@ def start_timelapse(
     photos: list[Photo],
     reference: Photo | None,
     fmt: str,
-    fps: int,
+    seconds: float,
     blur: bool,
 ) -> Job:
     if blur:
@@ -165,7 +188,7 @@ def start_timelapse(
         "ref": reference.id if reference else None,
         "frame": list(display_frame(reference or photos[0])),
         "fmt": fmt,
-        "fps": fps,
+        "seconds": seconds,
         "blur": blur,
         "unit": user.weight_unit.value,
         "weights": [p.entry.weight_kg for p in photos],
@@ -201,12 +224,14 @@ def start_timelapse(
     ]
     frame = display_frame(reference or photos[0])
     threading.Thread(
-        target=_render_timelapse, args=(job, frames, frame, fmt, fps, blur), daemon=True
+        target=_render_timelapse, args=(job, frames, frame, fmt, seconds, blur), daemon=True
     ).start()
     return job
 
 
-def _render_timelapse(job: Job, frames: list[dict], frame: tuple, fmt: str, fps: int, blur: bool):
+def _render_timelapse(
+    job: Job, frames: list[dict], frame: tuple, fmt: str, seconds: float, blur: bool
+):
     from PIL import Image
 
     from app import storage
@@ -224,7 +249,7 @@ def _render_timelapse(job: Job, frames: list[dict], frame: tuple, fmt: str, fps:
                 if blur:
                     source = render.blur_face(source, item["landmarks"])
                 image = render.render_aligned(source, item["matrix"], frame, height)
-                image = render.caption(image, [line for line in item["lines"] if line])
+                image = render.caption(image, item["lines"], logo=True)
                 images.append(image)
                 job.progress = (i + 1) / (len(frames) + 1)
             if fmt == "gif":
@@ -233,12 +258,12 @@ def _render_timelapse(job: Job, frames: list[dict], frame: tuple, fmt: str, fps:
                     "GIF",
                     save_all=True,
                     append_images=images[1:],
-                    duration=round(1000 / fps),
+                    duration=round(1000 * seconds),
                     loop=0,
                     optimize=True,
                 )
             else:
-                _encode_mp4(images, fps, tmp)
+                _encode_mp4(images, seconds, tmp)
             tmp.replace(job.path)
             job.status, job.progress = "done", 1.0
     except Exception as exc:
@@ -247,7 +272,10 @@ def _render_timelapse(job: Job, frames: list[dict], frame: tuple, fmt: str, fps:
         tmp.unlink(missing_ok=True)
 
 
-def _encode_mp4(images, fps: int, out: Path) -> None:
+MP4_FPS = 10  # each photo is repeated to last its time: players dislike very low rates
+
+
+def _encode_mp4(images, seconds: float, out: Path) -> None:
     import imageio_ffmpeg
 
     width, height = images[0].size
@@ -260,7 +288,7 @@ def _encode_mp4(images, fps: int, out: Path) -> None:
         "-f", "rawvideo",
         "-pix_fmt", "rgb24",
         "-s", f"{width}x{height}",
-        "-r", str(fps),
+        "-r", str(MP4_FPS),
         "-i", "-",
         "-c:v", "libx264",
         "-pix_fmt", "yuv420p",
@@ -270,8 +298,11 @@ def _encode_mp4(images, fps: int, out: Path) -> None:
         str(out),
     ]  # fmt: skip
     process = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)  # noqa: S603
+    repeat = max(1, round(seconds * MP4_FPS))
     for image in images:
-        process.stdin.write(image.crop((0, 0, width, height)).tobytes())
+        data = image.crop((0, 0, width, height)).tobytes()
+        for _ in range(repeat):
+            process.stdin.write(data)
     process.stdin.close()
     if process.wait() != 0:
         raise RuntimeError(process.stderr.read().decode(errors="replace")[-200:])

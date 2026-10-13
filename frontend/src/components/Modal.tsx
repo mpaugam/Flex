@@ -6,10 +6,12 @@ export default function Modal({
   title,
   onClose,
   children,
+  wide = false,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  wide?: boolean;
 }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
@@ -19,7 +21,7 @@ export default function Modal({
 
   return (
     <div className={styles.backdrop} onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <section className={`card ${styles.modal}`} role="dialog" aria-modal="true" aria-label={title}>
+      <section className={`card ${styles.modal} ${wide ? styles.wide : ""}`} role="dialog" aria-modal="true" aria-label={title}>
         <h2 className={styles.title}>{title}</h2>
         {children}
       </section>
