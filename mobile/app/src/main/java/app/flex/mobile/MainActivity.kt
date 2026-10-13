@@ -6,6 +6,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -36,10 +38,11 @@ class MainActivity : ComponentActivity() {
                     } else {
                         "login"
                     }
-                    LaunchedEffect(Unit) {
-                        container.onUnauthorized = {
-                            container.prefs.token = null
-                            runOnUiThread { nav.navigate("login") { popUpTo(0) } }
+                    val signedOut by container.signedOut.collectAsState()
+                    LaunchedEffect(signedOut) {
+                        if (signedOut) {
+                            container.signedOut.value = false
+                            nav.navigate("login") { popUpTo(0) }
                         }
                     }
                     NavHost(navController = nav, startDestination = start) {

@@ -49,6 +49,8 @@ fun MetricsDialog(
     var arm by remember { mutableStateOf(fmt(len(entry.arm_cm))) }
     var thigh by remember { mutableStateOf(fmt(len(entry.thigh_cm))) }
     var error by remember { mutableStateOf<String?>(null) }
+    // As first shown: a field left alone is not sent (no rounding drift between units).
+    val initial = remember { Initial(weight, fat, waist, chest, arm, thigh) }
     val scope = rememberCoroutineScope()
 
     fun toCm(text: String): Double? = text.replace(',', '.').toDoubleOrNull()?.let { if (imperial) it * CM_PER_IN else it }
@@ -80,18 +82,17 @@ fun MetricsDialog(
             TextButton(onClick = {
                 scope.launch {
                     try {
-                        container.api.updateEntry(
-                            entry.id,
-                            mapOf(
-                                "weight" to weight.replace(',', '.').toDoubleOrNull(),
-                                "unit" to weightUnit,
-                                "body_fat_pct" to fat.replace(',', '.').toDoubleOrNull(),
-                                "waist_cm" to toCm(waist),
-                                "chest_cm" to toCm(chest),
-                                "arm_cm" to toCm(arm),
-                                "thigh_cm" to toCm(thigh),
-                            ),
-                        )
+                        val patch = mutableMapOf<String, Any?>()
+                        if (weight != initial.weight) {
+                            patch["weight"] = weight.replace(',', '.').toDoubleOrNull()
+                            patch["unit"] = weightUnit
+                        }
+                        if (fat != initial.fat) patch["body_fat_pct"] = fat.replace(',', '.').toDoubleOrNull()
+                        if (waist != initial.waist) patch["waist_cm"] = toCm(waist)
+                        if (chest != initial.chest) patch["chest_cm"] = toCm(chest)
+                        if (arm != initial.arm) patch["arm_cm"] = toCm(arm)
+                        if (thigh != initial.thigh) patch["thigh_cm"] = toCm(thigh)
+                        if (patch.isNotEmpty()) container.api.updateEntry(entry.id, patch)
                         onSaved()
                     } catch (e: Exception) {
                         error = "Not saved: ${e.message}"
@@ -102,3 +103,12 @@ fun MetricsDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
+
+private data class Initial(
+    val weight: String,
+    val fat: String,
+    val waist: String,
+    val chest: String,
+    val arm: String,
+    val thigh: String,
+)

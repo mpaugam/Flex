@@ -42,6 +42,15 @@ interface FlexApi {
         @Part photos: List<MultipartBody.Part>,
     ): Entry
 
+    /** Add or replace the photo of one slot of an existing session. */
+    @Multipart
+    @retrofit2.http.PUT("api/entries/{id}/photos/{slot}")
+    suspend fun putPhoto(
+        @Path("id") id: Int,
+        @Path("slot") slot: String,
+        @Part file: MultipartBody.Part,
+    ): Any
+
     @GET("api/reminders/status")
     suspend fun reminder(): ReminderStatus
 }

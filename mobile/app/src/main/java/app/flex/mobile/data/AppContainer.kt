@@ -8,6 +8,7 @@ import app.flex.mobile.data.api.FlexApi
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -21,8 +22,9 @@ import java.util.concurrent.TimeUnit
 class AppContainer(context: Context) {
     val prefs = Prefs(context.applicationContext)
 
-    /** Called on any 401: the token is no longer valid (expired, password changed). */
-    var onUnauthorized: () -> Unit = {}
+    /** Set on any 401: the token is no longer valid (expired, password changed). The
+     * activity watches it and goes back to the sign-in screen. */
+    val signedOut = MutableStateFlow(false)
 
     private val auth = Interceptor { chain ->
         val token = prefs.token
@@ -32,7 +34,10 @@ class AppContainer(context: Context) {
             chain.request()
         }
         val response = chain.proceed(request)
-        if (response.code == 401 && token != null) onUnauthorized()
+        if (response.code == 401 && token != null) {
+            prefs.token = null
+            signedOut.value = true
+        }
         response
     }
 
@@ -55,7 +60,7 @@ class AppContainer(context: Context) {
                 cachedApi = Retrofit.Builder()
                     .baseUrl("$url/")
                     .client(http)
-                    .addConverterFactory(MoshiConverterFactory.create(moshi))
+                    .addConverterFactory(MoshiConverterFactory.create(moshi).withNullSerialization())
                     .build()
                     .create(FlexApi::class.java)
                 cachedUrl = url

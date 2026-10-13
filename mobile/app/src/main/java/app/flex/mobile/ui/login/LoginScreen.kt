@@ -55,7 +55,7 @@ fun LoginScreen(container: AppContainer, onSignedIn: () -> Unit) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             modifier = Modifier.fillMaxWidth(),
         )
-        if (server.startsWith("http") && !Prefs.isSafeUrl(server)) {
+        if (server.startsWith("http") && !Prefs.isEncrypted(server) && !Prefs.isPrivateHttp(server)) {
             Text(
                 "Plain HTTP outside Tailscale sends your photos unencrypted.",
                 color = Warn,

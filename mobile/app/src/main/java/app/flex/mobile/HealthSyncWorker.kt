@@ -9,6 +9,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.flex.mobile.data.HealthSync
+import app.flex.mobile.data.Prefs
 import java.util.concurrent.TimeUnit
 
 /**
@@ -20,7 +21,9 @@ class HealthSyncWorker(context: Context, params: WorkerParameters) : CoroutineWo
 
     override suspend fun doWork(): Result {
         val container = (applicationContext as FlexApp).container
-        if (container.prefs.serverUrl == null || container.prefs.token == null) return Result.success()
+        val url = container.prefs.serverUrl ?: return Result.success()
+        if (container.prefs.token == null) return Result.success()
+        if (!Prefs.backgroundAllowed(applicationContext, url)) return Result.success()
         val sync = HealthSync(applicationContext, container)
         if (!sync.available() || !sync.grantedInBackground()) return Result.success()
         return runCatching { sync.run() }.fold({ Result.success() }, { Result.retry() })

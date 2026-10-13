@@ -63,7 +63,7 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit, onSignedOut: () 
     ) {
         Text("Server: $url", style = MaterialTheme.typography.bodyLarge)
         Text(server, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (!Prefs.isSafeUrl(url)) {
+        if (url.startsWith("http") && !Prefs.isEncrypted(url) && !Prefs.isPrivateHttp(url)) {
             Text("Plain HTTP outside Tailscale: photos travel unencrypted.", color = Warn)
         }
         Text("Signed in as $user", style = MaterialTheme.typography.bodyLarge)
@@ -83,6 +83,21 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit, onSignedOut: () 
             },
         ) { Text(if (health.available()) "Import from Health Connect" else "Health Connect not installed") }
         healthMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        var gallery by remember { mutableStateOf(container.prefs.galleryCopy) }
+        androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Copy shots to the gallery", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Each photo is also saved in Pictures/Flex/<date> before the upload, so nothing is lost if it fails. A cloud photo backup (Google Photos) would upload that folder too: exclude it there, or turn this off.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            androidx.compose.material3.Switch(checked = gallery, onCheckedChange = {
+                gallery = it
+                container.prefs.galleryCopy = it
+            })
+        }
         OutlinedButton(onClick = {
             container.prefs.token = null
             onSignedOut()

@@ -28,7 +28,9 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
     override suspend fun doWork(): Result {
         val container = (applicationContext as FlexApp).container
-        if (container.prefs.serverUrl == null || container.prefs.token == null) return Result.success()
+        val url = container.prefs.serverUrl ?: return Result.success()
+        if (container.prefs.token == null) return Result.success()
+        if (!app.flex.mobile.data.Prefs.backgroundAllowed(applicationContext, url)) return Result.success()
         val status = runCatching { container.api.reminder() }.getOrElse { return Result.retry() }
         if (!status.due) return Result.success()
 

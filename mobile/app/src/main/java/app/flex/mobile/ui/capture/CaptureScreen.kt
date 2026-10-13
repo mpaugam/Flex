@@ -112,6 +112,7 @@ fun CaptureScreen(container: AppContainer, onDone: () -> Unit) {
     var countdown by remember { mutableIntStateOf(0) }
     var useFront by remember { mutableStateOf(false) }
     var uploading by remember { mutableStateOf(false) }
+    var attempted by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val imageCapture = remember { ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).build() }
@@ -132,7 +133,7 @@ fun CaptureScreen(container: AppContainer, onDone: () -> Unit) {
     val levelOk = abs(level.roll) < LEVEL_TOLERANCE && abs(level.pitch) < LEVEL_TOLERANCE * 2
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        CameraPreview(imageCapture, useFront, Modifier.fillMaxSize())
+        CameraPreview(imageCapture, useFront, Modifier.fillMaxSize()) { message = it }
         val reference = references[slot]
         if (reference != null) {
             Image(
@@ -198,9 +199,9 @@ fun CaptureScreen(container: AppContainer, onDone: () -> Unit) {
                                     override fun onImageSaved(output: ImageCapture.OutputFileResults) {
                                         shots[slot] = file
                                         // A copy in the gallery first, so a failed upload loses nothing.
-                                        val copy = saveToGallery(context, file, slot, day)
+                                        val copy = if (container.prefs.galleryCopy) saveToGallery(context, file, slot, day) else null
                                         message = "$slotName saved" +
-                                            (if (copy != null) " · copy in Pictures/Flex/$day" else " · gallery copy failed") +
+                                            (if (!container.prefs.galleryCopy) "" else if (copy != null) " · copy in Pictures/Flex/$day" else " · gallery copy failed") +
                                             if (!levelOk) " (phone was not level)" else ""
                                         if (slotIndex < SLOTS.lastIndex) slotIndex++
                                     }
@@ -223,11 +224,25 @@ fun CaptureScreen(container: AppContainer, onDone: () -> Unit) {
                                 val parts = shots.map { (key, file) ->
                                     MultipartBody.Part.createFormData(key, "$key.jpg", file.asRequestBody(jpeg))
                                 }
-                                container.api.createEntry(day.toRequestBody(), parts)
+                                // The first attempt may have reached the server before failing: then the
+                                // session exists, and each photo is put into it instead of a new one.
+                                val existing = if (attempted) container.api.entries().firstOrNull { it.taken_on == day } else null
+                                attempted = true
+                                if (existing == null) {
+                                    container.api.createEntry(day.toRequestBody(), parts)
+                                } else {
+                                    shots.forEach { (key, file) ->
+                                        container.api.putPhoto(
+                                            existing.id,
+                                            key,
+                                            MultipartBody.Part.createFormData("file", "$key.jpg", file.asRequestBody(jpeg)),
+                                        )
+                                    }
+                                }
                                 shots.values.forEach { it.delete() }
                                 onDone()
                             } catch (e: Exception) {
-                                message = "Upload failed: ${e.message}. Your photos are safe in Pictures/Flex/$day; retry here or add them from the website."
+                                message = "Upload failed: ${e.message}. Retry here; ${if (container.prefs.galleryCopy) "copies are in Pictures/Flex/$day" else "the photos stay in this screen"}."
                             } finally {
                                 uploading = false
                             }
@@ -240,16 +255,26 @@ fun CaptureScreen(container: AppContainer, onDone: () -> Unit) {
 }
 
 @Composable
-private fun CameraPreview(imageCapture: ImageCapture, useFront: Boolean, modifier: Modifier) {
+private fun CameraPreview(
+    imageCapture: ImageCapture,
+    useFront: Boolean,
+    modifier: Modifier,
+    onError: (String) -> Unit,
+) {
     val lifecycle = LocalLifecycleOwner.current
     val context = LocalContext.current
     val view = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
-    LaunchedEffect(useFront) {
-        val provider = ProcessCameraProvider.getInstance(context).get()
-        val preview = Preview.Builder().build().also { it.surfaceProvider = view.surfaceProvider }
-        val selector = if (useFront) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
-        provider.unbindAll()
-        provider.bindToLifecycle(lifecycle, selector, preview, imageCapture)
+    DisposableEffect(useFront) {
+        val future = ProcessCameraProvider.getInstance(context)
+        future.addListener({
+            val provider = future.get()
+            val preview = Preview.Builder().build().also { it.surfaceProvider = view.surfaceProvider }
+            val selector = if (useFront) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+            provider.unbindAll()
+            runCatching { provider.bindToLifecycle(lifecycle, selector, preview, imageCapture) }
+                .onFailure { onError("This camera is not available: ${it.message}") }
+        }, ContextCompat.getMainExecutor(context))
+        onDispose { }
     }
     AndroidView(factory = { view }, modifier = modifier)
 }

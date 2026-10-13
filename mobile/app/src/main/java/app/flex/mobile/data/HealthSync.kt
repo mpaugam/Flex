@@ -67,19 +67,22 @@ class HealthSync(private val context: Context, private val container: AppContain
             val day = LocalDate.parse(entry.taken_on)
             val patch = mutableMapOf<String, Any?>()
             if (entry.weight_kg == null) {
-                closest(weights, day)?.let {
+                closest(weights, day)?.takeIf { it in 20.0..400.0 }?.let {
                     patch["weight"] = Math.round(it * 10) / 10.0
                     patch["unit"] = "kg"
                     weightCount++
                 }
             }
             if (entry.body_fat_pct == null) {
-                closest(fats, day)?.let {
+                closest(fats, day)?.takeIf { it in 1.0..75.0 }?.let {
                     patch["body_fat_pct"] = Math.round(it * 10) / 10.0
                     fatCount++
                 }
             }
-            if (patch.isNotEmpty()) container.api.updateEntry(entry.id, patch)
+            if (patch.isNotEmpty() && runCatching { container.api.updateEntry(entry.id, patch) }.isFailure) {
+                if (patch.containsKey("weight")) weightCount--
+                if (patch.containsKey("body_fat_pct")) fatCount--
+            }
         }
         return Result(weightCount, fatCount, weights.size + fats.size)
     }
