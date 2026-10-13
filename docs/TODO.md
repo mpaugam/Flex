@@ -1,6 +1,6 @@
 # TODO
 
-State on 2026-10-13. 0.8.0 is committed, checked in the browser, not yet deployed.
+State on 2026-10-13. 0.8.1 (0.8.0 + design pass) is staged on the server, smoke-tested, not started. Android app 0.1 builds (debug APK).
 
 ## Done in 0.8.0
 
@@ -29,15 +29,15 @@ State on 2026-10-13. 0.8.0 is committed, checked in the browser, not yet deploye
 
 ## Next steps
 
-1. Deploy 0.8.0 (after 0.7.1 is running): smoke-test the backend image locally, check no CRLF in `.sh`, Dockerfiles, templates; `scripts/deploy.ps1 -Stage`; the user types the sudo command.
-2. **Design pass** (asked by the user: "still looking a bit cheap"):
-   - run a design and UI review agent on the running app (screenshots in light and dark);
-   - apply its improvements without asking: typography scale, spacing rhythm, header, cards, empty states, dialogs, buttons and chips consistency, photo stage framing, the compare page.
-3. Mobile app: follow `docs/MOBILE.md`.
+1. The user starts 0.8.1 (sudo `docker compose up -d flex-backend flex`). The migration was checked on a copy of the real database.
+2. Android app (see `mobile/README.md` and `docs/MOBILE.md`):
+   - test on the phone over Tailscale (debug APK in `mobile/app/build/outputs/apk/debug/`);
+   - then add weight and measurements, compare (wipe), reminders (WorkManager + `usual_hour`), framing hints right after upload, release signing.
+3. Small leftovers from the design review: a hard-coded "(now …)" string in `ReviewPage.tsx` should move to `strings.ts`.
 
 ## Production
 
-- Prod was broken by 0.7.0 (CRLF in `docker-entrypoint.sh`). 0.7.1 fixes it and is **staged** on the server; the user must run the sudo `docker compose up -d flex-backend flex`.
+- 0.7.1 runs in prod (fixed the 0.7.0 CRLF outage). 0.8.1 is staged.
 - Still open from earlier: the user may add the SQLite DB to their backup script. The new daily snapshots in `data/backups` make the plain tar safe.
 - Share links need `SHARE_LINKS_ENABLED=true` in the compose file (not set).
 
