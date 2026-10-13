@@ -1,0 +1,104 @@
+package app.flex.mobile.ui.timeline
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import app.flex.mobile.data.AppContainer
+import app.flex.mobile.data.api.Entry
+import kotlinx.coroutines.launch
+
+private const val LB_PER_KG = 2.20462262185
+private const val CM_PER_IN = 2.54
+
+/** Weight, body fat and tape measurements of one session, in the user's units (kg and cm,
+ * or lb and in). The API always stores kg and cm. */
+@Composable
+fun MetricsDialog(
+    container: AppContainer,
+    entry: Entry,
+    imperial: Boolean,
+    onDismiss: () -> Unit,
+    onSaved: () -> Unit,
+) {
+    val weightUnit = if (imperial) "lb" else "kg"
+    val lengthUnit = if (imperial) "in" else "cm"
+    fun fmt(v: Double?) = v?.let { "%.1f".format(java.util.Locale.ROOT, it) } ?: ""
+    fun len(cm: Double?) = cm?.let { if (imperial) it / CM_PER_IN else it }
+
+    var weight by remember { mutableStateOf(fmt(entry.weight_kg?.let { if (imperial) it * LB_PER_KG else it })) }
+    var fat by remember { mutableStateOf(fmt(entry.body_fat_pct)) }
+    var waist by remember { mutableStateOf(fmt(len(entry.waist_cm))) }
+    var chest by remember { mutableStateOf(fmt(len(entry.chest_cm))) }
+    var arm by remember { mutableStateOf(fmt(len(entry.arm_cm))) }
+    var thigh by remember { mutableStateOf(fmt(len(entry.thigh_cm))) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    fun toCm(text: String): Double? = text.replace(',', '.').toDoubleOrNull()?.let { if (imperial) it * CM_PER_IN else it }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Weight and measurements") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                @Composable
+                fun field(label: String, value: String, set: (String) -> Unit) = OutlinedTextField(
+                    value = value,
+                    onValueChange = set,
+                    label = { Text(label) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                field("Weight ($weightUnit)", weight) { weight = it }
+                field("Body fat (%)", fat) { fat = it }
+                field("Waist ($lengthUnit)", waist) { waist = it }
+                field("Chest ($lengthUnit)", chest) { chest = it }
+                field("Arm ($lengthUnit)", arm) { arm = it }
+                field("Thigh ($lengthUnit)", thigh) { thigh = it }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                scope.launch {
+                    try {
+                        container.api.updateEntry(
+                            entry.id,
+                            mapOf(
+                                "weight" to weight.replace(',', '.').toDoubleOrNull(),
+                                "unit" to weightUnit,
+                                "body_fat_pct" to fat.replace(',', '.').toDoubleOrNull(),
+                                "waist_cm" to toCm(waist),
+                                "chest_cm" to toCm(chest),
+                                "arm_cm" to toCm(arm),
+                                "thigh_cm" to toCm(thigh),
+                            ),
+                        )
+                        onSaved()
+                    } catch (e: Exception) {
+                        error = "Not saved: ${e.message}"
+                    }
+                }
+            }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}

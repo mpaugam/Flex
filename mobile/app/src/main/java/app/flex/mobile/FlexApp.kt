@@ -10,5 +10,6 @@ class FlexApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        ReminderWorker.schedule(this)
     }
 }

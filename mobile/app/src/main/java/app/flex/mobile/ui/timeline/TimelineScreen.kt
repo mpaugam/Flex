@@ -57,12 +57,20 @@ fun TimelineScreen(container: AppContainer, onCapture: () -> Unit, onSettings: (
     var timeline by remember { mutableStateOf<Timeline?>(null) }
     var index by remember { mutableIntStateOf(0) }
     var ghost by remember { mutableStateOf(false) }
+    var entries by remember { mutableStateOf<List<app.flex.mobile.data.api.Entry>>(emptyList()) }
+    var imperial by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    var reload by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         runCatching { container.api.timelineSlots().filter { it.count > 0 } }
             .onSuccess { slots = it }
             .onFailure { error = "Cannot load: ${it.message}" }
+    }
+    LaunchedEffect(reload) {
+        runCatching { container.api.entries() }.onSuccess { entries = it }
+        runCatching { container.api.me() }.onSuccess { imperial = it.weight_unit == "lb" }
     }
     val slot = slots.getOrNull(slotIndex)
     LaunchedEffect(slot) {
@@ -98,8 +106,30 @@ fun TimelineScreen(container: AppContainer, onCapture: () -> Unit, onSettings: (
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(item?.let { formatDay(it.taken_on) } ?: "Flex", style = MaterialTheme.typography.headlineMedium)
-                    item?.weight_kg?.let {
-                        Text("%.1f kg".format(it), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val entry = entries.firstOrNull { it.id == item?.entry_id }
+                    if (entry != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                metricsLine(entry, imperial).ifEmpty { "No weight yet" },
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            androidx.compose.material3.TextButton(onClick = { editing = true }) {
+                                Text(if (entry.weight_kg == null) "Add" else "Edit")
+                            }
+                        }
+                        if (editing) {
+                            MetricsDialog(
+                                container,
+                                entry,
+                                imperial,
+                                onDismiss = { editing = false },
+                                onSaved = {
+                                    editing = false
+                                    reload++
+                                },
+                            )
+                        }
                     }
                 }
                 IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
@@ -183,4 +213,12 @@ fun framingText(code: String, value: Double?): String {
         "feet_edge" -> "feet touch the bottom edge"
         else -> code
     }
+}
+
+fun metricsLine(entry: app.flex.mobile.data.api.Entry, imperial: Boolean): String {
+    val parts = mutableListOf<String>()
+    entry.weight_kg?.let { parts += if (imperial) "%.1f lb".format(it * 2.20462262185) else "%.1f kg".format(it) }
+    entry.body_fat_pct?.let { parts += "%.1f%% BF".format(it) }
+    entry.waist_cm?.let { parts += if (imperial) "waist %.1f in".format(it / 2.54) else "waist %.1f cm".format(it) }
+    return parts.joinToString(" · ")
 }
