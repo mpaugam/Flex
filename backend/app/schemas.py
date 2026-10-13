@@ -98,6 +98,8 @@ class PhotoUrls(BaseModel):
     thumb: str
     display: str
     full: str
+    # Person mask for the background blur, once computed (None before, or without the model).
+    mask: str | None = None
 
 
 class PhotoOut(BaseModel):

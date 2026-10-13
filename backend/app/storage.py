@@ -12,13 +12,16 @@ from pathlib import Path
 from app.config import get_settings
 from app.imaging import VARIANTS
 
+# Files computed from a photo after upload, stored next to its variants (same file id).
+DERIVED = ("mask",)
+
 
 def user_dir(user_id: int) -> Path:
     return get_settings().photos_dir / str(int(user_id))
 
 
 def variant_path(user_id: int, file_id: str, variant: str) -> Path:
-    if variant not in VARIANTS:
+    if variant not in VARIANTS and variant not in DERIVED:
         raise ValueError(f"Unknown variant: {variant}")
     # file_id is always a uuid we generated; parse it to rule out path tricks.
     return user_dir(user_id) / f"{uuid.UUID(file_id)}_{variant}.jpg"
@@ -41,7 +44,7 @@ def save_variants(user_id: int, variants: dict[str, bytes]) -> str:
 
 
 def delete_variants(user_id: int, file_id: str) -> None:
-    for name in VARIANTS:
+    for name in (*VARIANTS, *DERIVED):
         path = variant_path(user_id, file_id, name)
         path.unlink(missing_ok=True)
         path.with_suffix(".tmp").unlink(missing_ok=True)

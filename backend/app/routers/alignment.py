@@ -13,6 +13,7 @@ from app.alignment_service import (
     ensure_colour_stats,
     final_matrix,
     guides,
+    masks_task,
     realign_slot,
     reference_of,
     slot_key,
@@ -23,7 +24,7 @@ from app.colour import gains
 from app.db import get_db
 from app.deps import get_current_user
 from app.models import AlignStatus, Entry, Photo, Slot, User
-from app.photo_service import get_owned_photo, photo_out
+from app.photo_service import get_owned_photo, has_mask, photo_out
 from app.pose.base import HALPE26
 from app.schemas import (
     AdjustIn,
@@ -37,8 +38,11 @@ from app.schemas import (
     TimelineSlot,
     clean_bonus_label,
 )
+from app.segmentation import get_segmenter
 
 router = APIRouter(prefix="/api", tags=["alignment"])
+
+MASK_BATCH = 30  # masks computed after one timeline request at most (about 0.5 s each)
 
 
 def _label_key(slot: Slot, label: str | None) -> str | None:
@@ -73,6 +77,7 @@ def timeline_slots(user: User = Depends(get_current_user), db: Session = Depends
 @router.get("/timeline", response_model=TimelineOut)
 def timeline(
     slot: Slot,
+    background: BackgroundTasks,
     label: str | None = Query(None, max_length=64),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -86,6 +91,12 @@ def timeline(
     reference = reference_of(photos)
     ensure_colour_stats(db, user.id, photos)
     target = colour_target(db, user.id)
+    # Person masks for the background blur, for photos from before it (or imported).
+    unmasked = [(p.file_id, p.landmarks) for p in photos if p.landmarks and not has_mask(p)][
+        :MASK_BATCH
+    ]
+    if unmasked and get_segmenter() is not None:
+        background.add_task(masks_task, user.id, unmasked)
     suggested = suggested_reference(photos)
     items = []
     for photo in photos:

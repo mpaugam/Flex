@@ -4,7 +4,7 @@
 
 Runs at Docker build time (never at runtime: the app makes no third-party calls). Every
 archive is checked against a pinned SHA-256 before anything is extracted, and the extracted
-model is checked too. Both models are Apache 2.0 (OpenMMLab RTMPose and YOLOX).
+model is checked too. All models are Apache 2.0 (OpenMMLab RTMPose and YOLOX, U^2-Net).
 """
 
 import hashlib
@@ -19,6 +19,12 @@ MODELS = {
         "url": BASE + "rtmpose-x_simcc-body7_pt-body7-halpe26_700e-384x288-7fb6e239_20230606.zip",
         "zip_sha256": "0c33d9ba030e7011686e6a7f48fd85df383378216f2f5765ae389c1828685e68",
         "sha256": "21bdaefd1a9b7934160987e754d8eca191bc44cccbfa3ba2ef71142c6dd05a9a",
+    },
+    # Person segmentation for the background blur: U^2-Net human seg (Apache 2.0), a plain
+    # .onnx file (no archive), published with rembg.
+    "u2net-human-seg.onnx": {
+        "url": "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2net_human_seg.onnx",
+        "sha256": "01eb6a29a5c4d8edb30b56adad9bb3a2a0535338e480724a213e0acfd2d1c73c",
     },
     "yolox-m-humanart.onnx": {
         "url": BASE + "yolox_m_8xb8-300e_humanart-c2c7a14a.zip",
@@ -40,6 +46,16 @@ def fetch(name: str, spec: dict, target_dir: Path) -> None:
     target = target_dir / name
     if target.exists() and sha256(target) == spec["sha256"]:
         print(f"{name}: present and verified")
+        return
+    if "zip_sha256" not in spec:  # a bare model file
+        tmp = target.with_suffix(".part")
+        print(f"{name}: downloading {spec['url']}")
+        urllib.request.urlretrieve(spec["url"], tmp)  # noqa: S310 (pinned https URL)
+        if sha256(tmp) != spec["sha256"]:
+            tmp.unlink()
+            sys.exit(f"{name}: model checksum mismatch, refusing to use it")
+        tmp.replace(target)
+        print(f"{name}: ok")
         return
     archive = target_dir / (name + ".zip.part")
     print(f"{name}: downloading {spec['url']}")

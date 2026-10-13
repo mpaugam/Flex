@@ -6,7 +6,7 @@ from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 
-from app import alignment_service, config, db, oidc, security
+from app import alignment_service, config, db, oidc, security, segmentation
 from app.main import create_app
 from app.ratelimit import login_failures
 
@@ -21,6 +21,7 @@ def _clear_caches() -> None:
         security.get_secret_key,
         oidc.get_oauth,
         alignment_service.get_detector,
+        segmentation.get_segmenter,
     ):
         # A test may have replaced one of them with a plain function.
         getattr(cached, "cache_clear", lambda: None)()

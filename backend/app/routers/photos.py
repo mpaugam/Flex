@@ -21,7 +21,7 @@ IMMUTABLE = "private, max-age=31536000, immutable"
 @router.get("/photos/{photo_id}/img")
 def photo_image(
     photo_id: int,
-    size: Literal["thumb", "display", "full"] = "display",
+    size: Literal["thumb", "display", "full", "mask"] = "display",
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):

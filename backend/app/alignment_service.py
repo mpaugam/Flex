@@ -27,6 +27,7 @@ from app.config import get_settings
 from app.db import get_sessionmaker
 from app.models import AlignStatus, Entry, Photo, Slot
 from app.pose.base import PoseDetector, mirrored_name
+from app.segmentation import get_segmenter, mask_jpeg
 
 log = logging.getLogger(__name__)
 # Side photos: one visible side, whichever it is, so compare every rigid point.
@@ -65,12 +66,50 @@ def detect_photo(db: Session, photo: Photo, user_id: int) -> bool:
             return False
     photo.landmarks = result.to_json() if result else None
     photo.colour_stats = None  # recomputed from the new landmarks, see ensure_colour_stats
+    if photo.landmarks:
+        write_mask(user_id, photo.file_id, photo.landmarks)
     is_side = photo.slot == Slot.side and photo.landmarks
     photo.facing = facing(photo.landmarks["points"]) if is_side else None
     if photo.landmarks is None:
         photo.align_status = AlignStatus.poor
         photo.align_residual = None
     return True
+
+
+def write_mask(user_id: int, file_id: str, landmarks: dict | None) -> bool:
+    """Compute and store the person mask of a photo (background blur). False when the model
+    is missing or it failed: the blur then simply does not apply to that photo."""
+    segmenter = get_segmenter()
+    if segmenter is None:
+        return False
+    try:
+        display = storage.variant_path(user_id, file_id, "display").read_bytes()
+        with detect_lock:
+            data = mask_jpeg(segmenter, display, landmarks)
+        target = storage.variant_path(user_id, file_id, "mask")
+        tmp = target.with_suffix(".tmp")
+        tmp.write_bytes(data)
+        tmp.replace(target)
+        return True
+    except Exception:
+        log.exception("Person mask failed for %s", file_id)
+        return False
+
+
+_masking: set[str] = set()
+
+
+def masks_task(user_id: int, items: list[tuple[str, dict | None]]) -> None:
+    """Background task: masks for photos that have none yet (from before the blur, imports)."""
+    for file_id, landmarks in items:
+        if file_id in _masking:
+            continue
+        _masking.add(file_id)
+        try:
+            if not storage.variant_path(user_id, file_id, "mask").exists():
+                write_mask(user_id, file_id, landmarks)
+        finally:
+            _masking.discard(file_id)
 
 
 COLOUR_BATCH = 40  # photos measured per timeline request at most (about 20 ms each)

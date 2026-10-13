@@ -235,3 +235,40 @@ def test_all_slots_are_evened_to_one_target(alice, fake):  # noqa: F811
     # The back reference is evened to the front reference, not left as is.
     assert front["colour_gain"] == [1.0, 1.0, 1.0]
     assert back["colour_gain"] is not None
+
+
+class FakeSegmenter:
+    """Marks the middle third of the photo as the person."""
+
+    def mask(self, image, landmarks):
+        mask = Image.new("L", image.size, 0)
+        w, h = image.size
+        mask.paste(255, (w // 3, 0, 2 * w // 3, h))
+        return mask
+
+
+def test_person_masks(alice, fake, monkeypatch, data_dir):  # noqa: F811
+    from app import alignment_service
+
+    monkeypatch.setattr(alignment_service, "get_segmenter", lambda: FakeSegmenter())
+    fake(Similarity())
+    entry = alice.post(
+        "/api/entries", data={"taken_on": "2024-01-01"}, files={"front": textured_jpeg()}
+    ).json()
+    item = alice.get("/api/timeline", params={"slot": "front"}).json()["items"][0]
+    assert item["urls"]["mask"]
+    mask = Image.open(io.BytesIO(alice.get(item["urls"]["mask"]).content))
+    assert mask.mode == "L" and mask.getpixel((mask.width // 2, 10)) > 200
+    assert mask.getpixel((5, 10)) < 50
+
+    files = list((data_dir / "photos").rglob("*_mask.jpg"))
+    assert len(files) == 1
+    alice.delete(f"/api/entries/{entry['id']}")
+    assert not list((data_dir / "photos").rglob("*.jpg"))  # the mask goes with the photo
+
+
+def test_no_mask_without_the_model(alice, fake):  # noqa: F811
+    fake(Similarity())
+    alice.post("/api/entries", data={"taken_on": "2024-01-01"}, files={"front": textured_jpeg()})
+    item = alice.get("/api/timeline", params={"slot": "front"}).json()["items"][0]
+    assert item["urls"]["mask"] is None

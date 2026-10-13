@@ -150,6 +150,10 @@ def commit_or_discard(db: Session, user_id: int, new_file_ids: list[str]) -> Non
         raise
 
 
+def has_mask(photo: Photo) -> bool:
+    return storage.variant_path(photo.entry.user_id, photo.file_id, "mask").exists()
+
+
 def photo_out(photo: Photo) -> PhotoOut:
     # The file id in the URL changes with every upload, so the image can be cached forever.
     base = f"/api/photos/{photo.id}/img?v={photo.file_id}&size="
@@ -163,7 +167,12 @@ def photo_out(photo: Photo) -> PhotoOut:
         exif_taken_at=photo.exif_taken_at,
         align_status=photo.align_status,
         is_reference=photo.is_reference,
-        urls=PhotoUrls(thumb=base + "thumb", display=base + "display", full=base + "full"),
+        urls=PhotoUrls(
+            thumb=base + "thumb",
+            display=base + "display",
+            full=base + "full",
+            mask=base + "mask" if has_mask(photo) else None,
+        ),
     )
 
 
