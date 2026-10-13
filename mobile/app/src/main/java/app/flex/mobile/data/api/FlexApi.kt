@@ -72,7 +72,32 @@ interface FlexApi {
 
     @GET("api/reminders/status")
     suspend fun reminder(): ReminderStatus
+
+    /** Starts rendering a timelapse (here: the animated Instagram card); poll the job. */
+    @POST("api/export/timelapse")
+    suspend fun startTimelapse(@Body body: TimelapseRequest): TimelapseJob
+
+    @GET("api/export/timelapse/{id}")
+    suspend fun timelapseJob(@Path("id") id: String): TimelapseJob
 }
+
+data class TimelapseRequest(
+    val slot: String,
+    val label: String?,
+    /** YYYY-MM-DD, inclusive. */
+    val start: String,
+    val end: String,
+    val format: String = "mp4",
+    val seconds: Double = 0.5,
+    /** "story" or "post": the animated card. */
+    val card: String,
+    val blur_face: Boolean,
+    val blur_background: Boolean,
+    val even_colours: Boolean,
+)
+
+/** status: queued, running, done or failed; progress 0..1; url once done. */
+data class TimelapseJob(val id: String, val status: String, val progress: Double, val error: String?, val url: String?)
 
 data class Health(val status: String, val version: String)
 

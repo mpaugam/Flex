@@ -108,4 +108,15 @@ class AppContainer(context: Context) {
             }
         }
     }
+
+    /** Streams an API resource (a rendered video) into [dest], with the same token. */
+    suspend fun download(path: String, dest: java.io.File) {
+        val base = prefs.serverUrl ?: throw IOException("No server configured")
+        runInterruptible(Dispatchers.IO) {
+            http.newCall(Request.Builder().url(base + path).build()).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("Server error ${response.code}")
+                dest.outputStream().use { out -> response.body.byteStream().use { it.copyTo(out) } }
+            }
+        }
+    }
 }

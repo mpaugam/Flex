@@ -6,13 +6,18 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-10-13
+
 ### Added
 - Android: **full-screen photo** from a button on the photo: the aligned photo edge to edge, the date, weight and body fat over it, the time control at the bottom; zoom and tap navigation work there too.
 - Android: **theme choice** in Settings (System, Light, Dark), like the web app.
+- Android: **Still or Animated** on the share screen: the animated card renders on the server with its progress shown, plays in a loop, then shares or saves to Movies/Flex.
 - **Animated Instagram cards**: the timelapse can render as a story or post card (`card` on `POST /api/export/timelapse`): one big photo going through every session between the two dates, with its date, numbers and a progress bar, lingering on the first and last. MP4 for Instagram.
 
 ### Changed
 - Instagram cards end with the Flex logo at the bottom right instead of a tagline.
+- **Web redesign in the Android app's style**: tonal surfaces, metric tiles with neutral change pills, pill selectors, rounded cards, a blue avatar and the day line above the date. Changes are no longer coloured green or red.
+- Web focus mode: photos centred between the title and the trend, which sits at the very bottom.
 
 ## [0.9.1] - 2026-10-13
 
@@ -151,7 +156,8 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 The first versions: accounts and single sign-on, uploads, pose detection and skeleton alignment, the alignment lab, viewer and timeline, adjust dialog and review queue, compare, exports (before/after, timelapse, face blur), share links, ZIP import with manual sorting, reminders, and deployment scripts.
 
-[Unreleased]: https://github.com/mpaugam/Flex/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/mpaugam/Flex/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/mpaugam/Flex/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/mpaugam/Flex/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/mpaugam/Flex/compare/v0.8.6...v0.9.0
 [0.8.6]: https://github.com/mpaugam/Flex/compare/v0.8.5...v0.8.6

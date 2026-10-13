@@ -53,9 +53,9 @@ Cleartext is allowed by the manifest so that home addresses work. The app's chec
 - Avatar menu: Settings, Sign out.
 
 **Share (before and after)**
-- From the timeline's Share action: a card rendered by the server (`/api/export/social.png`), Story 9:16 or Post 4:5.
+- From the timeline's Share action: a card rendered by the server, Story 9:16 or Post 4:5. Still: one image with both photos (`/api/export/social.png`). Animated: an MP4 going through every session between the two (`POST /api/export/timelapse` with `card`, polled until done, then downloaded); the preview loops it muted and shows the render progress. Every change starts a new job after a short pause; results of older jobs are ignored.
 - Before and after sessions of one slot (defaults: the first session and the one on screen), and the look switches: blur face (with a note that it is not anonymity), blur background, even colours. The card preview follows every choice.
-- Share hands the PNG to the Android share sheet (Instagram, messages, …) through a FileProvider limited to `cache/shared/`, which holds only the last card. Save writes it to `Pictures/Flex/`.
+- Share hands the PNG to the Android share sheet (Instagram, messages, …) through a FileProvider limited to `cache/shared/`, which holds only the last card. Save writes it to `Pictures/Flex/` (the video to `Movies/Flex/`). Rendered videos wait in `cache/video/` only while the screen is open.
 
 **New session (camera)**
 - The slot's reference photo as a ghost, with adjustable opacity. Without a reference yet, a generic silhouette with head and feet lines.

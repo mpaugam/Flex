@@ -18,18 +18,58 @@ private const val SHARED_DIR = "shared"
  * app's cache under shared/, readable only through a one-off URI grant; the previous card is
  * removed first, so at most one waits there.
  */
-fun shareImage(context: Context, bytes: ByteArray, name: String) {
+fun shareImage(context: Context, bytes: ByteArray, name: String) =
+    share(context, sharedFile(context, name).apply { writeBytes(bytes) }, "image/png")
+
+/** The same for the animated card (an MP4 rendered by the server). */
+fun shareVideo(context: Context, video: File, name: String) =
+    share(context, video.copyTo(sharedFile(context, name), overwrite = true), "video/mp4")
+
+private fun sharedFile(context: Context, name: String): File {
     val dir = File(context.cacheDir, SHARED_DIR).apply { mkdirs() }
     dir.listFiles()?.forEach { it.delete() }
-    val file = File(dir, name).apply { writeBytes(bytes) }
+    return File(dir, name)
+}
+
+private fun share(context: Context, file: File, mime: String) {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     val send = Intent(Intent.ACTION_SEND).apply {
-        type = "image/png"
+        type = mime
         putExtra(Intent.EXTRA_STREAM, uri)
-        clipData = ClipData.newRawUri(null, uri) // lets the share sheet show a preview
+        clipData = ClipData.newUri(context.contentResolver, null, uri) // lets the share sheet show a preview
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     context.startActivity(Intent.createChooser(send, "Share before and after"))
+}
+
+/**
+ * Saves the animated card in Movies/Flex, where gallery apps list videos. MediaStore on
+ * Android 10+ (no permission); on Android 9 directly, with WRITE_EXTERNAL_STORAGE.
+ */
+fun saveVideoToGallery(context: Context, video: File, name: String): String? {
+    val folder = "${Environment.DIRECTORY_MOVIES}/Flex"
+    return runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Video.Media.DISPLAY_NAME, name)
+                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                put(MediaStore.Video.Media.RELATIVE_PATH, folder)
+                put(MediaStore.Video.Media.IS_PENDING, 1)
+            }
+            val resolver = context.contentResolver
+            val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return null
+            resolver.openOutputStream(uri)?.use { out -> video.inputStream().use { it.copyTo(out) } } ?: return null
+            values.clear()
+            values.put(MediaStore.Video.Media.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+        } else {
+            @Suppress("DEPRECATION")
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "Flex")
+            dir.mkdirs()
+            video.copyTo(File(dir, name), overwrite = true)
+        }
+        "$folder/$name"
+    }.getOrNull()
 }
 
 /**
