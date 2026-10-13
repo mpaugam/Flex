@@ -201,6 +201,41 @@ def recap_png(db: Session, user: User, year: int, slot: Slot, look: render.Look)
     return out.getvalue()
 
 
+def cached_sheet_png(
+    db: Session, user: User, photos: list[Photo], look: render.Look, salt: str
+) -> bytes:
+    """sheet_png for public share links, cached on disk: every view of a link would
+    otherwise re-render up to 36 full-size photos. The key holds everything that changes
+    the pixels, so an edit (photo, alignment, weight, face points) renders a new file."""
+    _, reference = timeline_of(db, user, photos[0])
+    key_data = {
+        "salt": salt,
+        "look": [look.blur_face, look.blur_background, look.even_colours],
+        "ref": reference.file_id if reference else None,
+        "unit": user.weight_unit.value,
+        "photos": [
+            [
+                p.file_id,
+                list(final_matrix(p, reference).reshape(-1)),
+                p.entry.weight_kg,
+                p.landmarks if look.blur_face else None,
+                p.colour_stats if look.even_colours else None,
+            ]
+            for p in photos
+        ],
+    }
+    key = hashlib.sha256(json.dumps(key_data, sort_keys=True, default=str).encode()).hexdigest()
+    prune(user.id)
+    path = exports_dir(user.id) / f"share-{key[:24]}.png"
+    if path.exists():
+        return path.read_bytes()
+    data = sheet_png(db, user, photos, look)
+    tmp = path.with_suffix(".part")
+    tmp.write_bytes(data)
+    tmp.replace(path)
+    return data
+
+
 def compare_png(db: Session, user: User, a: Photo, b: Photo, look: render.Look) -> bytes:
     return sheet_png(db, user, [a, b], look)
 

@@ -254,7 +254,7 @@ def public_media(token: str, request: Request, db: Session = Depends(get_db)):
         even_colours=bool(link.params.get("even_colours")),
     )
     if link.kind == ShareKind.compare:
-        png = exports.sheet_png(db, user, photos, look)
+        png = exports.cached_sheet_png(db, user, photos, look, salt=link.token)
         return Response(png, media_type="image/png", headers=PUBLIC_HEADERS)
     _, reference = exports.timeline_of(db, user, photos[0])
     job = exports.start_timelapse(

@@ -161,6 +161,10 @@ def test_contact_sheet_share(data_dir, monkeypatch, fake):  # noqa: F811
         media = client.get(f"/api/public/shares/{token}/media")
         assert media.status_code == 200
         assert Image.open(io.BytesIO(media.content)).width > 1000
+        # Rendered once, then served from the cache.
+        again = client.get(f"/api/public/shares/{token}/media")
+        assert again.content == media.content
+        assert len(list((data_dir / "exports").rglob("share-*.png"))) == 1
 
 
 def test_database_snapshots(alice, data_dir, monkeypatch):

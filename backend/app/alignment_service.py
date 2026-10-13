@@ -90,6 +90,11 @@ def write_mask(user_id: int, file_id: str, landmarks: dict | None) -> bool:
         tmp = target.with_suffix(".tmp")
         tmp.write_bytes(data)
         tmp.replace(target)
+        # The photo may have been deleted or replaced while the model ran (it waits for the
+        # detection lock): its files are gone, so the silhouette must not stay behind.
+        if not storage.variant_path(user_id, file_id, "display").exists():
+            target.unlink(missing_ok=True)
+            return False
         return True
     except Exception:
         log.exception("Person mask failed for %s", file_id)
