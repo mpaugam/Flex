@@ -78,7 +78,7 @@ class User(Base):
     password_hash: Mapped[str | None] = mapped_column(String(255))
     oidc_sub: Mapped[str | None] = mapped_column(String(255), unique=True)
     # Optional, only used to send password reset links. Stored lower case.
-    email: Mapped[str | None] = mapped_column(String(254), unique=True)
+    email: Mapped[str | None] = mapped_column(String(254), unique=True, index=True)
     # Photo session reminders by email too (needs an email and SMTP), sent once per due
     # period: reminder_emailed_on is the day of the last one.
     email_reminders: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")

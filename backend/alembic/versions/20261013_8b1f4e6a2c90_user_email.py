@@ -19,20 +19,21 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    """Upgrade schema: an optional email per user, for password reset and reminders."""
-    with op.batch_alter_table('users', schema=None) as batch_op:
-        batch_op.add_column(sa.Column('email', sa.String(length=254), nullable=True))
-        batch_op.add_column(
-            sa.Column('email_reminders', sa.Boolean(), server_default='0', nullable=False)
-        )
-        batch_op.add_column(sa.Column('reminder_emailed_on', sa.Date(), nullable=True))
-        batch_op.create_unique_constraint('uq_users_email', ['email'])
+    """Upgrade schema: an optional email per user, for password reset and reminders.
+
+    Plain ADD COLUMN and a unique index: no rebuild of the users table (see env.py)."""
+    op.add_column('users', sa.Column('email', sa.String(length=254), nullable=True))
+    op.add_column(
+        'users', sa.Column('email_reminders', sa.Boolean(), server_default='0', nullable=False)
+    )
+    op.add_column('users', sa.Column('reminder_emailed_on', sa.Date(), nullable=True))
+    op.create_index('ix_users_email', 'users', ['email'], unique=True)
 
 
 def downgrade() -> None:
     """Downgrade schema."""
+    op.drop_index('ix_users_email', table_name='users')
     with op.batch_alter_table('users', schema=None) as batch_op:
-        batch_op.drop_constraint('uq_users_email', type_='unique')
         batch_op.drop_column('reminder_emailed_on')
         batch_op.drop_column('email_reminders')
         batch_op.drop_column('email')

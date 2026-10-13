@@ -18,6 +18,13 @@ def run_migrations_offline() -> None:
 
 
 def _run(connection) -> None:
+    # Batch mode rebuilds a table by dropping it. With foreign keys on, SQLite treats that
+    # DROP as a DELETE and cascades it: rebuilding `users` would delete every entry and
+    # photo. Foreign keys are off for the whole migration (the pragma only works outside a
+    # transaction), then the result is checked before they come back on.
+    if connection.dialect.name == "sqlite":
+        connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        connection.commit()
     context.configure(
         connection=connection,
         target_metadata=target_metadata,
@@ -26,6 +33,12 @@ def _run(connection) -> None:
     )
     with context.begin_transaction():
         context.run_migrations()
+    if connection.dialect.name == "sqlite":
+        broken = connection.exec_driver_sql("PRAGMA foreign_key_check").fetchall()
+        connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+        connection.commit()
+        if broken:
+            raise RuntimeError(f"Foreign keys broken after the migration: {broken[:5]}")
 
 
 def run_migrations_online() -> None:

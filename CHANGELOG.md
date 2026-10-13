@@ -32,6 +32,7 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 ### Fixed
 - Arrow keys now move through sessions even right after clicking a toolbar button.
+- Migrations run with foreign keys off and check them afterwards. On SQLite, a migration that rebuilds a table (batch mode) would otherwise cascade-delete the rows that point to it.
 
 ### Migration
 - Adds `email`, `email_reminders` and `reminder_emailed_on` to users. Automatic at start.
