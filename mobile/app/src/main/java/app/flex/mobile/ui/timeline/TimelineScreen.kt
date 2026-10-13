@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Compare
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
@@ -41,6 +42,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,8 +61,10 @@ import androidx.compose.ui.unit.dp
 import app.flex.mobile.data.AppContainer
 import app.flex.mobile.data.api.Timeline
 import app.flex.mobile.data.api.TimelineSlot
+import app.flex.mobile.ui.common.GlassIconButton
 import app.flex.mobile.ui.common.SlotSwitcher
 import app.flex.mobile.ui.common.TNUM
+import app.flex.mobile.ui.theme.AccentDark
 import app.flex.mobile.ui.theme.Warn
 import java.time.temporal.ChronoUnit
 import java.time.LocalDate
@@ -150,6 +155,46 @@ fun TimelineScreen(
         }
     }
 
+    // One zoom and one step for both views, so switching to full screen keeps the same framing.
+    val zoomKey = slot?.let { "${it.slot}|${it.label}" }
+    val zoom = zoomKey?.let { zooms[it] } ?: PhotoZoom()
+    val setZoom: (PhotoZoom) -> Unit = { z -> zoomKey?.let { zooms[it] = z } }
+    val step: (Int) -> Boolean = { dir ->
+        val next = index + dir
+        if (t != null && next in t.items.indices) {
+            index = next
+            true
+        } else {
+            false
+        }
+    }
+    var immersive by rememberSaveable { mutableStateOf(false) }
+
+    if (immersive && t != null && item != null && slot != null) {
+        BackHandler { immersive = false }
+        ImmersivePhoto(
+            timeline = t,
+            index = index,
+            onIndex = { index = it },
+            bitmap = bitmap,
+            ghostBitmap = ghostBitmap,
+            ghost = ghost,
+            onGhost = { ghost = !ghost },
+            zoom = zoom,
+            onZoom = setZoom,
+            onStep = step,
+            dayLine = dayLine(t, index),
+            entry = entries.firstOrNull { it.id == item.entry_id },
+            entries = entries,
+            imperial = imperial,
+            slots = slots.map { it.slot },
+            slotIndex = slotIndex,
+            onSlot = { slotIndex = it },
+            onExit = { immersive = false },
+        )
+        return
+    }
+
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         Column(Modifier.fillMaxSize()) {
             // Header: weekday and day count over a big date, the avatar at the end.
@@ -159,10 +204,8 @@ fun TimelineScreen(
             ) {
                 Column(Modifier.weight(1f)) {
                     if (item != null && t != null) {
-                        val day = LocalDate.parse(item.taken_on)
-                        val since = ChronoUnit.DAYS.between(LocalDate.parse(t.items.first().taken_on), day)
                         Text(
-                            day.format(WEEKDAY) + if (since > 0) " · day $since" else " · first session",
+                            dayLine(t, index),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold,
@@ -214,32 +257,35 @@ fun TimelineScreen(
             Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (t != null && item != null && slot != null) {
                     val frame = t.frame
-                    val zoomKey = "${slot.slot}|${slot.label}"
-                    ZoomStage(
-                        zoom = zooms[zoomKey] ?: PhotoZoom(),
-                        onZoom = { zooms[zoomKey] = it },
-                        onStep = { dir ->
-                            val next = index + dir
-                            if (next in t.items.indices) {
-                                index = next
-                                true
-                            } else {
-                                false
-                            }
-                        },
-                        modifier = Modifier
+                    Box(
+                        Modifier
                             .padding(start = 16.dp, end = 16.dp, top = 16.dp)
                             .weight(1f, fill = false)
                             .aspectRatio((frame[2] / frame[3]).toFloat())
                             .clip(RoundedCornerShape(24.dp)),
                     ) {
-                        AlignedPhoto(
-                            bitmap = bitmap,
-                            matrix = item.matrix,
-                            frame = frame,
-                            ghost = ghostBitmap,
-                            ghostMatrix = previous?.matrix,
+                        ZoomStage(
+                            zoom = zoom,
+                            onZoom = setZoom,
+                            onStep = step,
+                            // The expand button takes the top right corner.
+                            badgeAlignment = Alignment.TopStart,
                             modifier = Modifier.fillMaxSize(),
+                        ) {
+                            AlignedPhoto(
+                                bitmap = bitmap,
+                                matrix = item.matrix,
+                                frame = frame,
+                                ghost = ghostBitmap,
+                                ghostMatrix = previous?.matrix,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                        GlassIconButton(
+                            Icons.Outlined.OpenInFull,
+                            "Full screen",
+                            onClick = { immersive = true },
+                            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
                         )
                     }
                     if (item.framing.isNotEmpty()) {
@@ -273,6 +319,13 @@ fun TimelineScreen(
     }
 }
 
+/** "Saturday · day 335" (or "· first session") for the session at [index]. */
+private fun dayLine(t: Timeline, index: Int): String {
+    val day = LocalDate.parse(t.items[index].taken_on)
+    val since = ChronoUnit.DAYS.between(LocalDate.parse(t.items.first().taken_on), day)
+    return day.format(WEEKDAY) + if (since > 0) " · day $since" else " · first session"
+}
+
 /** The framing hints of the photo, as a quiet warning line. */
 @Composable
 private fun FramingNote(text: String, modifier: Modifier = Modifier) {
@@ -288,18 +341,22 @@ private val SHORT_DAY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH
 /** The session scrubber, drawn as a timeline: thin track, a tick per session when few, end dates. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TimeControl(
+internal fun TimeControl(
     index: Int,
     count: Int,
     first: String,
     last: String,
     onIndex: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    onImage: Boolean = false,
 ) {
-    val accent = MaterialTheme.colorScheme.primary
-    val rail = MaterialTheme.colorScheme.surfaceContainerHighest
-    val tick = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-    val ring = MaterialTheme.colorScheme.surface
+    // Over a photo (full screen): white on the scrim, the lighter accent of the dark theme.
+    val accent = if (onImage) AccentDark else MaterialTheme.colorScheme.primary
+    val rail = if (onImage) Color.White.copy(alpha = 0.28f) else MaterialTheme.colorScheme.surfaceContainerHighest
+    val tick = if (onImage) Color.White.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+    val ring = if (onImage) Color.White else MaterialTheme.colorScheme.surface
+    val ends = if (onImage) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val middle = if (onImage) Color.White else MaterialTheme.colorScheme.onSurface
     Column(modifier.fillMaxWidth()) {
         Slider(
             value = index.toFloat(),
@@ -339,18 +396,18 @@ private fun TimeControl(
             Text(
                 LocalDate.parse(first).format(SHORT_DAY),
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = ends,
                 modifier = Modifier.weight(1f),
             )
             Text(
                 "${index + 1} of $count",
                 style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                color = MaterialTheme.colorScheme.onSurface,
+                color = middle,
             )
             Text(
                 LocalDate.parse(last).format(SHORT_DAY),
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = ends,
                 textAlign = TextAlign.End,
                 modifier = Modifier.weight(1f),
             )

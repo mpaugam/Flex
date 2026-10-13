@@ -6,6 +6,10 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 ## [Unreleased]
 
+### Added
+- Android: **full-screen photo** from a button on the photo: the aligned photo edge to edge, the date, weight and body fat over it, the time control at the bottom; zoom and tap navigation work there too.
+- Android: **theme choice** in Settings (System, Light, Dark), like the web app.
+
 ## [0.9.1] - 2026-10-13
 
 ### Added

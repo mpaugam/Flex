@@ -121,6 +121,76 @@ fun PillSwitcher(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, m
 }
 
 /**
+ * The slot switcher for use over a photo: a compact glass pill (dark translucent, white text)
+ * sized to its labels, the chosen slot raised in white.
+ */
+@Composable
+fun OverlaySlotSwitcher(slots: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        shape = CircleShape,
+        color = Color.Black.copy(alpha = 0.5f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+        modifier = modifier,
+    ) {
+        Row(Modifier.height(48.dp).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            slots.forEachIndexed { i, slot ->
+                val on = i == selected
+                Surface(
+                    onClick = { onSelect(i) },
+                    shape = CircleShape,
+                    color = if (on) Color.White else Color.Transparent,
+                    contentColor = if (on) Color.Black else Color.White.copy(alpha = 0.85f),
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .semantics {
+                            this.selected = on
+                            role = Role.Tab
+                        },
+                ) {
+                    Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            slotName(slot),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A round icon button for use over a photo: dark translucent glass, white icon, 40 dp drawn in
+ * a 48 dp touch target. [selected] fills it white (a toggle that is on).
+ */
+@Composable
+fun GlassIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    selected: Boolean? = null,
+) {
+    val on = selected == true
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = if (on) Color.White else Color.Black.copy(alpha = 0.5f),
+        contentColor = if (on) Color.Black else Color.White,
+        border = if (on) null else androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+        modifier = modifier
+            .size(48.dp)
+            .padding(4.dp)
+            .semantics { if (selected != null) this.selected = on },
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = description, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+/**
  * A session chooser as a tile: small label (Before, After), the date, the weight; tap for
  * the list of sessions.
  */

@@ -1,5 +1,6 @@
 package app.flex.mobile.ui.timeline
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -180,6 +182,63 @@ private fun DeltaPill(delta: Double?, suffix: String) {
                 color = fg,
                 maxLines = 1,
             )
+        }
+    }
+}
+
+/**
+ * Weight and body fat for the full screen photo: glass chips (dark translucent, white text) that
+ * stay legible on any photo. Value, then the change as a small arrow and number.
+ */
+@Composable
+fun MetricOverlay(entry: Entry, entries: List<Entry>, imperial: Boolean, modifier: Modifier = Modifier) {
+    val metrics = metricsOf(entry, entries, imperial).filter { it.label == "Weight" || it.label == "Body fat" }
+    if (metrics.isEmpty()) return
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        metrics.forEach { m -> MetricChip(m) }
+    }
+}
+
+@Composable
+private fun MetricChip(m: Metric) {
+    val dim = Color.White.copy(alpha = 0.72f)
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = Color.Black.copy(alpha = 0.5f),
+        contentColor = Color.White,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+    ) {
+        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)) {
+            Text(m.label, style = MaterialTheme.typography.labelSmall, color = dim, maxLines = 1)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    buildAnnotatedString {
+                        append("%.1f".format(m.value))
+                        withStyle(SpanStyle(fontSize = MaterialTheme.typography.labelMedium.fontSize, fontWeight = FontWeight.Medium, color = dim)) {
+                            append(if (m.unit == "%") "%" else " ${m.unit}")
+                        }
+                    },
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = TNUM),
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+                val d = m.delta
+                if (d != null && abs(d) >= 0.05) {
+                    Spacer(Modifier.width(8.dp))
+                    Icon(
+                        if (d > 0) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward,
+                        contentDescription = if (d > 0) "up" else "down",
+                        tint = dim,
+                        modifier = Modifier.size(12.dp),
+                    )
+                    Text(
+                        "%.1f%s".format(abs(d), if (m.unit == "%") " pt" else ""),
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = TNUM),
+                        color = dim,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }

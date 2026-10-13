@@ -3,7 +3,10 @@ package app.flex.mobile
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import android.graphics.Color
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -33,7 +36,23 @@ class MainActivity : ComponentActivity() {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
         }
         setContent {
-            FlexTheme {
+            val theme by container.theme.collectAsState()
+            val systemDark = isSystemInDarkTheme()
+            val dark = when (theme) {
+                "light" -> false
+                "dark" -> true
+                else -> systemDark
+            }
+            // System bar icons follow the chosen theme, not only the phone's.
+            LaunchedEffect(dark, theme) {
+                val bars = when (theme) {
+                    "light" -> SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    "dark" -> SystemBarStyle.dark(Color.TRANSPARENT)
+                    else -> SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+            }
+            FlexTheme(dark = dark) {
                 Surface {
                     val nav = rememberNavController()
                     val start = if (container.prefs.serverUrl != null && container.prefs.token != null) {

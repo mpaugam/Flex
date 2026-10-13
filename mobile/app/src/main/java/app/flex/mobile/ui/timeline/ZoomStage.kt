@@ -93,6 +93,7 @@ fun ZoomStage(
     onZoom: (PhotoZoom) -> Unit,
     onStep: (Int) -> Boolean,
     modifier: Modifier = Modifier,
+    badgeAlignment: Alignment? = Alignment.TopEnd,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val currentZoom by rememberUpdatedState(zoom)
@@ -207,22 +208,27 @@ fun ZoomStage(
                 )
             }
         }
-        if (zoom.zoomed) {
-            // The zoom level; tapping it resets (the same as a double tap in the middle).
-            Surface(
-                onClick = { zoomTo(PhotoZoom()) },
-                shape = CircleShape,
-                color = Color.Black.copy(alpha = 0.55f),
-                contentColor = Color.White,
-                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
-            ) {
-                Text(
-                    "%.1f×".format(zoom.scale),
-                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = TNUM),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                )
-            }
+        if (zoom.zoomed && badgeAlignment != null) {
+            ZoomBadge(zoom, { zoomTo(PhotoZoom()) }, Modifier.align(badgeAlignment).padding(12.dp))
         }
+    }
+}
+
+/** The zoom level as a dark chip; tapping it resets (the same as a double tap in the middle). */
+@Composable
+fun ZoomBadge(zoom: PhotoZoom, onReset: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = onReset,
+        shape = CircleShape,
+        color = Color.Black.copy(alpha = 0.55f),
+        contentColor = Color.White,
+        modifier = modifier.semantics { contentDescription = "Zoom %.1f times, tap to reset".format(zoom.scale) },
+    ) {
+        Text(
+            "%.1f×".format(zoom.scale),
+            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = TNUM),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        )
     }
 }
 

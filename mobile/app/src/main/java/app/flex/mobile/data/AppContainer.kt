@@ -28,6 +28,9 @@ class AppContainer(context: Context) {
      * activity watches it and goes back to the sign-in screen. */
     val signedOut = MutableStateFlow(false)
 
+    /** The theme choice, applied live by the activity. */
+    val theme = MutableStateFlow(prefs.theme)
+
     private val auth = Interceptor { chain ->
         val token = prefs.token
         val request = if (token != null) {

@@ -74,6 +74,7 @@ Cleartext is allowed by the manifest so that home addresses work. The app's chec
 - The gallery copy switch, with a note about cloud photo backups.
 - **Backup:** "Save a backup…" downloads the backup ZIP (every photo and all the data) into a file picked with the system picker: the phone, or a cloud drive such as Google Drive, without Flex talking to it. "Restore…" sends such a ZIP back to the server and follows the restore.
 - Delete the account, confirmed with the password.
+- Appearance: System, Light or Dark, applied at once (system bar icons included).
 
 ## Background work
 

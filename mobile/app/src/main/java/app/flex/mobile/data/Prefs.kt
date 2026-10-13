@@ -33,6 +33,11 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(KEY_GALLERY, true)
         set(value) = prefs.edit().putBoolean(KEY_GALLERY, value).apply()
 
+    /** "system", "light" or "dark", like the web app's theme choice. */
+    var theme: String
+        get() = prefs.getString(KEY_THEME, "system") ?: "system"
+        set(value) = prefs.edit().putString(KEY_THEME, value).apply()
+
     private fun key(): SecretKey {
         val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         (store.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
@@ -64,6 +69,7 @@ class Prefs(context: Context) {
         private const val KEY_SERVER = "server_url"
         private const val KEY_TOKEN = "token_v2"
         private const val KEY_GALLERY = "gallery_copy"
+        private const val KEY_THEME = "theme"
         private const val KEYSTORE = "AndroidKeyStore"
         private const val KEY_ALIAS = "flex-token"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"

@@ -30,6 +30,7 @@ import app.flex.mobile.ui.common.SwitchRow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -133,6 +134,18 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit, onSignedOut: () 
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                     )
                 }
+            }
+            SectionCard("Appearance") {
+                val themes = listOf("system", "light", "dark")
+                val theme by container.theme.collectAsState()
+                app.flex.mobile.ui.common.PillSwitcher(
+                    labels = listOf("System", "Light", "Dark"),
+                    selected = themes.indexOf(theme).coerceAtLeast(0),
+                    onSelect = {
+                        container.prefs.theme = themes[it]
+                        container.theme.value = themes[it]
+                    },
+                )
             }
             SectionCard("Photos") {
                 SwitchRow(
