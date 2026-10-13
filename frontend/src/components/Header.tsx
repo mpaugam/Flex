@@ -6,6 +6,7 @@ import { formatDay } from "../format";
 import { navigate, usePath } from "../router";
 import { strings } from "../strings";
 import type { ReminderStatus } from "../types";
+import BicepsIcon from "./BicepsIcon";
 import Popover from "./Popover";
 import styles from "./Header.module.css";
 
@@ -51,25 +52,30 @@ export default function Header() {
   return (
     <header className={styles.header}>
       <a className={styles.brand} href="/" onClick={go("/")}>
-        <BicepsIcon />
+        <span className={styles.mark}>
+          <BicepsIcon className={styles.logo} />
+        </span>
         {strings.appName}
       </a>
       <nav className={styles.actions}>
-        {NAV.map(([to, key]) => (
-          <a
-            key={to}
-            href={to}
-            className="btn btn-ghost"
-            aria-current={path === to ? "page" : undefined}
-            onClick={go(to)}
-          >
-            {strings.nav[key]}
-          </a>
-        ))}
+        <div className={styles.nav}>
+          {NAV.map(([to, key]) => (
+            <a
+              key={to}
+              href={to}
+              className={styles.navLink}
+              aria-current={path === to ? "page" : undefined}
+              onClick={go(to)}
+            >
+              {strings.nav[key]}
+            </a>
+          ))}
+        </div>
         <button className="btn btn-primary" onClick={() => navigate("/add")}>
           <PlusIcon />
           <span className={styles.addLabel}>{strings.nav.add}</span>
         </button>
+        <span className={styles.divider} aria-hidden="true" />
 
         <Popover
           label={strings.notifications.open}
@@ -83,7 +89,7 @@ export default function Header() {
         >
           {(close) => (
             <div className={styles.notifications}>
-              <h2>{strings.notifications.title}</h2>
+              <h2 className={`eyebrow ${styles.panelTitle}`}>{strings.notifications.title}</h2>
               {reminder && <ReminderNote reminder={reminder} close={close} />}
               {toReview > 0 && (
                 <button
@@ -94,9 +100,11 @@ export default function Header() {
                   }}
                 >
                   <span className={styles.noteDot} />
-                  <span>
-                    <strong className="tabular">{toReview}</strong>{" "}
-                    {toReview === 1 ? strings.notifications.reviewOne : strings.notifications.review}
+                  <span className={styles.noteBody}>
+                    <span>
+                      <strong className="tabular">{toReview}</strong>{" "}
+                      {toReview === 1 ? strings.notifications.reviewOne : strings.notifications.review}
+                    </span>
                   </span>
                 </button>
               )}
@@ -114,7 +122,16 @@ export default function Header() {
         >
           {(close) => (
             <div className={styles.menu}>
-              <p className={styles.who}>{user?.username}</p>
+              <div className={styles.who}>
+                <span className={styles.whoAvatar} aria-hidden="true">
+                  {user?.username.slice(0, 1).toUpperCase()}
+                </span>
+                <span>
+                  <span className={styles.whoName}>{user?.username}</span>
+                  {user?.is_admin && <span className={styles.whoRole}> · {strings.account.admin}</span>}
+                </span>
+              </div>
+              <hr className="menu-sep" />
               <MenuItem
                 label={strings.nav.settings}
                 onClick={() => {
@@ -131,6 +148,7 @@ export default function Header() {
                   }}
                 />
               )}
+              <hr className="menu-sep" />
               <MenuItem
                 label={strings.nav.signOut}
                 onClick={() => {
@@ -166,7 +184,7 @@ function ReminderNote({ reminder, close }: { reminder: ReminderStatus; close: ()
       }}
     >
       <span className={styles.noteDot} />
-      <span>
+      <span className={styles.noteBody}>
         <strong>
           {reminder.last_entry_on ? strings.notifications.due : strings.notifications.dueFirst}
         </strong>
@@ -185,7 +203,7 @@ function ReminderNote({ reminder, close }: { reminder: ReminderStatus; close: ()
 
 function MenuItem({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button className={styles.menuItem} onClick={onClick}>
+    <button className="menu-item" onClick={onClick}>
       {label}
     </button>
   );
@@ -214,26 +232,6 @@ function BellIcon() {
     >
       <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
       <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-    </svg>
-  );
-}
-
-/** Lucide "biceps-flexed" (ISC licence, see public/LICENSE-lucide.txt). */
-function BicepsIcon() {
-  return (
-    <svg
-      className={styles.logo}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M12.409 13.017A5 5 0 0 1 22 15c0 3.866-4 7-9 7-4.077 0-8.153-.82-10.371-2.462-.426-.316-.631-.832-.62-1.362C2.118 12.723 2.627 2 10 2a3 3 0 0 1 3 3 2 2 0 0 1-2 2c-1.105 0-1.64-.444-2-1" />
-      <path d="M15 14a5 5 0 0 0-7.584 2" />
-      <path d="M9.964 6.825C8.019 7.977 9.5 13 8 15" />
     </svg>
   );
 }

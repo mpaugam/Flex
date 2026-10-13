@@ -9,5 +9,9 @@
   z-index: 40;
   min-width: 240px;
   padding: 6px;
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.14);
+  border-radius: 12px;
+  background: var(--surface-raised);
+  box-shadow: var(--highlight), var(--shadow-pop);
+  transform-origin: top right;
+  animation: flex-pop-in 140ms var(--ease);
 }

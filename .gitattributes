@@ -6,3 +6,6 @@ Dockerfile text eol=lf
 *.yml text eol=lf
 *.json text eol=lf
 *.template text eol=lf
+gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary

@@ -151,7 +151,7 @@ function Choice<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div className={styles.segmented} role="radiogroup">
+    <div className="segmented" role="radiogroup">
       {options.map(([v, label]) => (
         <button key={v} role="radio" aria-checked={v === value} onClick={() => onChange(v)}>
           {label}

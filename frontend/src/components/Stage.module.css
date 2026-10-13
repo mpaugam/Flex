@@ -4,6 +4,9 @@
   margin: 0;
   border-radius: var(--radius-card);
   background: var(--stage);
+  box-shadow:
+    0 0 0 1px var(--border),
+    var(--shadow-card);
   overflow: hidden;
 }
 
@@ -22,13 +25,13 @@
   justify-content: center;
   gap: 12px;
   color: var(--text-faint);
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .caption {
   position: absolute;
-  top: 10px;
-  left: 10px;
+  top: 12px;
+  left: 12px;
   display: flex;
   gap: 6px;
 }
@@ -56,29 +59,28 @@
 
 .status {
   position: absolute;
-  bottom: 10px;
-  left: 10px;
-  max-width: calc(100% - 20px);
+  bottom: 12px;
+  left: 12px;
+  max-width: calc(100% - 24px);
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .tools {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 12px;
+  right: 12px;
   display: flex;
   gap: 6px;
   opacity: 0;
-  transition: opacity var(--motion);
-}
-
-.tools .chip {
-  border: 0;
-  cursor: pointer;
+  transform: translateY(-2px);
+  transition:
+    opacity var(--motion),
+    transform var(--motion);
 }
 
 .stage:hover .tools,
 .tools:focus-within {
   opacity: 1;
+  transform: none;
 }

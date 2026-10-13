@@ -72,8 +72,8 @@
 
 .title {
   margin: 0 0 8px;
-  font-size: 17px;
-  font-weight: 650;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
 }
 
 .status {
@@ -84,7 +84,7 @@
 }
 
 .meta {
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--text-muted);
 }
 
@@ -94,7 +94,7 @@
   border-radius: var(--radius-control);
   background: var(--stage);
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .row {
@@ -134,7 +134,7 @@
 
 /* Joint names, readable on any photo: white text with a dark outline. */
 .jointLabel {
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   fill: #fff;
   stroke: rgb(0 0 0 / 0.75);
   paint-order: stroke;

@@ -45,7 +45,7 @@ export default function TrendsCard({ entries, index, unit, onSelect }: Props) {
           {strings.trends.title}
         </button>
         {open && available.length > 1 && (
-          <div className={styles.segmented}>
+          <div className="segmented segmented-sm">
             {available.map((m) => (
               <button key={m} aria-pressed={shownMetric === m} onClick={() => setMetric(m)}>
                 {label(m)}

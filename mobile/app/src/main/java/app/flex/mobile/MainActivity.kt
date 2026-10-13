@@ -1,0 +1,64 @@
+package app.flex.mobile
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import app.flex.mobile.ui.capture.CaptureScreen
+import app.flex.mobile.ui.login.LoginScreen
+import app.flex.mobile.ui.settings.SettingsScreen
+import app.flex.mobile.ui.theme.FlexTheme
+import app.flex.mobile.ui.timeline.TimelineScreen
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val container = (application as FlexApp).container
+        setContent {
+            FlexTheme {
+                Surface {
+                    val nav = rememberNavController()
+                    val start = if (container.prefs.serverUrl != null && container.prefs.token != null) {
+                        "timeline"
+                    } else {
+                        "login"
+                    }
+                    LaunchedEffect(Unit) {
+                        container.onUnauthorized = {
+                            container.prefs.token = null
+                            runOnUiThread { nav.navigate("login") { popUpTo(0) } }
+                        }
+                    }
+                    NavHost(navController = nav, startDestination = start) {
+                        composable("login") {
+                            LoginScreen(container) { nav.navigate("timeline") { popUpTo(0) } }
+                        }
+                        composable("timeline") {
+                            TimelineScreen(
+                                container,
+                                onCapture = { nav.navigate("capture") },
+                                onSettings = { nav.navigate("settings") },
+                            )
+                        }
+                        composable("capture") {
+                            CaptureScreen(container, onDone = { nav.popBackStack() })
+                        }
+                        composable("settings") {
+                            SettingsScreen(
+                                container,
+                                onBack = { nav.popBackStack() },
+                                onSignedOut = { nav.navigate("login") { popUpTo(0) } },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

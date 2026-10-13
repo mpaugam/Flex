@@ -77,7 +77,7 @@ export default function ComparePage() {
   return (
     <main className={styles.page}>
       <div className={styles.toolbar}>
-        <div className={styles.segmented} role="tablist">
+        <div className="segmented" role="tablist">
           {slots
             .filter((s) => s.count > 1)
             .map((s) => (
@@ -85,16 +85,15 @@ export default function ComparePage() {
                 key={keyOf(s)}
                 role="tab"
                 aria-selected={keyOf(s) === current}
-                className={keyOf(s) === current ? styles.active : ""}
                 onClick={() => setCurrent(keyOf(s))}
               >
                 {s.slot === "bonus" && s.label ? s.label : strings.slots[s.slot]}
               </button>
             ))}
         </div>
-        <div className={styles.segmented}>
+        <div className="segmented">
           {(["wipe", "blend", "difference"] as Mode[]).map((m) => (
-            <button key={m} className={mode === m ? styles.active : ""} onClick={() => setMode(m)}>
+            <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>
               {strings.compare[m]}
             </button>
           ))}

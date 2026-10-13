@@ -1,5 +1,5 @@
 .card {
-  padding: 6px 14px;
+  padding: var(--space-2) var(--space-4);
   flex: none;
 }
 
@@ -7,7 +7,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 34px;
+  min-height: 36px;
 }
 
 .toggle {
@@ -17,39 +17,32 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--text-muted);
-  font-weight: 600;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
   cursor: pointer;
 }
 
+.toggle:hover .chevron {
+  color: var(--text);
+}
+
 .chevron {
-  display: inline-block;
-  transition: transform var(--motion);
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text-muted);
+  font-size: var(--text-base);
+  line-height: 1;
+  transition: transform var(--motion), color var(--motion-fast);
 }
 
 .chevron[data-open="true"] {
   transform: rotate(90deg);
-}
-
-.segmented {
-  display: inline-flex;
-  gap: 2px;
-}
-
-.segmented button {
-  height: 26px;
-  padding: 0 10px;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  background: none;
-  color: var(--text-muted);
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.segmented button[aria-pressed="true"] {
-  border-color: var(--border);
-  color: var(--text);
 }
 
 .chart {
@@ -69,7 +62,7 @@
 
 .tick {
   fill: var(--text-faint);
-  font-size: 11px;
+  font-size: var(--text-2xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -110,12 +103,12 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 5px 9px;
+  padding: 6px 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-  font-size: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-pop);
+  font-size: var(--text-xs);
   color: var(--text-muted);
   pointer-events: none;
   white-space: nowrap;
@@ -123,13 +116,13 @@
 
 .tooltip strong {
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .empty {
   margin: 6px 0 10px;
   color: var(--text-faint);
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 /* Phase bands behind the line, very light, same hues as the scrubber. */

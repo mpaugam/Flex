@@ -51,7 +51,7 @@ export default function AdminPage() {
         <div className={styles.row}>
           <div className="field-hint">{strings.admin.registrationHint}</div>
           <div className={styles.control}>
-            <div className={styles.segmented} role="radiogroup">
+            <div className="segmented" role="radiogroup">
               {[true, false].map((value) => (
                 <button
                   key={String(value)}

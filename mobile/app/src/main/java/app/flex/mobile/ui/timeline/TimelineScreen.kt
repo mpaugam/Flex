@@ -1,0 +1,186 @@
+package app.flex.mobile.ui.timeline
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
+import app.flex.mobile.data.AppContainer
+import app.flex.mobile.data.api.Timeline
+import app.flex.mobile.data.api.TimelineSlot
+import app.flex.mobile.ui.theme.Warn
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val SLOT_NAMES = mapOf("front" to "Front", "back" to "Back", "side" to "Side", "bonus" to "Extra")
+private val DAY = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH)
+
+fun formatDay(day: String): String = LocalDate.parse(day).format(DAY)
+
+/** One slot at a time (tabs, or swipe), the aligned photo, a scrubber over the dates. */
+@Composable
+fun TimelineScreen(container: AppContainer, onCapture: () -> Unit, onSettings: () -> Unit) {
+    var slots by remember { mutableStateOf<List<TimelineSlot>>(emptyList()) }
+    var slotIndex by remember { mutableIntStateOf(0) }
+    var timeline by remember { mutableStateOf<Timeline?>(null) }
+    var index by remember { mutableIntStateOf(0) }
+    var ghost by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        runCatching { container.api.timelineSlots().filter { it.count > 0 } }
+            .onSuccess { slots = it }
+            .onFailure { error = "Cannot load: ${it.message}" }
+    }
+    val slot = slots.getOrNull(slotIndex)
+    LaunchedEffect(slot) {
+        if (slot == null) return@LaunchedEffect
+        runCatching { container.api.timeline(slot.slot, slot.label) }
+            .onSuccess { t ->
+                timeline = t
+                index = t.items.lastIndex.coerceAtLeast(0)
+            }
+            .onFailure { error = "Cannot load: ${it.message}" }
+    }
+
+    val t = timeline
+    val item = t?.items?.getOrNull(index)
+    val previous = t?.items?.getOrNull(index - 1)
+    var bitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var ghostBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(item?.photo_id) { bitmap = item?.let { container.bitmap(it.urls.display) } }
+    LaunchedEffect(previous?.photo_id, ghost) {
+        ghostBitmap = if (ghost) previous?.let { container.bitmap(it.urls.display) } else null
+    }
+    // Preload the neighbours so scrubbing feels instant.
+    LaunchedEffect(index, t) {
+        t?.items?.let { items ->
+            for (i in listOf(index - 1, index + 1, index - 2, index + 2)) {
+                items.getOrNull(i)?.let { container.bitmap(it.urls.display) }
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(item?.let { formatDay(it.taken_on) } ?: "Flex", style = MaterialTheme.typography.headlineMedium)
+                    item?.weight_kg?.let {
+                        Text("%.1f kg".format(it), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
+            }
+            if (slots.isNotEmpty()) {
+                SecondaryTabRow(selectedTabIndex = slotIndex) {
+                    slots.forEachIndexed { i, s ->
+                        Tab(selected = i == slotIndex, onClick = { slotIndex = i }, text = {
+                            Text(SLOT_NAMES[s.slot] ?: s.slot)
+                        })
+                    }
+                }
+            }
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(20.dp)) }
+            if (t != null && item != null) {
+                val frame = t.frame
+                AlignedPhoto(
+                    bitmap = bitmap,
+                    matrix = item.matrix,
+                    frame = frame,
+                    ghost = ghostBitmap,
+                    ghostMatrix = previous?.matrix,
+                    modifier = Modifier
+                        .padding(horizontal = 20.dp, vertical = 12.dp)
+                        .weight(1f, fill = false)
+                        .aspectRatio((frame[2] / frame[3]).toFloat())
+                        .clip(RoundedCornerShape(14.dp))
+                        .align(Alignment.CenterHorizontally)
+                        .pointerInput(slots.size) {
+                            var dx = 0f
+                            detectHorizontalDragGestures(
+                                onDragStart = { dx = 0f },
+                                onDragEnd = {
+                                    if (dx < -80 && slotIndex < slots.lastIndex) slotIndex++
+                                    if (dx > 80 && slotIndex > 0) slotIndex--
+                                },
+                            ) { _, amount -> dx += amount }
+                        },
+                )
+                if (item.framing.isNotEmpty()) {
+                    Text(
+                        "Framing: " + item.framing.joinToString(", ") { framingText(it.code, it.value) },
+                        color = Warn,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                    )
+                }
+                if (t.items.size > 1) {
+                    Slider(
+                        value = index.toFloat(),
+                        onValueChange = { index = it.toInt() },
+                        valueRange = 0f..t.items.lastIndex.toFloat(),
+                        steps = (t.items.size - 2).coerceAtLeast(0),
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                    )
+                }
+                Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = ghost, onClick = { ghost = !ghost }, label = { Text("Ghost") })
+                }
+            }
+        }
+        ExtendedFloatingActionButton(
+            onClick = onCapture,
+            icon = { Icon(Icons.Filled.PhotoCamera, contentDescription = null) },
+            text = { Text("New session") },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
+        )
+    }
+}
+
+fun framingText(code: String, value: Double?): String {
+    val v = value?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: ""
+    return when (code) {
+        "farther" -> "farther from the camera (body $v% smaller)"
+        "closer" -> "closer to the camera (body $v% larger)"
+        "tilted" -> "phone tilted $v°"
+        "left" -> "$v% further left"
+        "right" -> "$v% further right"
+        "proportions" -> "camera height or angle differs"
+        "head_edge" -> "head touches the top edge"
+        "feet_edge" -> "feet touch the bottom edge"
+        else -> code
+    }
+}

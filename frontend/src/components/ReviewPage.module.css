@@ -1,17 +1,18 @@
 .page {
   width: min(1100px, 100%);
   margin: 0 auto;
-  padding: 24px 20px 48px;
+  padding: var(--space-10) var(--space-5) var(--space-12);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-3);
 }
 
 .title {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-display);
+  line-height: 1.15;
 }
 
 .message,
@@ -25,8 +26,8 @@
 .suggestion {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 14px;
+  gap: var(--space-5);
+  padding: var(--space-3) var(--space-5) var(--space-3) var(--space-3);
 }
 
 .suggestionText {
@@ -36,25 +37,27 @@
 
 .suggestionText h2 {
   margin: 0;
-  font-size: 15px;
-  font-weight: 650;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
 }
 
 .suggestionText p {
   margin: 2px 0 0;
   color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .hint {
-  font-size: 12px;
+  margin-top: var(--space-1) !important;
+  font-size: var(--text-xs);
   color: var(--text-faint) !important;
 }
 
 .list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 12px;
-  margin: 0;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
   padding: 0;
   list-style: none;
 }
@@ -63,14 +66,19 @@
   display: flex;
   gap: 14px;
   width: 100%;
-  padding: 10px;
+  padding: var(--space-3);
   text-align: left;
   cursor: pointer;
-  transition: border-color var(--motion);
+  transition:
+    border-color var(--motion),
+    box-shadow var(--motion),
+    transform var(--motion);
 }
 
 .item:hover {
-  border-color: var(--text-faint);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-pop);
+  transform: translateY(-1px);
 }
 
 .thumb {
@@ -78,8 +86,9 @@
   height: 96px;
   flex: none;
   object-fit: cover;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-sm);
   background: var(--stage);
+  box-shadow: 0 0 0 1px var(--border);
 }
 
 .itemText {
@@ -92,10 +101,10 @@
 
 .slot {
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .reason {
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--text-muted);
 }

@@ -3,29 +3,61 @@
   place-items: center;
   min-height: 100%;
   padding: 16px;
+  /* A soft vignette over the dotted grid: the card is the only thing in focus. */
+  background: radial-gradient(ellipse 60% 55% at 50% 45%, var(--bg) 30%, transparent 100%);
 }
 
 .card {
   width: min(380px, 100%);
-  padding: 32px;
+  padding: var(--space-10) var(--space-8) var(--space-8);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--highlight), var(--shadow-pop);
+  animation: flex-modal-in 220ms var(--ease);
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: var(--space-5);
+  border-radius: 11px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.logo {
+  width: 22px;
+  height: 22px;
 }
 
 .title {
   margin: 0;
-  font-size: 30px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-display);
+  line-height: 1.15;
 }
 
 .tagline {
-  margin: 6px 0 24px;
+  margin: var(--space-2) 0 var(--space-8);
   color: var(--text-muted);
 }
 
 .form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-4);
+}
+
+.form :global(.input) {
+  height: var(--control-lg);
+}
+
+.form :global(.btn-primary) {
+  height: var(--control-lg);
+  margin-top: var(--space-2);
+  font-size: var(--text-base);
 }
 
 .form p {
@@ -34,13 +66,16 @@
 
 .sso {
   width: 100%;
-  margin-top: 12px;
+  margin-top: var(--space-3);
+  height: var(--control-lg);
 }
 
 .switch {
-  margin: 20px 0 0;
+  margin: var(--space-6) 0 0;
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border);
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--text-sm);
   text-align: center;
 }
 
@@ -49,6 +84,11 @@
   border: 0;
   background: none;
   color: var(--accent);
-  font-weight: 550;
+  font-weight: var(--weight-medium);
   cursor: pointer;
+}
+
+.switch button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

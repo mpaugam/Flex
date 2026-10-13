@@ -237,6 +237,7 @@ export default function Viewer() {
                   ? strings.viewer.comparePick
                   : strings.viewer.compareWith}
             </button>
+            <span className={styles.toolSep} aria-hidden="true" />
             <button
               className="btn btn-ghost"
               aria-pressed={ghost}

@@ -13,9 +13,9 @@
 
 .header h1 {
   margin: 0;
-  font-size: 22px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-display);
 }
 
 .header p {
@@ -38,5 +38,5 @@
 .footer {
   margin-top: auto;
   color: var(--text-faint);
-  font-size: 12px;
+  font-size: var(--text-xs);
 }

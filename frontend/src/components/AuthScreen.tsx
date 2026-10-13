@@ -5,6 +5,7 @@ import { useAuth } from "../auth";
 import { useSearch } from "../router";
 import { strings } from "../strings";
 import type { AuthConfig } from "../types";
+import BicepsIcon from "./BicepsIcon";
 import styles from "./AuthScreen.module.css";
 
 export default function AuthScreen() {
@@ -45,6 +46,9 @@ export default function AuthScreen() {
   return (
     <main className={styles.screen}>
       <section className={`card ${styles.card}`}>
+        <span className={styles.mark} aria-hidden="true">
+          <BicepsIcon className={styles.logo} />
+        </span>
         <h1 className={styles.title}>{strings.appName}</h1>
         <p className={styles.tagline}>{strings.tagline}</p>
 

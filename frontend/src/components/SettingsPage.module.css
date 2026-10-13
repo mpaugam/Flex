@@ -1,44 +1,60 @@
 .page {
   width: min(720px, 100%);
   margin: 0 auto;
-  padding: 24px 20px 48px;
+  padding: var(--space-10) var(--space-5) var(--space-12);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--space-4);
 }
 
 .title {
-  margin: 0 0 4px;
-  font-size: 24px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-display);
+  line-height: 1.15;
 }
 
 .section {
-  padding: 18px 20px;
+  padding: var(--space-5) var(--space-6) var(--space-2);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 0;
 }
 
 .section h2 {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 650;
-  color: var(--text-muted);
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+  color: var(--text-faint);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--tracking-caps);
 }
 
+/* Rows separated by hairlines, like a native settings list. */
 .row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: var(--space-5);
+  min-height: 52px;
+  padding: var(--space-3) 0;
+}
+
+.row + .row {
+  border-top: 1px solid var(--border);
 }
 
 .label {
-  font-weight: 550;
+  font-weight: var(--weight-medium);
+}
+
+.row :global(.field-hint) {
+  margin-top: 2px;
+}
+
+.section > :global(.field-hint) {
+  margin-bottom: var(--space-3);
 }
 
 .control {
@@ -48,34 +64,12 @@
   justify-content: flex-end;
 }
 
-.segmented {
-  display: inline-flex;
-  padding: 3px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-}
-
-.segmented button {
-  height: 28px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 7px;
-  background: none;
-  color: var(--text-muted);
-  font-weight: 550;
-  cursor: pointer;
-}
-
-.segmented button[aria-checked="true"] {
-  background: var(--stage);
-  color: var(--text);
-}
-
 .password {
   display: grid;
   grid-template-columns: 1fr 1fr auto;
   align-items: end;
-  gap: 12px;
+  gap: var(--space-3);
+  padding: var(--space-2) 0 var(--space-1);
 }
 
 .password p {
@@ -85,7 +79,8 @@
 
 .actions {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
 }
 
 .section p {
@@ -93,6 +88,11 @@
 }
 
 .danger {
-  border-color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
   color: var(--danger);
+}
+
+.danger:hover {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 7%, var(--surface));
 }

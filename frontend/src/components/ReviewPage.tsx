@@ -54,7 +54,7 @@ export default function ReviewPage() {
               <p className={styles.hint}>{strings.review.suggestionHint}</p>
             </div>
             <button
-              className="btn btn-primary"
+              className="btn"
               onClick={async () => {
                 await api.setReference(suggested.photo_id);
                 await load();
