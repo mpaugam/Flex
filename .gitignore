@@ -7,7 +7,7 @@
 secret_key
 
 # --- Runtime data (database, photos, generated exports) ---
-data/
+/data/
 /backend/data/
 *.db
 *.db-journal

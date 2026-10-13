@@ -1,0 +1,109 @@
+package app.flex.mobile.data.api
+
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.Multipart
+import retrofit2.http.PATCH
+import retrofit2.http.POST
+import retrofit2.http.Part
+import retrofit2.http.Path
+import retrofit2.http.Query
+
+/** The subset of the Flex API the app uses. Same endpoints as the web app. */
+interface FlexApi {
+    @GET("api/health")
+    suspend fun health(): Health
+
+    @POST("api/auth/login")
+    suspend fun login(@Body body: LoginRequest): Session
+
+    @GET("api/auth/me")
+    suspend fun me(): User
+
+    @GET("api/timeline/slots")
+    suspend fun timelineSlots(): List<TimelineSlot>
+
+    @GET("api/timeline")
+    suspend fun timeline(@Query("slot") slot: String, @Query("label") label: String? = null): Timeline
+
+    @GET("api/entries")
+    suspend fun entries(): List<Entry>
+
+    @PATCH("api/entries/{id}")
+    suspend fun updateEntry(@Path("id") id: Int, @Body patch: Map<String, @JvmSuppressWildcards Any?>): Entry
+
+    /** One session: date (YYYY-MM-DD) and any of front, back, side, bonus as JPEG parts. */
+    @Multipart
+    @POST("api/entries")
+    suspend fun createEntry(
+        @Part("taken_on") takenOn: RequestBody,
+        @Part photos: List<MultipartBody.Part>,
+    ): Entry
+
+    @GET("api/reminders/status")
+    suspend fun reminder(): ReminderStatus
+}
+
+data class Health(val status: String, val version: String)
+
+data class LoginRequest(val username: String, val password: String, val return_token: Boolean = true)
+
+data class Session(val user: User, val access_token: String?)
+
+data class User(
+    val id: Int,
+    val username: String,
+    val weight_unit: String,
+    val show_bonus: Boolean,
+)
+
+data class TimelineSlot(val slot: String, val label: String?, val count: Int)
+
+data class PhotoUrls(val thumb: String, val display: String, val full: String)
+
+data class FramingHint(val code: String, val value: Double?)
+
+data class TimelineItem(
+    val entry_id: Int,
+    val photo_id: Int,
+    val taken_on: String,
+    val weight_kg: Double?,
+    val aspect: Double,
+    /** SVG order (a, b, c, d, e, f): photo canonical frame -> reference canonical frame. */
+    val matrix: List<Double>,
+    val align_status: String,
+    val is_reference: Boolean,
+    val framing: List<FramingHint> = emptyList(),
+    val urls: PhotoUrls,
+)
+
+data class Timeline(
+    val slot: String,
+    val ref_aspect: Double,
+    val reference_id: Int?,
+    /** Display frame [x, y, width, height] in the reference canonical frame. */
+    val frame: List<Double>,
+    val items: List<TimelineItem>,
+)
+
+data class Entry(
+    val id: Int,
+    val taken_on: String,
+    val weight_kg: Double?,
+    val body_fat_pct: Double?,
+    val waist_cm: Double?,
+    val chest_cm: Double?,
+    val arm_cm: Double?,
+    val thigh_cm: Double?,
+    val phase: String?,
+)
+
+data class ReminderStatus(
+    val interval: String,
+    val due: Boolean,
+    val last_entry_on: String?,
+    val next_due_on: String?,
+    val usual_hour: Int?,
+)
