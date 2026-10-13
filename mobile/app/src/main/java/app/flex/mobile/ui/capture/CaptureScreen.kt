@@ -123,13 +123,17 @@ fun CaptureScreen(container: AppContainer, onDone: () -> Unit) {
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         CameraPreview(imageCapture, useFront, Modifier.fillMaxSize())
-        references[slot]?.let {
+        val reference = references[slot]
+        if (reference != null) {
             Image(
-                bitmap = it.asImageBitmap(),
+                bitmap = reference.asImageBitmap(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().alpha(ghostAlpha),
             )
+        } else {
+            // No photo of this slot yet: a generic silhouette and framing lines.
+            GenericGuide(slot, Modifier.fillMaxSize())
         }
         // Level: a bar that tilts with the phone, green when straight.
         Box(
