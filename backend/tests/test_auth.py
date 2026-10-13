@@ -144,6 +144,7 @@ def test_auth_config(client):
         "registration_open": True,
         "oidc_enabled": False,
         "share_links_enabled": False,
+        "password_reset_email": False,
     }
 
 

@@ -29,6 +29,7 @@ def test_export_contains_photos_and_csv(client, data_dir):
     archive = zipfile.ZipFile(io.BytesIO(response.content))
     assert sorted(archive.namelist()) == [
         "entries.csv",
+        "flex-backup.json",
         "photos/2024-03-01_extra-flexed-biceps.jpg",
         "photos/2024-03-01_front-2.jpg",
         "photos/2024-03-01_front.jpg",
@@ -51,7 +52,7 @@ def test_export_is_per_user(client):
     client.cookies.clear()
     register(client, "bob")
     archive = zipfile.ZipFile(io.BytesIO(client.get("/api/export").content))
-    assert archive.namelist() == ["entries.csv"]
+    assert archive.namelist() == ["entries.csv", "flex-backup.json"]
 
 
 def test_export_requires_login(client):

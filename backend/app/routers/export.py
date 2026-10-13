@@ -1,4 +1,5 @@
-"""Personal export: every photo (full size) and a CSV of the entries, as one ZIP."""
+"""Personal export: every photo (full size), a CSV of the entries and the backup manifest
+(app.restore), as one ZIP; and the image and video exports."""
 
 import csv
 import io
@@ -16,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 from starlette.background import BackgroundTask
 
-from app import exports, storage
+from app import exports, restore, storage
 from app.config import get_settings
 from app.db import get_db
 from app.deps import get_current_user
@@ -57,6 +58,7 @@ def export_zip(user: User = Depends(get_current_user), db: Session = Depends(get
     tmp_dir.mkdir(parents=True, exist_ok=True)
     tmp = tempfile.NamedTemporaryFile(dir=tmp_dir, suffix=".zip", delete=False)  # noqa: SIM115
     used: set[str] = set()
+    photo_files: dict[int, str] = {}
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED) as archive:
         for entry in entries:
             names = []
@@ -70,6 +72,7 @@ def export_zip(user: User = Depends(get_current_user), db: Session = Depends(get
                 if path.is_file():
                     archive.write(path, f"photos/{name}")
                     names.append(name)
+                    photo_files[photo.id] = f"photos/{name}"
             kg = entry.weight_kg
             writer.writerow(
                 [
@@ -87,6 +90,9 @@ def export_zip(user: User = Depends(get_current_user), db: Session = Depends(get
                 ]
             )
         archive.writestr("entries.csv", rows.getvalue())
+        # After the photos: an adjustment refers to its reference, maybe in a later entry.
+        manifest = [restore.entry_record(e, photo_files) for e in entries]
+        archive.writestr(restore.MANIFEST, restore.manifest(user, manifest), zipfile.ZIP_DEFLATED)
     tmp.close()
 
     filename = f"flex-export-{date.today().isoformat()}.zip"

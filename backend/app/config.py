@@ -33,7 +33,25 @@ class Settings(BaseSettings):
     oidc_client_secret: str | None = None
     oidc_scopes: str = "openid profile"
 
-    @field_validator("public_url", "oidc_issuer", "oidc_client_id", "oidc_client_secret")
+    # Outgoing mail, only for password reset links (also needs PUBLIC_URL). Your own SMTP
+    # server or provider: Flex sends nothing else, and nothing when SMTP_HOST is empty.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_security: str = "starttls"  # starttls, ssl or none
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    smtp_from: str | None = None
+
+    @field_validator(
+        "public_url",
+        "oidc_issuer",
+        "oidc_client_id",
+        "oidc_client_secret",
+        "smtp_host",
+        "smtp_user",
+        "smtp_password",
+        "smtp_from",
+    )
     @classmethod
     def empty_is_none(cls, value: str | None) -> str | None:
         return value or None
@@ -49,6 +67,10 @@ class Settings(BaseSettings):
     @property
     def imports_dir(self) -> Path:
         return self.data_dir / "imports"
+
+    @property
+    def email_enabled(self) -> bool:
+        return bool(self.smtp_host and self.smtp_from and self.public_url)
 
     @property
     def oidc_enabled(self) -> bool:

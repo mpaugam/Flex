@@ -1,3 +1,4 @@
+import re
 from datetime import date, datetime
 from typing import Literal
 
@@ -6,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.models import AlignStatus, ReminderInterval, Slot, WeightUnit
 
 USERNAME_PATTERN = r"^[A-Za-z0-9_.-]{3,32}$"
+# Deliberately loose: one @, a dot in the domain, no spaces. The mail server has the last word.
+EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
 
 class Credentials(BaseModel):
@@ -40,6 +43,8 @@ class UserOut(BaseModel):
     reminder_interval: ReminderInterval
     show_bonus: bool
     height_cm: float | None
+    email: str | None
+    email_reminders: bool
     has_password: bool
     created_at: datetime
 
@@ -49,6 +54,19 @@ class UserUpdate(BaseModel):
     reminder_interval: ReminderInterval | None = None
     show_bonus: bool | None = None
     height_cm: float | None = Field(default=None, gt=50, lt=272)
+    # "" removes it.
+    email: str | None = Field(default=None, max_length=254)
+    email_reminders: bool | None = None
+
+    @field_validator("email")
+    @classmethod
+    def check_email(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip().lower()
+        if value and not EMAIL_PATTERN.fullmatch(value):
+            raise ValueError("Not an email address")
+        return value
 
 
 class SessionOut(BaseModel):
@@ -61,6 +79,28 @@ class AuthConfig(BaseModel):
     registration_open: bool
     oidc_enabled: bool
     share_links_enabled: bool
+    # Password reset links can be sent by email (SMTP configured).
+    password_reset_email: bool = False
+
+
+class ForgotPassword(BaseModel):
+    login: str = Field(max_length=254)  # username or email
+
+
+class PasswordReset(BaseModel):
+    token: str = Field(max_length=2048)
+    new_password: str = Field(min_length=8, max_length=256)
+
+
+class AccountDeletion(BaseModel):
+    # Accounts with a password confirm with it, single sign-on accounts with their username.
+    password: str | None = Field(default=None, max_length=256)
+    username: str | None = Field(default=None, max_length=64)
+
+
+class ResetLinkOut(BaseModel):
+    path: str  # relative to the app's address: /reset#token=...
+    expires_at: datetime
 
 
 class AdminUserOut(BaseModel):
@@ -117,6 +157,7 @@ class PhotoOut(BaseModel):
 
 MEASUREMENTS = ("waist_cm", "chest_cm", "arm_cm", "thigh_cm")
 Phase = Literal["bulk", "cut", "maintain", "recovery"]
+PHASES = ("bulk", "cut", "maintain", "recovery")
 
 
 class EntryOut(BaseModel):

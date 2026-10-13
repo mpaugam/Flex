@@ -19,6 +19,7 @@ from app.routers import (
     shares,
 )
 from app.security import get_secret_key
+from app.session_refresh import SessionRefreshMiddleware
 
 
 @asynccontextmanager
@@ -31,10 +32,12 @@ async def lifespan(_app: FastAPI):
         refresh_if_rules_changed()
     except Exception:
         logging.getLogger(__name__).exception("Refitting after a rules change failed")
-    from app import backup
+    from app import backup, notify
 
     backup.start()
+    notify.start()
     yield
+    notify.stop()
     backup.stop()
 
 
@@ -48,6 +51,7 @@ def create_app() -> FastAPI:
         redoc_url=None,
         openapi_url="/api/openapi.json",
     )
+    app.add_middleware(SessionRefreshMiddleware)
     if settings.oidc_enabled:
         # Only holds the OIDC state and nonce during the login redirect.
         app.add_middleware(

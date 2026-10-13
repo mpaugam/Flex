@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from app import alignment_service, config, db, oidc, security, segmentation
 from app.main import create_app
-from app.ratelimit import login_failures
+from app.ratelimit import login_failures, reset_requests
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
@@ -38,10 +38,18 @@ def data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
     # No pose model in tests unless a test injects a fake detector.
     monkeypatch.setenv("MODELS_DIR", str(tmp_path / "no-models"))
-    for name in ("SECRET_KEY", "ALLOW_REGISTRATION", "OIDC_ISSUER", "SHARE_LINKS_ENABLED"):
+    for name in (
+        "SECRET_KEY",
+        "ALLOW_REGISTRATION",
+        "OIDC_ISSUER",
+        "SHARE_LINKS_ENABLED",
+        "SMTP_HOST",
+        "PUBLIC_URL",
+    ):
         monkeypatch.delenv(name, raising=False)
     _clear_caches()
     login_failures.reset()
+    reset_requests.reset()
     yield tmp_path / "data"
     db.get_engine().dispose()
     _clear_caches()

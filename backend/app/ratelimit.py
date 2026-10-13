@@ -55,3 +55,5 @@ class RateLimiter:
 
 # Failed logins: 10 per 15 minutes per (client, username).
 login_failures = RateLimiter(max_events=10, window_seconds=15 * 60)
+# Password reset emails: 5 per hour per client.
+reset_requests = RateLimiter(max_events=5, window_seconds=3600)

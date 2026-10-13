@@ -8,7 +8,8 @@ from app.app_settings import REGISTRATION_OPEN, registration_open, set_value
 from app.db import get_db
 from app.deps import get_admin
 from app.models import User
-from app.schemas import AdminSettings, AdminUserOut
+from app.routers.auth import reset_path
+from app.schemas import AdminSettings, AdminUserOut, ResetLinkOut
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -41,6 +42,17 @@ def list_backups(_: User = Depends(get_admin)):
 @router.get("/users", response_model=list[AdminUserOut])
 def list_users(_: User = Depends(get_admin), db: Session = Depends(get_db)):
     return db.scalars(select(User).order_by(User.created_at)).all()
+
+
+@router.post("/users/{user_id}/reset-link", response_model=ResetLinkOut)
+def user_reset_link(user_id: int, _: User = Depends(get_admin), db: Session = Depends(get_db)):
+    """A one-time password reset link for a user who forgot theirs, to hand over yourself
+    (works without email). It expires after an hour and stops working once used."""
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
+    path, expires = reset_path(user)
+    return ResetLinkOut(path=path, expires_at=expires)
 
 
 @router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -1,13 +1,14 @@
 """Photo session reminder, derived from the data: nothing is stored but the interval."""
 
 import calendar
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.db import get_db
 from app.deps import get_current_user
 from app.models import Entry, Photo, ReminderInterval, User
@@ -54,6 +55,10 @@ def reminder_status(last: date | None, interval: ReminderInterval, today: date) 
 
 @router.get("/status", response_model=ReminderStatus)
 def status(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return user_status(db, user)
+
+
+def user_status(db: Session, user: User) -> ReminderStatus:
     last = db.scalar(select(func.max(Entry.taken_on)).where(Entry.user_id == user.id))
     out = reminder_status(last, user.reminder_interval, date.today())
     times = db.scalars(
@@ -76,3 +81,57 @@ def usual_hour(times: list[datetime]) -> int | None:
     median = minutes[len(minutes) // 2]
     close = sum(abs(m - median) <= 120 for m in minutes)
     return median // 60 if close >= len(minutes) * 0.6 else None
+
+
+RRULES = {
+    ReminderInterval.weekly: "FREQ=WEEKLY",
+    ReminderInterval.biweekly: "FREQ=WEEKLY;INTERVAL=2",
+    ReminderInterval.monthly: "FREQ=MONTHLY",
+}
+
+
+def _ics_text(text: str) -> str:
+    return text.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
+
+
+@router.get("/calendar.ics")
+def calendar_event(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """The reminder as a recurring calendar event, to import into any calendar app: from the
+    next due day (or today), at the usual photo hour (else 10:00), every interval."""
+    out = user_status(db, user)
+    rule = RRULES.get(user.reminder_interval, "FREQ=MONTHLY")
+    start = max(out.next_due_on or date.today(), date.today())
+    hour = out.usual_hour if out.usual_hour is not None else 10
+    begin = datetime(start.year, start.month, start.day, hour)
+    end = begin + timedelta(minutes=30)
+    url = (get_settings().public_url or "").rstrip("/")
+    description = "Same place, same light, same camera height as last time."
+    if url:
+        description += f"\n{url}"
+    lines = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//Flex//Photo reminder//EN",
+        "CALSCALE:GREGORIAN",
+        "BEGIN:VEVENT",
+        f"UID:flex-reminder-{user.id}@flex",
+        f"DTSTAMP:{datetime.now(UTC):%Y%m%dT%H%M%SZ}",
+        f"DTSTART:{begin:%Y%m%dT%H%M%S}",
+        f"DTEND:{end:%Y%m%dT%H%M%S}",
+        f"RRULE:{rule}",
+        "SUMMARY:Progress photos (Flex)",
+        f"DESCRIPTION:{_ics_text(description)}",
+        *([f"URL:{url}"] if url else []),
+        "BEGIN:VALARM",
+        "ACTION:DISPLAY",
+        "DESCRIPTION:Progress photos",
+        "TRIGGER:-PT15M",
+        "END:VALARM",
+        "END:VEVENT",
+        "END:VCALENDAR",
+    ]
+    return Response(
+        "\r\n".join(lines) + "\r\n",
+        media_type="text/calendar; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="flex-reminder.ics"'},
+    )

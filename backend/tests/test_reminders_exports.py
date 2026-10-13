@@ -264,7 +264,7 @@ def test_timelapse(client, fake, fmt):
         # The wordmark sits at the bottom right of the caption band.
         frame = gif.convert("RGB")
         corner = frame.crop((frame.width * 3 // 4, frame.height - 40, frame.width, frame.height))
-        assert len(set(corner.getdata())) > 2
+        assert len(corner.getcolors(maxcolors=1 << 24)) > 2
     else:
         assert data[4:8] == b"ftyp"
     # Same request again: served from the cache.

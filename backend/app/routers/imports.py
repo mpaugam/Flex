@@ -3,10 +3,11 @@ from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
-from app import import_service, storage
+from app import import_service, restore, storage
 from app.db import get_db
 from app.deps import get_current_user
 from app.models import ImportItem, ImportStatus, User
@@ -43,6 +44,44 @@ def _item_out(item: ImportItem) -> ImportItemOut:
 def _batch_out(batch: str, items: list[ImportItem]) -> ImportBatchOut:
     done = all(i.status != ImportStatus.pending for i in items)
     return ImportBatchOut(batch=batch, done=done, items=[_item_out(i) for i in items])
+
+
+class RestoreJobOut(BaseModel):
+    id: str
+    state: Literal["running", "done", "failed"]
+    total: int
+    done: int
+    created_entries: int
+    updated_entries: int
+    photos: int
+    skipped: list[str]
+    error: str | None
+
+
+def _job_out(job: restore.RestoreJob) -> RestoreJobOut:
+    return RestoreJobOut(
+        **{name: getattr(job, name) for name in RestoreJobOut.model_fields if name != "skipped"},
+        skipped=job.skipped[:200],
+    )
+
+
+@router.post("/restore", response_model=RestoreJobOut, status_code=status.HTTP_202_ACCEPTED)
+def start_restore(
+    file: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Restore a Flex backup (the ZIP from Settings, Your data). Runs in the background:
+    poll the job. Under /api/imports for the web server's large upload limit."""
+    return _job_out(restore.start(db, user, file))
+
+
+@router.get("/restore/{job_id}", response_model=RestoreJobOut)
+def restore_status(job_id: str, user: User = Depends(get_current_user)):
+    job = restore.get_job(job_id, user.id)
+    if job is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Restore not found")
+    return _job_out(job)
 
 
 @router.post("", response_model=ImportBatchOut, status_code=status.HTTP_201_CREATED)

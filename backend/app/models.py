@@ -77,6 +77,12 @@ class User(Base):
     username: Mapped[str] = mapped_column(String(64), unique=True)
     password_hash: Mapped[str | None] = mapped_column(String(255))
     oidc_sub: Mapped[str | None] = mapped_column(String(255), unique=True)
+    # Optional, only used to send password reset links. Stored lower case.
+    email: Mapped[str | None] = mapped_column(String(254), unique=True)
+    # Photo session reminders by email too (needs an email and SMTP), sent once per due
+    # period: reminder_emailed_on is the day of the last one.
+    email_reminders: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    reminder_emailed_on: Mapped[date | None] = mapped_column(Date)
     weight_unit: Mapped[WeightUnit] = mapped_column(_enum(WeightUnit), default=WeightUnit.kg)
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
     reminder_interval: Mapped[ReminderInterval] = mapped_column(
