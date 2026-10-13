@@ -185,7 +185,8 @@ class TimelineItem(BaseModel):
     adjust: AdjustIn | None
     # How this photo was shot compared with the reference (empty for the reference).
     framing: list[FramingHint] = []
-    # Per-channel gains that match this photo's background colour to the reference's.
+    # Per-channel gains that match this photo's background colour to the common target (the
+    # front reference's), so every slot and session is evened to the same colour.
     colour_gain: list[float] | None = None
     urls: PhotoUrls
 

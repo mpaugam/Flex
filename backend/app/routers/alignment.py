@@ -7,6 +7,7 @@ from app.alignment.framing import framing_hints
 from app.alignment.geometry import svg_matrix
 from app.alignment.transforms import is_identity_adjustment
 from app.alignment_service import (
+    colour_target,
     detect_photos_task,
     display_frame,
     ensure_colour_stats,
@@ -84,6 +85,7 @@ def timeline(
         db.commit()
     reference = reference_of(photos)
     ensure_colour_stats(db, user.id, photos)
+    target = colour_target(db, user.id)
     suggested = suggested_reference(photos)
     items = []
     for photo in photos:
@@ -110,9 +112,7 @@ def timeline(
                 is_reference=photo is reference,
                 adjust=adjust,
                 framing=_framing(photo, reference),
-                colour_gain=gains(photo.colour_stats, reference.colour_stats)
-                if reference is not None and photo is not reference
-                else None,
+                colour_gain=gains(photo.colour_stats, target),
                 urls=photo_out(photo).urls,
             )
         )

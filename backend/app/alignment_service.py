@@ -92,6 +92,20 @@ def ensure_colour_stats(db: Session, user_id: int, photos: list[Photo]) -> None:
         db.commit()
 
 
+def colour_target(db: Session, user_id: int) -> list[float] | None:
+    """One background colour every photo is evened to, whatever its slot: the front
+    reference's (else the first slot that has one). The four photos of a session then match
+    each other as well as the history."""
+    for slot in (Slot.front, Slot.back, Slot.side, Slot.bonus):
+        reference = reference_of(slot_photos(db, user_id, slot, None))
+        if reference is None:
+            continue
+        ensure_colour_stats(db, user_id, [reference])
+        if reference.colour_stats:
+            return reference.colour_stats
+    return None
+
+
 def detect_photos_task(photo_ids: list[int], user_id: int) -> None:
     """Background task: detect, then refresh the alignment status of the touched slots."""
     with get_sessionmaker()() as db:

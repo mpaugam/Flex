@@ -219,5 +219,19 @@ def test_timeline_items_carry_colour_gain(alice, fake):  # noqa: F811
     for day in ("2024-01-01", "2024-02-01"):
         alice.post("/api/entries", data={"taken_on": day}, files={"front": textured_jpeg()})
     items = alice.get("/api/timeline", params={"slot": "front"}).json()["items"]
-    assert items[0]["colour_gain"] is None  # the reference
+    assert items[0]["colour_gain"] == [1.0, 1.0, 1.0]  # the front reference is the target
     assert len(items[1]["colour_gain"]) == 3
+
+
+def test_all_slots_are_evened_to_one_target(alice, fake):  # noqa: F811
+    fake(Similarity(), Similarity())
+    alice.post(
+        "/api/entries",
+        data={"taken_on": "2024-01-01"},
+        files={"front": textured_jpeg(), "back": textured_jpeg()},
+    )
+    front = alice.get("/api/timeline", params={"slot": "front"}).json()["items"][0]
+    back = alice.get("/api/timeline", params={"slot": "back"}).json()["items"][0]
+    # The back reference is evened to the front reference, not left as is.
+    assert front["colour_gain"] == [1.0, 1.0, 1.0]
+    assert back["colour_gain"] is not None
