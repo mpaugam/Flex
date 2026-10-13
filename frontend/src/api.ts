@@ -161,6 +161,8 @@ export const api = {
   // Exports
   compareImageUrl: (a: number, b: number, look: Look) =>
     `/api/export/compare.png?${new URLSearchParams({ a: String(a), b: String(b), ...lookParams(look) })}`,
+  socialImageUrl: (a: number, b: number, format: "story" | "post", look: Look) =>
+    `/api/export/social.png?${new URLSearchParams({ a: String(a), b: String(b), format, ...lookParams(look) })}`,
   recapImageUrl: (year: number, slot: Slot, look: Look) =>
     `/api/export/recap.png?${new URLSearchParams({ year: String(year), slot, ...lookParams(look) })}`,
   adminBackups: () => request<{ name: string; size: number }[]>("/admin/backups"),

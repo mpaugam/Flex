@@ -295,6 +295,55 @@ def compare_png(db: Session, user: User, a: Photo, b: Photo, look: render.Look) 
     return sheet_png(db, user, [a, b], look)
 
 
+def _signed(value: float, unit: str) -> str:
+    return f"{value:+.1f} {unit}".replace("-", "−")
+
+
+def social_png(
+    db: Session, user: User, a: Photo, b: Photo, look: render.Look, kind: str = "story"
+) -> bytes:
+    """Before/after card for Instagram: a story (1080x1920) or a post (1080x1350)."""
+    if slot_key(a) != slot_key(b):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Both photos must be the same slot"
+        )
+    if (a.entry.taken_on, a.entry.id) > (b.entry.taken_on, b.entry.id):
+        a, b = b, a
+    _, reference = timeline_of(db, user, a)
+    target = colour_target_for(db, user, [a, b], look)
+    height = 1100 if kind == "story" else 760
+    before, after = (aligned_frame(p, reference, user, look, height, target) for p in (a, b))
+    ea, eb = a.entry, b.entry
+    days = (eb.taken_on - ea.taken_on).days
+    lb = user.weight_unit == WeightUnit.lb
+    tiles = []
+    headline = f"{days} days" if days != 1 else "1 day"
+    if ea.weight_kg is not None and eb.weight_kg is not None:
+        change = (eb.weight_kg - ea.weight_kg) * (LB_PER_KG if lb else 1)
+        headline = _signed(change, "lb" if lb else "kg")
+        tiles.append(("Weight", headline))
+    if ea.body_fat_pct is not None and eb.body_fat_pct is not None:
+        tiles.append(("Body fat", _signed(eb.body_fat_pct - ea.body_fat_pct, "%")))
+    if ea.waist_cm is not None and eb.waist_cm is not None:
+        change = (eb.waist_cm - ea.waist_cm) / (2.54 if lb else 1)
+        tiles.append(("Waist", _signed(change, "in" if lb else "cm")))
+    if len(tiles) < 3 and headline.endswith(("kg", "lb")):
+        tiles.append(("Days", str(days)))
+    subtitle = f"{day_text(ea.taken_on)} – {day_text(eb.taken_on)}"
+    card = render.social(
+        before,
+        after,
+        (day_text(ea.taken_on), day_text(eb.taken_on)),
+        headline,
+        subtitle,
+        tiles[:3],
+        kind,
+    )
+    out = io.BytesIO()
+    card.save(out, "PNG", optimize=True)
+    return out.getvalue()
+
+
 # --- Timelapse jobs ---
 
 

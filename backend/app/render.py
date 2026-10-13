@@ -423,3 +423,112 @@ def recap(
         mark, (top.width - margin - mark.width, out.height - margin - mark.height + size // 3), mark
     )
     return out
+
+
+# --- Social cards: Instagram story (9:16) and post (4:5) ---
+
+SOCIAL_SIZES = {"story": (1080, 1920), "post": (1080, 1350)}
+NIGHT_TOP, NIGHT_BOTTOM = (11, 13, 18), (20, 24, 36)
+NIGHT_CARD = (31, 36, 50)
+NIGHT_TEXT, NIGHT_MUTED = (244, 246, 250), (160, 168, 184)
+NIGHT_ACCENT = (129, 153, 255)
+
+
+def _vertical_gradient(size: tuple[int, int], top, bottom) -> Image.Image:
+    width, height = size
+    column = Image.linear_gradient("L").resize((1, height))
+    base = Image.new("RGB", (1, height), top)
+    out = Image.composite(Image.new("RGB", (1, height), bottom), base, column)
+    return out.resize((width, height))
+
+
+def _glow(out: Image.Image, centre: tuple[int, int], radius: int, colour, strength: int) -> None:
+    """A soft coloured light behind the photos."""
+    layer = Image.new("L", out.size, 0)
+    x, y = centre
+    ImageDraw.Draw(layer).ellipse((x - radius, y - radius, x + radius, y + radius), fill=strength)
+    layer = layer.filter(ImageFilter.GaussianBlur(radius // 2))
+    out.paste(Image.new("RGB", out.size, colour), (0, 0), layer)
+
+
+def social(
+    before: Image.Image,
+    after: Image.Image,
+    labels: tuple[str, str],
+    headline: str,
+    subtitle: str,
+    tiles: list[tuple[str, str]],
+    kind: str = "story",
+) -> Image.Image:
+    """A before/after card to share: dark, a big headline (the change), the two aligned
+    photos side by side with their dates, up to three stat tiles and the Flex name. The
+    block is centred in the part Instagram leaves visible (a story's top and bottom bands
+    hold its own buttons)."""
+    width, height = SOCIAL_SIZES[kind]
+    story = kind == "story"
+    out = _vertical_gradient((width, height), NIGHT_TOP, NIGHT_BOTTOM)
+    margin, gap = 64, 24
+    safe_top, safe_bottom = (220, 280) if story else (64, 64)
+    headline_size = 112 if story else 92
+    header_h = 46 + round(headline_size * 1.25) + 50
+    caption_h, tile_h, footer_h = 70, (132 if tiles else 0), 64
+    tiles_block = tile_h + 36 if tiles else 0
+    box_w = (width - 2 * margin - gap) // 2
+    room = height - safe_top - safe_bottom - header_h - 56 - caption_h - 40 - tiles_block - footer_h
+    scale = min(box_w / before.width, box_w / after.width, room / max(before.height, after.height))
+    photos = [
+        image.resize(
+            (round(image.width * scale), round(image.height * scale)), Image.Resampling.LANCZOS
+        )
+        for image in (before, after)
+    ]
+    photo_h = max(p.height for p in photos)
+    content_h = header_h + 56 + photo_h + caption_h + 40 + tiles_block + footer_h
+    y = safe_top + (height - safe_top - safe_bottom - content_h) // 2
+
+    _glow(out, (width // 2, y + header_h + 56 + photo_h // 2), int(width * 0.42), ACCENT, 70)
+    draw = ImageDraw.Draw(out)
+    draw.text((margin, y), "MY PROGRESS", fill=NIGHT_ACCENT, font=font(30, 700))
+    draw.text((margin, y + 46), headline, fill=NIGHT_TEXT, font=font(headline_size, 800))
+    draw.text((margin, y + header_h - 50), subtitle, fill=NIGHT_MUTED, font=font(34, 500))
+    y += header_h + 56
+
+    for i, (photo, label) in enumerate(zip(photos, labels, strict=True)):
+        x = margin + i * (box_w + gap) + (box_w - photo.width) // 2
+        top = y + photo_h - photo.height
+        out.paste(photo, (x, top), _rounded(photo, 32))
+        tag, face = ("AFTER" if i else "BEFORE"), font(24, 800)
+        light = (255, 255, 255)
+        dark = (17, 20, 24)
+        tw = _text_width(tag, face)
+        draw.rounded_rectangle(
+            (x + 20, top + 20, x + 52 + tw, top + 64), 22, fill=light if i else dark
+        )
+        draw.text((x + 36, top + 42), tag, fill=dark if i else light, font=face, anchor="lm")
+        draw.text(
+            (x + photo.width / 2, y + photo_h + 40),
+            label,
+            fill=NIGHT_TEXT,
+            font=font(32, 600),
+            anchor="mm",
+        )
+    y += photo_h + caption_h + 40
+
+    if tiles:
+        tile_w = (width - 2 * margin - gap * (len(tiles) - 1)) / len(tiles)
+        for i, (label, value) in enumerate(tiles):
+            x = margin + i * (tile_w + gap)
+            draw.rounded_rectangle((x, y, x + tile_w, y + tile_h), 28, fill=NIGHT_CARD)
+            draw.text((x + 28, y + 26), label.upper(), fill=NIGHT_MUTED, font=font(24, 700))
+            draw.text((x + 28, y + 60), value, fill=NIGHT_TEXT, font=font(46, 800))
+        y += tiles_block
+    mid = y + footer_h // 2
+    draw.text((margin, mid), "Flex", fill=NIGHT_TEXT, font=font(38, 800), anchor="lm")
+    draw.text(
+        (width - margin, mid),
+        "Aligned on the skeleton",
+        fill=NIGHT_MUTED,
+        font=font(26, 500),
+        anchor="rm",
+    )
+    return out

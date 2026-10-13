@@ -168,6 +168,32 @@ def test_compare_png(client, fake):
     assert blurred.content != response.content
 
 
+def test_social_cards_have_instagram_sizes(client, fake):
+    register(client)
+    fake(Similarity(), Similarity(1.05, 0, 0, 0), Similarity())
+    ids = []
+    for day, weight in (("2024-03-01", "78"), ("2024-01-01", "80")):  # newest first on purpose
+        entry = client.post(
+            "/api/entries",
+            data={"taken_on": day, "weight": weight},
+            files={"front": textured_jpeg()},
+        ).json()
+        ids.append(entry["photos"][0]["id"])
+    for kind, size in (("story", (1080, 1920)), ("post", (1080, 1350))):
+        response = client.get(
+            "/api/export/social.png", params={"a": ids[0], "b": ids[1], "format": kind}
+        )
+        assert response.status_code == 200
+        assert Image.open(io.BytesIO(response.content)).size == size
+    bad = client.get("/api/export/social.png", params={"a": ids[0], "b": ids[1], "format": "x"})
+    assert bad.status_code == 422
+    side = client.post(
+        "/api/entries", data={"taken_on": "2024-05-01"}, files={"side": textured_jpeg()}
+    ).json()["photos"][0]["id"]
+    mixed = client.get("/api/export/social.png", params={"a": ids[0], "b": side})
+    assert mixed.status_code == 422
+
+
 def test_sheet_panels_match_and_have_even_margins(client, fake):
     """Every photo the same size with the same caption band, weight or not, and a white
     margin on every side, top included."""

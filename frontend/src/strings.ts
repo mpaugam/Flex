@@ -366,6 +366,8 @@ export const strings = {
     blur: "Blur face",
     blurHint: "Not a guarantee of anonymity: body, tattoos and background can still identify someone.",
     image: "Download before/after image",
+    story: "Instagram story (9:16)",
+    post: "Instagram post (4:5)",
     sheet: "Contact sheet…",
     recap: "Year in review…",
     timelapse: "Timelapse video",

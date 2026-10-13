@@ -131,6 +131,33 @@ def compare_image(
     )
 
 
+@router.get("/export/social.png")
+def social_image(
+    a: int,
+    b: int,
+    format: Literal["story", "post"] = "story",
+    blur_face: bool = False,
+    blur_background: bool = False,
+    even_colours: bool = False,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Before/after card sized for Instagram: story (9:16) or post (4:5)."""
+    photo_a, photo_b = get_owned_photo(db, user, a), get_owned_photo(db, user, b)
+    png = exports.social_png(
+        db, user, photo_a, photo_b, Look(blur_face, blur_background, even_colours), format
+    )
+    name = f"flex-{format}-{photo_a.entry.taken_on}-{photo_b.entry.taken_on}.png"
+    return Response(
+        png,
+        media_type="image/png",
+        headers={
+            "Content-Disposition": f'attachment; filename="{name}"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
 @router.get("/export/sheet.png")
 def sheet_image(
     ids: str,

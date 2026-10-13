@@ -43,6 +43,22 @@ export default function ExportMenu({ slot, a, b, items }: Props & { items: Timel
             >
               {strings.exportMenu.image}
             </a>
+            <a
+              className={styles.item}
+              href={api.socialImageUrl(a.photo_id, b.photo_id, "story", look)}
+              download
+              onClick={close}
+            >
+              {strings.exportMenu.story}
+            </a>
+            <a
+              className={styles.item}
+              href={api.socialImageUrl(a.photo_id, b.photo_id, "post", look)}
+              download
+              onClick={close}
+            >
+              {strings.exportMenu.post}
+            </a>
             <button
               className={styles.item}
               onClick={() => {
