@@ -85,7 +85,16 @@ fun CaptureScreen(container: AppContainer, onDone: () -> Unit) {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
-    LaunchedEffect(Unit) { if (!granted) ask.launch(Manifest.permission.CAMERA) }
+    // Android 9 needs a permission for the gallery copy of each shot.
+    val askStorage = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(Unit) {
+        if (!granted) ask.launch(Manifest.permission.CAMERA)
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        ) {
+            askStorage.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        }
+    }
     if (!granted) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp)) {
             Text("Flex needs the camera to take your photos.")
@@ -119,6 +128,7 @@ fun CaptureScreen(container: AppContainer, onDone: () -> Unit) {
     }
 
     val (slot, slotName) = SLOTS[slotIndex]
+    val day = remember { LocalDate.now().toString() }
     val levelOk = abs(level.roll) < LEVEL_TOLERANCE && abs(level.pitch) < LEVEL_TOLERANCE * 2
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -187,7 +197,11 @@ fun CaptureScreen(container: AppContainer, onDone: () -> Unit) {
                                 object : ImageCapture.OnImageSavedCallback {
                                     override fun onImageSaved(output: ImageCapture.OutputFileResults) {
                                         shots[slot] = file
-                                        message = "$slotName saved" + if (!levelOk) " (phone was not level)" else ""
+                                        // A copy in the gallery first, so a failed upload loses nothing.
+                                        val copy = saveToGallery(context, file, slot, day)
+                                        message = "$slotName saved" +
+                                            (if (copy != null) " · copy in Pictures/Flex/$day" else " · gallery copy failed") +
+                                            if (!levelOk) " (phone was not level)" else ""
                                         if (slotIndex < SLOTS.lastIndex) slotIndex++
                                     }
 
@@ -209,11 +223,11 @@ fun CaptureScreen(container: AppContainer, onDone: () -> Unit) {
                                 val parts = shots.map { (key, file) ->
                                     MultipartBody.Part.createFormData(key, "$key.jpg", file.asRequestBody(jpeg))
                                 }
-                                container.api.createEntry(LocalDate.now().toString().toRequestBody(), parts)
+                                container.api.createEntry(day.toRequestBody(), parts)
                                 shots.values.forEach { it.delete() }
                                 onDone()
                             } catch (e: Exception) {
-                                message = "Upload failed: ${e.message}"
+                                message = "Upload failed: ${e.message}. Your photos are safe in Pictures/Flex/$day; retry here or add them from the website."
                             } finally {
                                 uploading = false
                             }
