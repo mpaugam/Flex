@@ -1,12 +1,12 @@
 .page {
   display: flex;
   justify-content: center;
-  padding: 24px 20px;
+  padding: var(--space-8) var(--space-8) var(--space-12);
 }
 
 .card {
   width: min(720px, 100%);
-  padding: 28px;
+  padding: var(--space-8);
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -31,21 +31,104 @@
   color: var(--warn);
 }
 
+/* --- Start: a big drop target and how it works. --- */
+
+.start {
+  width: min(760px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding-top: var(--space-6);
+}
+
+.start header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
+.intro {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}
+
 .drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: 240px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    border-color var(--motion),
+    background-color var(--motion);
+}
+
+.drop strong {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.dropHint {
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+}
+
+.dropIcon {
   display: grid;
   place-items: center;
-  height: 180px;
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-card);
-  background: var(--stage);
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: border-color var(--motion);
+  width: 52px;
+  height: 52px;
+  margin-bottom: var(--space-2);
+  border-radius: 16px;
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .drop:hover,
 .over {
   border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 3%, var(--surface));
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.stepNumber {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
 }
 
 .progress {
@@ -54,17 +137,20 @@
   accent-color: var(--accent);
 }
 
+.resume {
+  padding: var(--space-4) var(--space-5) var(--space-2);
+}
+
 .resume h2 {
-  margin: 8px 0;
-  font-size: var(--text-base);
-  font-weight: var(--weight-bold);
+  margin-bottom: var(--space-2);
 }
 
 .resumeRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 0;
+  min-height: 56px;
+  padding: var(--space-2) 0;
   border-top: 1px solid var(--border);
 }
 
@@ -81,7 +167,7 @@
   grid-template-rows: minmax(0, 1fr) auto;
   gap: 16px;
   width: min(1400px, 100%);
-  height: calc(100dvh - var(--header-h) - 48px);
+  height: calc(100dvh - var(--header-h) - 80px);
 }
 
 .photoArea {
@@ -90,6 +176,9 @@
   min-height: 0;
   border-radius: var(--radius-card);
   background: var(--stage);
+  box-shadow:
+    0 0 0 1px var(--border),
+    var(--shadow-card);
   overflow: hidden;
 }
 
@@ -103,6 +192,11 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 
 .side p {
@@ -147,7 +241,13 @@
 
 .chosen {
   border-color: var(--accent);
+  background: var(--accent-soft);
   color: var(--accent);
+}
+
+.chosen .key {
+  border-color: currentColor;
+  color: inherit;
 }
 
 .secondary {

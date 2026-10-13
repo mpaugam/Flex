@@ -4,6 +4,7 @@ import { api } from "../api";
 import { formatDay } from "../format";
 import { strings } from "../strings";
 import type { PublicShare } from "../types";
+import BicepsIcon from "./BicepsIcon";
 import styles from "./PublicSharePage.module.css";
 
 /** What someone opening a share link sees: the shared media only, no account. */
@@ -41,6 +42,9 @@ export default function PublicSharePage({ token }: { token: string }) {
   return (
     <main className={styles.page}>
       <header className={styles.header}>
+        <span className={styles.mark} aria-hidden="true">
+          <BicepsIcon className={styles.logo} />
+        </span>
         <h1>{strings.share.publicTitle}</h1>
         {share && (
           <p className="tabular">
@@ -57,11 +61,14 @@ export default function PublicSharePage({ token }: { token: string }) {
           {share?.kind === "timelapse" ? strings.share.preparing : strings.viewer.loading}
         </p>
       ) : share.media_type === "video/mp4" ? (
-        <video className={styles.media} src={share.media} controls autoPlay loop muted playsInline />
+        <video className={`card ${styles.media}`} src={share.media} controls autoPlay loop muted playsInline />
       ) : (
-        <img className={styles.media} src={share.media} alt={strings.share.publicTitle} />
+        <img className={`card ${styles.media}`} src={share.media} alt={strings.share.publicTitle} />
       )}
-      <footer className={styles.footer}>{strings.share.sharedWith}</footer>
+      <footer className={styles.footer}>
+        <BicepsIcon className={styles.footerLogo} />
+        {strings.share.sharedWith}
+      </footer>
     </main>
   );
 }

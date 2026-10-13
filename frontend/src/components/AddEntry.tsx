@@ -7,6 +7,7 @@ import { navigate } from "../router";
 import { strings } from "../strings";
 import type { Slot } from "../types";
 import { SLOTS } from "../types";
+import { ArchiveIcon, UploadIcon } from "./Icons";
 import styles from "./AddEntry.module.css";
 
 type Files = Partial<Record<Slot, File>>;
@@ -75,98 +76,112 @@ export default function AddEntry() {
 
   return (
     <main className={styles.page}>
-      <form className={`card ${styles.card}`} onSubmit={submit}>
-        <h1 className={styles.title}>{strings.add.title}</h1>
-
-        <div className={styles.zones}>
-          {SLOTS.map((slot) => (
-            <DropZone
-              key={slot}
-              label={strings.slots[slot]}
-              file={files[slot] ?? null}
-              onFile={(file) => setFile(slot, file)}
-            />
-          ))}
+      <header className={styles.pageHeader}>
+        <div>
+          <h1 className={styles.title}>{strings.add.title}</h1>
+          <p className={styles.subtitle}>{strings.add.subtitle}</p>
         </div>
-
-        <div className={styles.fields}>
-          <label className="field">
-            <span className="field-label">{strings.add.date}</span>
-            <input
-              className="input tabular"
-              type="date"
-              required
-              value={date}
-              onChange={(e) => {
-                dateEdited.current = true;
-                setDateFromPhoto(false);
-                setDate(e.target.value);
-              }}
-            />
-            {dateFromPhoto && <span className="field-hint">{strings.add.dateFromPhoto}</span>}
-          </label>
-          <label className="field">
-            <span className="field-label">{strings.add.weight}</span>
-            <span className="input-group">
-              <input
-                className="input tabular"
-                type="number"
-                inputMode="decimal"
-                step="0.1"
-                min="1"
-                value={weight}
-                onChange={(e) => setWeight(e.target.value)}
-              />
-              <span className="input-suffix">{unit}</span>
-            </span>
-          </label>
-          <label className="field">
-            <span className="field-label">{strings.add.bodyFat}</span>
-            <span className="input-group">
-              <input
-                className="input tabular"
-                type="number"
-                inputMode="decimal"
-                step="0.1"
-                min="1"
-                max="75"
-                value={bodyFat}
-                onChange={(e) => setBodyFat(e.target.value)}
-              />
-              <span className="input-suffix">%</span>
-            </span>
-          </label>
-          <label className={`field ${styles.wide}`}>
-            <span className="field-label">{strings.add.note}</span>
-            <textarea
-              className="input"
-              maxLength={2000}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </label>
-        </div>
-
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className={styles.actions}>
-          <button type="button" className="btn btn-ghost" onClick={() => navigate("/")}>
-            {strings.add.cancel}
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={saving}>
-            {saving ? strings.add.saving : strings.add.save}
-          </button>
-        </div>
-      </form>
-      <p className={styles.import}>
-        {strings.add.importHint}{" "}
-        <button type="button" onClick={() => navigate("/import")}>
-          {strings.add.importLink}
+        <button
+          type="button"
+          className="btn"
+          title={`${strings.add.importHint} ${strings.add.importLink}`}
+          onClick={() => navigate("/import")}
+        >
+          <ArchiveIcon size={15} />
+          {strings.add.importShort}
         </button>
-      </p>
+      </header>
+      <form className={styles.layout} onSubmit={submit}>
+        <section className={`card ${styles.card}`}>
+          <h2 className="eyebrow">{strings.add.photos}</h2>
+          <div className={styles.zones}>
+            {SLOTS.map((slot) => (
+              <DropZone
+                key={slot}
+                label={strings.slots[slot]}
+                file={files[slot] ?? null}
+                onFile={(file) => setFile(slot, file)}
+              />
+            ))}
+          </div>
+        </section>
+
+        <section className={`card ${styles.card} ${styles.details}`}>
+          <h2 className="eyebrow">{strings.add.details}</h2>
+          <div className={styles.fields}>
+            <label className="field">
+              <span className="field-label">{strings.add.date}</span>
+              <input
+                className="input tabular"
+                type="date"
+                required
+                value={date}
+                onChange={(e) => {
+                  dateEdited.current = true;
+                  setDateFromPhoto(false);
+                  setDate(e.target.value);
+                }}
+              />
+              {dateFromPhoto && <span className="field-hint">{strings.add.dateFromPhoto}</span>}
+            </label>
+            <label className="field">
+              <span className="field-label">{strings.add.weight}</span>
+              <span className="input-group">
+                <input
+                  className="input tabular"
+                  type="number"
+                  inputMode="decimal"
+                  step="0.1"
+                  min="1"
+                  placeholder="—"
+                  value={weight}
+                  onChange={(e) => setWeight(e.target.value)}
+                />
+                <span className="input-suffix">{unit}</span>
+              </span>
+            </label>
+            <label className="field">
+              <span className="field-label">{strings.add.bodyFat}</span>
+              <span className="input-group">
+                <input
+                  className="input tabular"
+                  type="number"
+                  inputMode="decimal"
+                  step="0.1"
+                  min="1"
+                  max="75"
+                  value={bodyFat}
+                  onChange={(e) => setBodyFat(e.target.value)}
+                />
+                <span className="input-suffix">%</span>
+              </span>
+            </label>
+            <label className={`field ${styles.wide}`}>
+              <span className="field-label">{strings.add.note}</span>
+              <textarea
+                className="input"
+                maxLength={2000}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </label>
+          </div>
+
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className={styles.actions}>
+            <button type="button" className="btn btn-ghost" onClick={() => navigate("/")}>
+              {strings.add.cancel}
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {saving ? strings.add.saving : strings.add.save}
+            </button>
+          </div>
+        </section>
+      </form>
     </main>
   );
 }
@@ -216,6 +231,11 @@ function DropZone({
           <img src={preview} alt="" className={styles.preview} onError={() => setBroken(true)} />
         ) : (
           <span className={styles.zoneHint}>
+            {!file && (
+              <span className={styles.zoneIcon}>
+                <UploadIcon size={18} />
+              </span>
+            )}
             {file ? `${strings.add.previewUnavailable} · ${file.name}` : strings.add.dropHint}
           </span>
         )}

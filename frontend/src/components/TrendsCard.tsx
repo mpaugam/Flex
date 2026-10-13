@@ -18,8 +18,7 @@ function valueOf(e: Entry, metric: Metric, unit: WeightUnit): number | null {
   return cm != null ? cmToLength(cm, unit) : null;
 }
 
-const HEIGHT = 150;
-const PAD = { top: 12, right: 16, bottom: 22, left: 44 };
+const PAD = { top: 12, right: 10, bottom: 20, left: 34 };
 
 interface Props {
   entries: Entry[]; // oldest first, same order as the scrubber
@@ -28,10 +27,9 @@ interface Props {
   onSelect: (index: number) => void;
 }
 
-/** Secondary card under the photos: one series (weight or body fat), one point per entry,
- * a marker that follows the scrubber, crosshair and tooltip on hover, click to jump. */
+/** Dashboard card beside the summary: one series at a time, phase bands behind it, the
+ * current entry highlighted, crosshair and tooltip on hover, click to jump. */
 export default function TrendsCard({ entries, index, unit, onSelect }: Props) {
-  const [open, setOpen] = useState(false);
   const [metric, setMetric] = useState<Metric>("weight");
   // Only the measures that were recorded at least once.
   const available = METRICS.filter((m) => entries.some((e) => valueOf(e, m, unit) != null));
@@ -40,11 +38,8 @@ export default function TrendsCard({ entries, index, unit, onSelect }: Props) {
   return (
     <section className={`card ${styles.card}`}>
       <header className={styles.header}>
-        <button className={styles.toggle} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-          <span className={styles.chevron} data-open={open} aria-hidden="true">›</span>
-          {strings.trends.title}
-        </button>
-        {open && available.length > 1 && (
+        <h2 className={styles.title}>{strings.trends.title}</h2>
+        {available.length > 1 && (
           <div className="segmented segmented-sm">
             {available.map((m) => (
               <button key={m} aria-pressed={shownMetric === m} onClick={() => setMetric(m)}>
@@ -54,22 +49,23 @@ export default function TrendsCard({ entries, index, unit, onSelect }: Props) {
           </div>
         )}
       </header>
-      {open && (
-        <Chart entries={entries} index={index} unit={unit} metric={shownMetric} onSelect={onSelect} />
-      )}
+      <Chart entries={entries} index={index} unit={unit} metric={shownMetric} onSelect={onSelect} />
     </section>
   );
 }
 
 function Chart({ entries, index, unit, metric, onSelect }: Props & { metric: Metric }) {
   const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(600);
+  const [size, setSize] = useState({ width: 600, height: 96 });
   const [hover, setHover] = useState<number | null>(null);
+  const { width, height } = size;
 
   useLayoutEffect(() => {
     const element = box.current;
     if (!element) return;
-    const observer = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
+    const observer = new ResizeObserver(([e]) =>
+      setSize({ width: e.contentRect.width, height: Math.max(64, e.contentRect.height) }),
+    );
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
@@ -85,11 +81,11 @@ function Chart({ entries, index, unit, metric, onSelect }: Props & { metric: Met
     if (present.length < 1) return null;
     const lo = Math.min(...present);
     const hi = Math.max(...present);
-    const ticks = niceTicks(lo, hi, 4);
+    const ticks = niceTicks(lo, hi, 3);
     const y0 = ticks[0];
     const y1 = ticks[ticks.length - 1];
     const innerW = Math.max(1, width - PAD.left - PAD.right);
-    const innerH = HEIGHT - PAD.top - PAD.bottom;
+    const innerH = height - PAD.top - PAD.bottom;
     const x = (t: number) => PAD.left + (t1 === t0 ? innerW / 2 : ((t - t0) / (t1 - t0)) * innerW);
     const y = (v: number) => PAD.top + (y1 === y0 ? innerH / 2 : (1 - (v - y0) / (y1 - y0)) * innerH);
     const points = entries
@@ -103,21 +99,31 @@ function Chart({ entries, index, unit, metric, onSelect }: Props & { metric: Met
       x0: x(times[start]),
       x1: k + 1 < starts.length ? x(times[starts[k + 1]]) : PAD.left + innerW,
     }));
-    return { points, ticks, y, bands, xOf: (i: number) => x(times[i]) };
-  }, [entries, width, metric, unit]);
+    // One label per year, at its first of January, when there is room before the end.
+    const years: { year: number; x: number }[] = [];
+    for (let year = new Date(t0).getFullYear() + 1; year <= new Date(t1).getFullYear(); year++) {
+      const at = x(new Date(year, 0, 1).getTime());
+      if (PAD.left + innerW - at > 24) years.push({ year, x: at });
+    }
+    return { points, ticks, y, bands, years, xOf: (i: number) => x(times[i]) };
+  }, [entries, width, height, metric, unit]);
 
   if (!geometry || geometry.points.length < 2) {
     return (
-      <div ref={box}>
+      <div ref={box} className={styles.chart}>
         <p className={styles.empty}>{strings.trends.empty}</p>
       </div>
     );
   }
-  const { points, ticks, y, bands, xOf } = geometry;
+  const { points, ticks, y, bands, years, xOf } = geometry;
+  const bottom = height - PAD.bottom;
   const path = points.map((p, k) => `${k ? "L" : "M"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join("");
-  const active = hover ?? index;
-  const shown = points.find((p) => p.i === active);
+  const last = points[points.length - 1];
+  const area = `${path}L${last.x.toFixed(1)},${bottom}L${points[0].x.toFixed(1)},${bottom}Z`;
+  const shown = hover != null ? points.find((p) => p.i === hover) : undefined;
+  const current = points.find((p) => p.i === index);
   const cursorX = xOf(index);
+  const gradient = `trend-fill-${metric}`;
 
   function nearest(clientX: number, rect: DOMRect) {
     const px = clientX - rect.left;
@@ -130,24 +136,38 @@ function Chart({ entries, index, unit, metric, onSelect }: Props & { metric: Met
     <div ref={box} className={styles.chart}>
       <svg
         width={width}
-        height={HEIGHT}
+        height={height}
         role="img"
         aria-label={`${label(metric)}: ${points.length} ${strings.trends.points}`}
         onPointerMove={(e) => setHover(nearest(e.clientX, e.currentTarget.getBoundingClientRect()))}
         onPointerLeave={() => setHover(null)}
         onClick={(e) => onSelect(nearest(e.clientX, e.currentTarget.getBoundingClientRect()))}
       >
+        <defs>
+          <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" className={styles.fillTop} />
+            <stop offset="1" className={styles.fillBottom} />
+          </linearGradient>
+        </defs>
         {bands.map((band) => (
-          <rect
-            key={`${band.phase}-${band.x0}`}
-            x={band.x0}
-            y={PAD.top}
-            width={Math.max(0, band.x1 - band.x0)}
-            height={HEIGHT - PAD.top - PAD.bottom}
-            className={`${styles.band} ${styles[`band_${band.phase}`]}`}
-          >
+          <g key={`${band.phase}-${band.x0}`} className={styles[`band_${band.phase}`]}>
             <title>{strings.phase[band.phase]}</title>
-          </rect>
+            <rect
+              x={band.x0}
+              y={PAD.top}
+              width={Math.max(0, band.x1 - band.x0)}
+              height={bottom - PAD.top}
+              className={styles.band}
+            />
+            <rect
+              x={band.x0 + 1}
+              y={PAD.top - 6}
+              width={Math.max(0, band.x1 - band.x0 - 2)}
+              height={3}
+              rx={1.5}
+              className={styles.bandStrip}
+            />
+          </g>
         ))}
         {ticks.map((t) => (
           <g key={t}>
@@ -157,26 +177,36 @@ function Chart({ entries, index, unit, metric, onSelect }: Props & { metric: Met
             </text>
           </g>
         ))}
+        {years.map((yr) => (
+          <g key={yr.year}>
+            <line x1={yr.x} x2={yr.x} y1={bottom} y2={bottom + 4} className={styles.grid} />
+            <text x={yr.x} y={height - 3} className={styles.tick} textAnchor="middle">
+              {yr.year}
+            </text>
+          </g>
+        ))}
+        <path d={area} fill={`url(#${gradient})`} />
         {/* Where the scrubber is. */}
-        <line x1={cursorX} x2={cursorX} y1={PAD.top} y2={HEIGHT - PAD.bottom} className={styles.cursor} />
+        <line x1={cursorX} x2={cursorX} y1={PAD.top} y2={bottom} className={styles.cursor} />
         <path d={path} className={styles.line} />
         {points.map((p) => (
-          <circle
-            key={p.i}
-            cx={p.x}
-            cy={p.y}
-            r={p.i === index ? 5.5 : 4}
-            className={`${styles.dot} ${p.i === index ? styles.dotCurrent : ""}`}
-          />
+          <circle key={p.i} cx={p.x} cy={p.y} r={2.75} className={styles.dot} />
         ))}
-        {hover != null && shown && (
-          <line x1={shown.x} x2={shown.x} y1={PAD.top} y2={HEIGHT - PAD.bottom} className={styles.crosshair} />
+        {shown && (
+          <line x1={shown.x} x2={shown.x} y1={PAD.top} y2={bottom} className={styles.crosshair} />
+        )}
+        {current && (
+          <g>
+            <circle cx={current.x} cy={current.y} r={9} className={styles.halo} />
+            <circle cx={current.x} cy={current.y} r={5} className={styles.dotCurrent} />
+          </g>
         )}
       </svg>
       {shown && (
         <div
           className={styles.tooltip}
-          style={{ left: Math.min(Math.max(shown.x, 70), width - 70), top: Math.max(shown.y - 52, 0) }}
+          style={{ left: Math.min(Math.max(shown.x, 64), width - 64), top: shown.y }}
+          data-below={shown.y < height / 2 || undefined}
         >
           <strong className="tabular">
             {shown.v.toFixed(1)}

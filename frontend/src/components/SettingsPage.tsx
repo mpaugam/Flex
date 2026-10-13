@@ -26,105 +26,107 @@ export default function SettingsPage() {
   return (
     <main className={styles.page}>
       <h1 className={styles.title}>{strings.settings.title}</h1>
+      <div className={styles.layout}>
+        <aside className={`card ${styles.profile}`}>
+          <span className={styles.bigAvatar} aria-hidden="true">
+            {user.username.slice(0, 1).toUpperCase()}
+          </span>
+          <div className={styles.profileName}>{user.username}</div>
+          {user.is_admin && <span className={styles.role}>{strings.account.admin}</span>}
+          <div className={styles.profileActions}>
+            <button className="btn" onClick={signOut}>
+              {strings.nav.signOut}
+            </button>
+            <button
+              className="btn btn-ghost"
+              onClick={async () => {
+                await api.logoutAll();
+                await signOut().catch(() => undefined);
+              }}
+            >
+              {strings.settings.signOutAll}
+            </button>
+          </div>
+        </aside>
+        <div className={styles.groups}>
+          <Section title={strings.settings.display}>
+            <Row label={strings.settings.units}>
+              <Choice<WeightUnit>
+                value={user.weight_unit}
+                options={[
+                  ["kg", "kg"],
+                  ["lb", "lb"],
+                ]}
+                onChange={(weight_unit) => update({ weight_unit })}
+              />
+            </Row>
+            <Row label={strings.settings.theme}>
+              <Choice<Theme>
+                value={theme}
+                options={[
+                  ["system", strings.settings.themeSystem],
+                  ["light", strings.settings.themeLight],
+                  ["dark", strings.settings.themeDark],
+                ]}
+                onChange={(next) => {
+                  setTheme(next);
+                  setThemeState(next);
+                }}
+              />
+            </Row>
+          </Section>
 
-      <Section title={strings.settings.display}>
-        <Row label={strings.settings.units}>
-          <Choice<WeightUnit>
-            value={user.weight_unit}
-            options={[
-              ["kg", "kg"],
-              ["lb", "lb"],
-            ]}
-            onChange={(weight_unit) => update({ weight_unit })}
-          />
-        </Row>
-        <Row label={strings.settings.theme}>
-          <Choice<Theme>
-            value={theme}
-            options={[
-              ["system", strings.settings.themeSystem],
-              ["light", strings.settings.themeLight],
-              ["dark", strings.settings.themeDark],
-            ]}
-            onChange={(next) => {
-              setTheme(next);
-              setThemeState(next);
-            }}
-          />
-        </Row>
-      </Section>
+          <Section title={strings.settings.profile}>
+            <Row label={strings.settings.height} hint={strings.settings.heightHint}>
+              <HeightInput user={user} onSave={(height_cm) => update({ height_cm })} />
+            </Row>
+            <Row label={strings.settings.reminder} hint={strings.settings.reminderHint}>
+              <select
+                className="input"
+                value={user.reminder_interval}
+                onChange={(e) => update({ reminder_interval: e.target.value as ReminderInterval })}
+              >
+                {(["weekly", "biweekly", "monthly", "off"] as ReminderInterval[]).map((r) => (
+                  <option key={r} value={r}>
+                    {strings.settings.reminders[r]}
+                  </option>
+                ))}
+              </select>
+            </Row>
+          </Section>
 
-      <Section title={strings.settings.profile}>
-        <Row label={strings.settings.height} hint={strings.settings.heightHint}>
-          <HeightInput user={user} onSave={(height_cm) => update({ height_cm })} />
-        </Row>
-        <Row label={strings.settings.reminder} hint={strings.settings.reminderHint}>
-          <select
-            className="input"
-            value={user.reminder_interval}
-            onChange={(e) =>
-              update({ reminder_interval: e.target.value as ReminderInterval })
-            }
-          >
-            {(["weekly", "biweekly", "monthly", "off"] as ReminderInterval[]).map((r) => (
-              <option key={r} value={r}>
-                {strings.settings.reminders[r]}
-              </option>
-            ))}
-          </select>
-        </Row>
-      </Section>
+          {user.has_password && (
+            <Section title={strings.settings.password}>
+              <PasswordForm onDone={setUser} />
+            </Section>
+          )}
 
-      {user.has_password && (
-        <Section title={strings.settings.password}>
-          <PasswordForm onDone={setUser} />
-        </Section>
-      )}
+          <Section title={strings.settings.data}>
+            <Row label={strings.settings.export} hint={strings.settings.exportHint}>
+              <a className="btn" href="/api/export" download>
+                {strings.settings.download}
+              </a>
+            </Row>
+          </Section>
 
-      <Section title={strings.settings.data}>
-        <Row label={strings.settings.export} hint={strings.settings.exportHint}>
-          <a className="btn" href="/api/export" download>
-            {strings.settings.download}
-          </a>
-        </Row>
-      </Section>
+          <ShareLinks />
 
-      <ShareLinks />
-
-      <Section title={strings.settings.session}>
-        <div className={styles.actions}>
-          <button className="btn" onClick={signOut}>
-            {strings.nav.signOut}
-          </button>
-          <button
-            className="btn btn-ghost"
-            onClick={async () => {
-              await api.logoutAll();
-              await signOut().catch(() => undefined);
-            }}
-          >
-            {strings.settings.signOutAll}
-          </button>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
         </div>
-        <p className="field-hint">
-          {strings.settings.signedInAs} {user.username}
-        </p>
-      </Section>
-
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
+      </div>
     </main>
   );
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className={`card ${styles.section}`}>
-      <h2>{title}</h2>
-      {children}
+    <section className={styles.group}>
+      <h2 className={styles.groupTitle}>{title}</h2>
+      <div className={`card ${styles.section}`}>{children}</div>
     </section>
   );
 }
@@ -265,9 +267,7 @@ function ShareLinks() {
           <div className={styles.actions}>
             <button
               className="btn btn-ghost"
-              onClick={() =>
-                navigator.clipboard?.writeText(`${window.location.origin}${link.url}`)
-              }
+              onClick={() => navigator.clipboard?.writeText(`${window.location.origin}${link.url}`)}
             >
               {strings.share.copy}
             </button>

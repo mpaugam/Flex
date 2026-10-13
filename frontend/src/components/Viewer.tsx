@@ -5,17 +5,19 @@ import { useAuth } from "../auth";
 import { formatDay } from "../format";
 import { navigate, useSearch } from "../router";
 import { strings } from "../strings";
-import type { Entry, Slot, Timeline } from "../types";
+import type { Entry, Slot, Timeline, TimelineItem } from "../types";
 import { SLOTS } from "../types";
 import AdjustDialog from "./AdjustDialog";
-import Hero from "./Hero";
+import Hero, { framingText, HeroTitle } from "./Hero";
+import { AlertIcon, CheckIcon, ColumnsIcon, GhostIcon, GuidesIcon } from "./Icons";
 import Scrubber from "./Scrubber";
 import EyeIcon from "./EyeIcon";
 import Stage from "./Stage";
 import TrendsCard from "./TrendsCard";
 import styles from "./Viewer.module.css";
 
-const GAP = 12;
+const GAP = 16;
+const NOTE_H = 40; // px, the framing note under each photo
 const COLLAPSED = 96; // px, the Extra column when its photos are hidden
 const POLL_MS = 2500;
 const WHEEL_STEP = 60; // accumulated wheel delta per entry
@@ -39,6 +41,7 @@ export default function Viewer() {
   const [showGuides, setShowGuides] = useState(false);
   const [ghost, setGhost] = useState(false);
   const [adjusting, setAdjusting] = useState<{ photoId: number; title: string } | null>(null);
+  const [editing, setEditing] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -78,6 +81,7 @@ export default function Viewer() {
   }, [pending, timelines, load]);
 
   const entry = entries?.[index];
+  useEffect(() => setEditing(false), [entry?.id]);
   const select = useCallback(
     (next: number) => {
       if (!entries?.[next]) return;
@@ -135,7 +139,7 @@ export default function Viewer() {
   const reserved = bonusHidden ? COLLAPSED + GAP : 0;
   const stageHeight = Math.max(
     0,
-    Math.min(box.height, (box.width - reserved - GAP * (columns.length - 1)) / totalAspect),
+    Math.min(box.height - NOTE_H, (box.width - reserved - GAP * (columns.length - 1)) / totalAspect),
   );
 
   // "Compare this": the first pick waits here; a second pick on another date opens Compare.
@@ -202,16 +206,8 @@ export default function Viewer() {
   return (
     <div className={styles.viewer}>
       <section className={styles.main} onWheel={onWheel}>
-        <div className={styles.heroRow}>
-          <Hero
-            entries={entries}
-            index={index}
-            onChanged={load}
-            framing={columns.map((c) => ({
-              title: c.title,
-              hints: timelines[c.key]?.items.find((i) => i.entry_id === entry?.id)?.framing ?? [],
-            }))}
-          />
+        <div className={styles.titleRow}>
+          <HeroTitle entries={entries} index={index} />
           <div className={styles.tools}>
             {comparePick && (
               <span className={`chip ${styles.pick}`}>
@@ -227,33 +223,37 @@ export default function Viewer() {
               </span>
             )}
             <button
-              className={`btn ${comparePick ? "btn-primary" : "btn-ghost"}`}
+              className={`btn ${comparePick ? "btn-primary" : ""}`}
               onClick={compareThis}
               disabled={comparePick?.id === entry?.id}
             >
+              <ColumnsIcon size={15} />
               {!comparePick
                 ? strings.viewer.compareThis
                 : comparePick.id === entry?.id
                   ? strings.viewer.comparePick
                   : strings.viewer.compareWith}
             </button>
-            <span className={styles.toolSep} aria-hidden="true" />
-            <button
-              className="btn btn-ghost"
-              aria-pressed={ghost}
-              title={strings.viewer.ghostHint}
-              onClick={() => setGhost((v) => !v)}
-            >
-              {strings.viewer.ghost}
-            </button>
-            <button
-              className="btn btn-ghost"
-              aria-pressed={showGuides}
-              onClick={() => setShowGuides((v) => !v)}
-            >
-              {strings.nav.guides}
-            </button>
+            <div className={styles.toggles}>
+              <button
+                className={styles.toggle}
+                aria-pressed={ghost}
+                title={strings.viewer.ghostHint}
+                onClick={() => setGhost((v) => !v)}
+              >
+                <GhostIcon size={15} />
+                {strings.viewer.ghost}
+              </button>
+              <button className={styles.toggle} aria-pressed={showGuides} onClick={() => setShowGuides((v) => !v)}>
+                <GuidesIcon size={15} />
+                {strings.nav.guides}
+              </button>
+            </div>
           </div>
+        </div>
+        <div className={styles.summaryRow} data-editing={editing || undefined}>
+          <Hero entries={entries} index={index} editing={editing} onEditing={setEditing} onChanged={load} />
+          <TrendsCard entries={entries} index={index} unit={user?.weight_unit ?? "kg"} onSelect={select} />
         </div>
         {error && (
           <p className="error" role="alert">
@@ -261,31 +261,36 @@ export default function Viewer() {
           </p>
         )}
         <div ref={area} className={styles.stages}>
-          {columns.map((column, i) => (
-            <Stage
-              key={column.key}
-              title={column.title}
-              timeline={timelines[column.key] ?? null}
-              entryId={entry?.id ?? null}
-              width={stageHeight * aspects[i]}
-              height={stageHeight}
-              showGuides={showGuides}
-              ghost={ghost}
-              onHide={column.slot === "bonus" ? toggleBonus : undefined}
-              onAdjust={(photoId) => setAdjusting({ photoId, title: column.title })}
-              onUpload={async (file) => {
-                if (!entry) return;
-                try {
-                  await api.putPhoto(entry.id, column.slot, file);
-                  setError(null);
-                } catch (e) {
-                  setError(e instanceof ApiError ? e.message : strings.errors.generic);
-                }
-                await load();
-                window.dispatchEvent(new Event("flex:changed"));
-              }}
-            />
-          ))}
+          {columns.map((column, i) => {
+            const item = timelines[column.key]?.items.find((it) => it.entry_id === entry?.id);
+            return (
+              <div key={column.key} className={styles.column} style={{ width: stageHeight * aspects[i] }}>
+                <Stage
+                  title={column.title}
+                  timeline={timelines[column.key] ?? null}
+                  entryId={entry?.id ?? null}
+                  width={stageHeight * aspects[i]}
+                  height={stageHeight}
+                  showGuides={showGuides}
+                  ghost={ghost}
+                  onHide={column.slot === "bonus" ? toggleBonus : undefined}
+                  onAdjust={(photoId) => setAdjusting({ photoId, title: column.title })}
+                  onUpload={async (file) => {
+                    if (!entry) return;
+                    try {
+                      await api.putPhoto(entry.id, column.slot, file);
+                      setError(null);
+                    } catch (e) {
+                      setError(e instanceof ApiError ? e.message : strings.errors.generic);
+                    }
+                    await load();
+                    window.dispatchEvent(new Event("flex:changed"));
+                  }}
+                />
+                <FramingNote item={item} />
+              </div>
+            );
+          })}
           {bonusHidden && (
             <button
               className={styles.collapsed}
@@ -301,12 +306,6 @@ export default function Viewer() {
             </button>
           )}
         </div>
-        <TrendsCard
-          entries={entries}
-          index={index}
-          unit={user?.weight_unit ?? "kg"}
-          onSelect={select}
-        />
       </section>
       <Scrubber
         days={entries.map((e) => e.taken_on)}
@@ -332,3 +331,27 @@ export default function Viewer() {
 }
 
 
+
+/** Under each photo: how its framing differs from the timeline's reference, if it does. */
+function FramingNote({ item }: { item: TimelineItem | undefined }) {
+  if (!item) return <p className={styles.note} />;
+  if (item.is_reference) {
+    return <p className={styles.note}>{strings.framing.reference}</p>;
+  }
+  if (!item.framing.length) {
+    return (
+      <p className={styles.note} data-tone="ok">
+        <CheckIcon size={13} />
+        {strings.framing.ok}
+      </p>
+    );
+  }
+  const text = item.framing.map(framingText).join(", ");
+  const sentence = text.charAt(0).toUpperCase() + text.slice(1);
+  return (
+    <p className={styles.note} data-tone="warn" title={`${strings.framing.title}: ${text}`}>
+      <AlertIcon size={13} />
+      <span>{sentence}</span>
+    </p>
+  );
+}

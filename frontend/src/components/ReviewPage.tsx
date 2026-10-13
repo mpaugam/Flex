@@ -5,6 +5,7 @@ import { formatDay } from "../format";
 import { strings } from "../strings";
 import type { ReviewItem, Timeline } from "../types";
 import AdjustDialog from "./AdjustDialog";
+import { CheckIcon, StarIcon } from "./Icons";
 import styles from "./ReviewPage.module.css";
 
 const slotTitle = (slot: ReviewItem["slot"], label: string | null) =>
@@ -33,78 +34,118 @@ export default function ReviewPage() {
 
   if (!items) return <p className={styles.message}>{strings.viewer.loading}</p>;
 
+  const count =
+    items.length === 1 ? strings.notifications.reviewOne : strings.notifications.review;
+
   return (
     <main className={styles.page}>
-      <h1 className={styles.title}>{strings.review.title}</h1>
+      <header className={styles.pageHeader}>
+        <h1 className={styles.title}>{strings.review.title}</h1>
+        <p className={styles.subtitle}>
+          {items.length === 0 ? strings.review.empty : `${items.length} ${count}`}
+        </p>
+      </header>
 
-      {suggestions.map((timeline) => {
-        const suggested = timeline.items.find((i) => i.photo_id === timeline.suggested_reference_id)!;
-        const current = timeline.items.find((i) => i.photo_id === timeline.reference_id);
-        return (
-          <section key={`${timeline.slot}-${timeline.label}`} className={`card ${styles.suggestion}`}>
-            <img src={suggested.urls.thumb} alt="" className={styles.thumb} />
-            <div className={styles.suggestionText}>
-              <h2>
-                {strings.review.suggestion} · {slotTitle(timeline.slot, timeline.label)}
-              </h2>
-              <p>
-                {formatDay(suggested.taken_on)}
-                {current && ` (now ${formatDay(current.taken_on)})`}
-              </p>
-              <p className={styles.hint}>{strings.review.suggestionHint}</p>
-            </div>
-            <button
-              className="btn"
-              onClick={async () => {
-                await api.setReference(suggested.photo_id);
-                await load();
-              }}
-            >
-              {strings.review.useSuggestion}
-            </button>
-          </section>
-        );
-      })}
+      {suggestions.length > 0 && (
+        <section className={styles.group}>
+          <div className={styles.groupHead}>
+            <h2 className={styles.groupTitle}>{strings.review.suggestions}</h2>
+            <p className={styles.groupHint}>{strings.review.suggestionHint}</p>
+          </div>
+          <div className={styles.grid}>
+            {suggestions.map((timeline) => {
+              const suggested = timeline.items.find(
+                (i) => i.photo_id === timeline.suggested_reference_id,
+              )!;
+              const current = timeline.items.find((i) => i.photo_id === timeline.reference_id);
+              return (
+                <article
+                  key={`${timeline.slot}-${timeline.label}`}
+                  className={`card ${styles.tile}`}
+                >
+                  <div className={styles.photo}>
+                    <img src={suggested.urls.thumb} alt="" />
+                    <span className={`chip ${styles.photoChip}`}>
+                      {slotTitle(timeline.slot, timeline.label)}
+                    </span>
+                  </div>
+                  <div className={styles.body}>
+                    <strong className="tabular">{formatDay(suggested.taken_on)}</strong>
+                    {current && (
+                      <span className={`${styles.meta} tabular`}>
+                        {strings.review.currentReference} {formatDay(current.taken_on)}
+                      </span>
+                    )}
+                    <button
+                      className={`btn btn-sm ${styles.use}`}
+                      onClick={async () => {
+                        await api.setReference(suggested.photo_id);
+                        await load();
+                      }}
+                    >
+                      <StarIcon size={13} />
+                      {strings.review.useSuggestion}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {items.length === 0 ? (
-        <p className={styles.empty}>{strings.review.empty}</p>
+        <div className={`card ${styles.empty}`}>
+          <span className={styles.emptyIcon}>
+            <CheckIcon size={22} />
+          </span>
+          <p>{strings.review.empty}</p>
+        </div>
       ) : (
-        <ul className={styles.list}>
-          {items.map((item) => {
-            const title = slotTitle(item.slot, item.label);
-            const reason = item.align_reason
-              ? (strings.review.reasons[item.align_reason] ?? item.align_reason)
-              : null;
-            const texts: string[] = reason ? [reason] : [];
-            if (item.flags.includes("camera") && reason !== strings.hints.camera) {
-              texts.push(strings.hints.camera);
-            }
-            if (item.flags.includes("jump")) texts.push(strings.hints.jump);
-            const warn = item.align_status === "review" || item.align_status === "poor";
-            return (
-              <li key={item.photo_id}>
-                <button
-                  className={`card ${styles.item}`}
-                  onClick={() => setAdjusting({ photoId: item.photo_id, title })}
-                >
-                  <img src={item.thumb} alt="" className={styles.thumb} loading="lazy" />
-                  <span className={styles.itemText}>
-                    <strong className="tabular">{formatDay(item.taken_on)}</strong>
-                    <span className={styles.slot}>{title}</span>
-                    <span className={`chip chip-dot ${warn ? "chip-warn" : ""}`}>
-                      {strings.status[item.align_status]}
-                    </span>
-                    {texts.map((text) => (
-                      <span key={text} className={styles.reason}>
-                        {text}
+        <section className={styles.group}>
+          <div className={styles.groupHead}>
+            <h2 className={styles.groupTitle}>{strings.review.toCheck}</h2>
+            <p className={styles.groupHint}>{strings.review.toCheckHint}</p>
+          </div>
+          <ul className={styles.grid}>
+            {items.map((item) => {
+              const title = slotTitle(item.slot, item.label);
+              const reason = item.align_reason
+                ? (strings.review.reasons[item.align_reason] ?? item.align_reason)
+                : null;
+              const texts: string[] = reason ? [reason] : [];
+              if (item.flags.includes("camera") && reason !== strings.hints.camera) {
+                texts.push(strings.hints.camera);
+              }
+              if (item.flags.includes("jump")) texts.push(strings.hints.jump);
+              const warn = item.align_status === "review" || item.align_status === "poor";
+              return (
+                <li key={item.photo_id}>
+                  <button
+                    className={`card ${styles.tile} ${styles.item}`}
+                    onClick={() => setAdjusting({ photoId: item.photo_id, title })}
+                  >
+                    <span className={styles.photo}>
+                      <img src={item.thumb} alt="" loading="lazy" />
+                      <span className={`chip ${styles.photoChip}`}>{title}</span>
+                      <span className={`chip chip-dot ${warn ? "chip-warn" : ""} ${styles.status}`}>
+                        {strings.status[item.align_status]}
                       </span>
-                    ))}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                    </span>
+                    <span className={styles.body}>
+                      <strong className="tabular">{formatDay(item.taken_on)}</strong>
+                      {texts.map((text) => (
+                        <span key={text} className={styles.meta}>
+                          {text}
+                        </span>
+                      ))}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
 
       {adjusting && (

@@ -273,6 +273,18 @@ a {
   min-width: 0;
 }
 
+/* Number fields: no spinner, the unit sits where it would be. */
+input[type="number"].input {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+input[type="number"].input::-webkit-inner-spin-button,
+input[type="number"].input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
 .input::placeholder {
   color: var(--text-faint);
 }

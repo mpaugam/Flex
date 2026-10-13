@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { api } from "../api";
 import { useAuth } from "../auth";
-import { cmToLength, formatDay, formatDelta, formatWeight, kgToUnit, lengthToCm, lengthUnit } from "../format";
+import { cmToLength, formatDay, formatDelta, kgToUnit, lengthToCm, lengthUnit } from "../format";
 import { strings } from "../strings";
 import type { Entry, FramingHint, Measurement, Phase } from "../types";
 import { MEASUREMENTS, PHASES } from "../types";
-import styles from "./Viewer.module.css";
+import { PencilIcon } from "./Icons";
+import styles from "./Hero.module.css";
 
 type DeltaBase = "first" | "previous";
 const DELTA_KEY = "flex.deltaBase";
@@ -45,27 +46,69 @@ export function framingText(hint: FramingHint): string {
   return template.replace("{v}", hint.value != null ? String(hint.value) : "");
 }
 
-export interface FramingRow {
-  title: string;
-  hints: FramingHint[];
+type Metric = "weight" | "fat" | Measurement;
+type Tone = "positive" | "negative" | "neutral";
+
+const METRICS: Metric[] = ["weight", "fat", ...MEASUREMENTS];
+
+function metricValue(e: Entry, metric: Metric): number | null {
+  if (metric === "weight") return e.weight_kg;
+  if (metric === "fat") return e.body_fat_pct;
+  return e[metric];
 }
 
+/** Green or red only where the good direction is unambiguous: body fat and waist down,
+ * weight following the running phase (up in a bulk, down in a cut). */
+function toneOf(metric: Metric, delta: number, phase: Phase | null): Tone {
+  if (Math.abs(delta) < 0.05) return "neutral";
+  let goodDown: boolean | null = null;
+  if (metric === "fat" || metric === "waist_cm") goodDown = true;
+  else if (metric === "weight" && phase === "cut") goodDown = true;
+  else if (metric === "weight" && phase === "bulk") goodDown = false;
+  if (goodDown == null) return "neutral";
+  return delta < 0 === goodDown ? "positive" : "negative";
+}
+
+/** The date of the current session, its phase and where it sits in the timeline. */
+export function HeroTitle({ entries, index }: { entries: Entry[]; index: number }) {
+  const entry = entries[index];
+  const phase = phaseAt(entries, index);
+  return (
+    <div className={styles.title}>
+      <h1 className={`${styles.date} tabular`}>{formatDay(entry.taken_on)}</h1>
+      <div className={styles.titleMeta}>
+        {phase && (
+          <span
+            className={`${styles.phase} ${styles[`phase_${phase.phase}`]}`}
+            title={`${strings.phase.since} ${formatDay(phase.since)}`}
+          >
+            {strings.phase[phase.phase]}
+          </span>
+        )}
+        <span className={`${styles.session} tabular`}>{strings.viewer.session(index + 1, entries.length)}</span>
+      </div>
+    </div>
+  );
+}
+
+/** Summary card: one tile per measure (big number, small label, change as a pill). */
 export default function Hero({
   entries,
   index,
-  framing,
+  editing,
+  onEditing,
   onChanged,
 }: {
   entries: Entry[];
   index: number;
-  framing: FramingRow[];
+  editing: boolean;
+  onEditing: (editing: boolean) => void;
   onChanged: () => void;
 }) {
   const { user } = useAuth();
   const unit = user?.weight_unit ?? "kg";
   const length = lengthUnit(unit);
   const entry = entries[index];
-  const [editing, setEditing] = useState(false);
   const [deltaBase, setDeltaBase] = useState<DeltaBase>(readDeltaBase);
 
   function chooseBase(base: DeltaBase) {
@@ -77,88 +120,86 @@ export default function Hero({
     }
   }
 
-  useEffect(() => setEditing(false), [entry.id]);
-
-  const metrics: string[] = [];
-  if (entry.weight_kg != null) metrics.push(formatWeight(entry.weight_kg, unit));
-  if (entry.body_fat_pct != null) metrics.push(`${entry.body_fat_pct.toFixed(1)}% ${strings.measure.bodyFat}`);
-  for (const name of MEASUREMENTS) {
-    const cm = entry[name];
-    if (cm != null) metrics.push(`${strings.measure[name]} ${cmToLength(cm, unit).toFixed(1)} ${length}`);
-  }
-
-  const deltas: string[] = [];
-  const baseWeight = baseValue(entries, index, deltaBase, (e) => e.weight_kg);
-  if (entry.weight_kg != null && baseWeight != null) {
-    deltas.push(formatDelta(kgToUnit(entry.weight_kg - baseWeight, unit), unit));
-  }
-  const baseFat = baseValue(entries, index, deltaBase, (e) => e.body_fat_pct);
-  if (entry.body_fat_pct != null && baseFat != null) {
-    deltas.push(formatDelta(entry.body_fat_pct - baseFat, "%"));
-  }
-  const baseWaist = baseValue(entries, index, deltaBase, (e) => e.waist_cm);
-  if (entry.waist_cm != null && baseWaist != null) {
-    deltas.push(`${strings.measure.waist_cm} ${formatDelta(cmToLength(entry.waist_cm - baseWaist, unit), length)}`);
-  }
-
-  const phase = phaseAt(entries, index);
-  const tips = framing.filter((row) => row.hints.length > 0);
-
-  return (
-    <div className={styles.hero}>
-      <h1 className={`${styles.date} tabular`}>
-        {formatDay(entry.taken_on)}
-        {phase && (
-          <span className={`${styles.phase} ${styles[`phase_${phase.phase}`]}`} title={`${strings.phase.since} ${formatDay(phase.since)}`}>
-            {strings.phase[phase.phase]}
-          </span>
-        )}
-      </h1>
-      {editing ? (
+  if (editing) {
+    return (
+      <section className={`card ${styles.summary} ${styles.summaryEditing}`}>
         <MetricsForm
           entry={entry}
           unit={unit}
-          onCancel={() => setEditing(false)}
+          onCancel={() => onEditing(false)}
           onSaved={() => {
-            setEditing(false);
+            onEditing(false);
             onChanged();
           }}
         />
+      </section>
+    );
+  }
+
+  // Every measure recorded at least once gets a tile, so the row never moves while scrubbing.
+  const shown = METRICS.filter((m) => entries.some((e) => metricValue(e, m) != null));
+  const phase = phaseAt(entries, index)?.phase ?? null;
+  const convert = (m: Metric, v: number) =>
+    m === "weight" ? kgToUnit(v, unit) : m === "fat" ? v : cmToLength(v, unit);
+  const unitOf = (m: Metric) => (m === "weight" ? unit : m === "fat" ? "%" : length);
+  const labelOf = (m: Metric) =>
+    m === "weight" ? strings.add.weight : m === "fat" ? strings.add.bodyFat : strings.measure[m];
+
+  return (
+    <section className={`card ${styles.summary}`}>
+      {shown.length === 0 ? (
+        <p className={styles.noMetrics}>{strings.viewer.noMetrics}</p>
       ) : (
-        <p className={`${styles.metrics} tabular`}>
-          {metrics.join(" · ")}
-          <button
-            className={`${styles.inlineLink} ${metrics.length ? styles.spaced : ""}`}
-            onClick={() => setEditing(true)}
-          >
-            {metrics.length ? strings.viewer.editWeight : strings.viewer.addWeight}
-          </button>
-        </p>
+        <div
+          className={styles.tiles}
+          data-dense={shown.length > 4 || undefined}
+          style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}
+        >
+          {shown.map((m) => {
+            const raw = metricValue(entry, m);
+            const base = baseValue(entries, index, deltaBase, (e) => metricValue(e, m));
+            const delta = raw != null && base != null ? convert(m, raw - base) : null;
+            const tone = delta != null ? toneOf(m, delta, phase) : "neutral";
+            return (
+              <div key={m} className={styles.tile}>
+                <span className={styles.tileLabel}>{labelOf(m)}</span>
+                <span className={`${styles.tileValue} tabular`}>
+                  {raw != null ? convert(m, raw).toFixed(1) : "—"}
+                  {raw != null && <span className={styles.tileUnit}>{unitOf(m)}</span>}
+                </span>
+                {delta != null ? (
+                  <span className={`${styles.delta} tabular`} data-tone={tone}>
+                    {formatDelta(delta, unitOf(m))}
+                  </span>
+                ) : (
+                  <span className={styles.deltaEmpty} aria-hidden="true">
+                    —
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
       )}
-      {!editing && deltas.length > 0 && (
-        <p className={`${styles.deltas} tabular`}>
-          {deltas.join(" · ")} {strings.viewer.since}
-          <span className={styles.deltaBase} role="group" aria-label={strings.viewer.sinceToggle}>
-            {(["first", "previous"] as const).map((base) => (
-              <button
-                key={base}
-                aria-pressed={deltaBase === base}
-                className={deltaBase === base ? styles.deltaBaseActive : ""}
-                onClick={() => chooseBase(base)}
-              >
-                {base === "first" ? strings.viewer.sinceFirst : strings.viewer.sincePrevious}
-              </button>
-            ))}
-          </span>
-        </p>
-      )}
-      {!editing && tips.length > 0 && (
-        <p className={styles.framing}>
-          <span className={styles.framingTitle}>{strings.framing.title}</span>
-          {tips.map((row) => `${row.title}: ${row.hints.map(framingText).join(", ")}`).join(" · ")}
-        </p>
-      )}
-    </div>
+      <div className={styles.summaryAside}>
+        <button className="btn btn-sm" onClick={() => onEditing(true)}>
+          <PencilIcon size={13} />
+          {shown.length ? strings.viewer.editWeight : strings.viewer.addWeight}
+        </button>
+        {shown.length > 0 && (
+          <div className={styles.sinceGroup}>
+            <span className="eyebrow">{strings.viewer.since}</span>
+            <div className="segmented segmented-sm" role="group" aria-label={strings.viewer.sinceToggle}>
+              {(["first", "previous"] as const).map((b) => (
+                <button key={b} aria-pressed={deltaBase === b} onClick={() => chooseBase(b)}>
+                  {b === "first" ? strings.viewer.sinceFirst : strings.viewer.sincePrevious}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 

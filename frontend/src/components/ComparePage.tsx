@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 
 import { api } from "../api";
 import { useAuth } from "../auth";
-import { formatDay, formatDelta, formatWeight, kgToUnit } from "../format";
+import { formatDay, formatDelta, kgToUnit } from "../format";
 import { useSearch } from "../router";
 import { strings } from "../strings";
 import type { Slot, Timeline, TimelineItem, TimelineSlot } from "../types";
 import ExportMenu from "./ExportMenu";
 import Guides from "./Guides";
+import { GuidesIcon } from "./Icons";
 import styles from "./ComparePage.module.css";
 
 type Mode = "wipe" | "blend" | "difference";
@@ -37,7 +38,8 @@ export default function ComparePage() {
       .then((list) => {
         setSlots(list);
         const wanted = search.get("slot");
-        const first = list.find((s) => s.slot === wanted && s.count > 1) ?? list.find((s) => s.count > 1);
+        const first =
+          list.find((s) => s.slot === wanted && s.count > 1) ?? list.find((s) => s.count > 1);
         if (first) setCurrent(keyOf(first));
       })
       .catch(() => setError(strings.errors.generic));
@@ -98,7 +100,12 @@ export default function ComparePage() {
             </button>
           ))}
         </div>
-        <button className="btn btn-ghost" aria-pressed={showGuides} onClick={() => setShowGuides((v) => !v)}>
+        <button
+          className={styles.toggle}
+          aria-pressed={showGuides}
+          onClick={() => setShowGuides((v) => !v)}
+        >
+          <GuidesIcon size={15} />
           {strings.nav.guides}
         </button>
         {timeline && itemA && itemB && (
@@ -111,11 +118,23 @@ export default function ComparePage() {
       {!timeline ? (
         <p className={styles.message}>
           {error ??
-            (slots.length && !slots.some((s) => s.count > 1) ? strings.compare.needTwo : strings.viewer.loading)}
+            (slots.length && !slots.some((s) => s.count > 1)
+              ? strings.compare.needTwo
+              : strings.viewer.loading)}
         </p>
       ) : (
         <div className={styles.body}>
-          <Side label={strings.compare.before} items={timeline.items} value={a} onChange={setA} align="left" unit={unit} item={itemA} />
+          <div className={styles.column}>
+            <Side
+              label={strings.compare.before}
+              items={timeline.items}
+              value={a}
+              onChange={setA}
+              align="left"
+              unit={unit}
+              item={itemA}
+            />
+          </div>
           <Stage
             frame={frame}
             a={itemA}
@@ -126,7 +145,18 @@ export default function ComparePage() {
             onSplit={setSplit}
             guides={showGuides ? timeline.guides : null}
           />
-          <Side label={strings.compare.after} items={timeline.items} value={b} onChange={setB} align="right" unit={unit} item={itemB} />
+          <div className={styles.column}>
+            <Side
+              label={strings.compare.after}
+              items={timeline.items}
+              value={b}
+              onChange={setB}
+              align="right"
+              unit={unit}
+              item={itemB}
+            />
+            {itemA && itemB && <Delta a={itemA} b={itemB} unit={unit} />}
+          </div>
         </div>
       )}
 
@@ -149,7 +179,6 @@ export default function ComparePage() {
               {mode === "difference" ? strings.compare.differenceHint : strings.compare.wipeHint}
             </span>
           )}
-          <Delta a={itemA} b={itemB} unit={unit} />
         </div>
       )}
     </main>
@@ -174,9 +203,13 @@ function Side({
   item?: TimelineItem;
 }) {
   return (
-    <div className={`${styles.side} ${align === "right" ? styles.right : ""}`}>
-      <span className="field-label">{label}</span>
-      <select className="input tabular" value={value ?? ""} onChange={(e) => onChange(Number(e.target.value))}>
+    <div className={`card ${styles.side} ${align === "right" ? styles.right : ""}`}>
+      <span className={styles.sideLabel}>{label}</span>
+      <select
+        className="input tabular"
+        value={value ?? ""}
+        onChange={(e) => onChange(Number(e.target.value))}
+      >
         {items.map((i) => (
           <option key={i.photo_id} value={i.photo_id}>
             {formatDay(i.taken_on)}
@@ -184,23 +217,54 @@ function Side({
         ))}
       </select>
       {item?.weight_kg != null && (
-        <span className={`${styles.weight} tabular`}>{formatWeight(item.weight_kg, unit)}</span>
+        <div className={styles.metric}>
+          <span className="eyebrow">{strings.add.weight}</span>
+          <span className={`${styles.metricValue} tabular`}>
+            {kgToUnit(item.weight_kg, unit).toFixed(1)}
+            <span className={styles.metricUnit}>{unit}</span>
+          </span>
+        </div>
+      )}
+      {item?.body_fat_pct != null && (
+        <div className={styles.metric}>
+          <span className="eyebrow">{strings.add.bodyFat}</span>
+          <span className={`${styles.metricValue} tabular`}>
+            {item.body_fat_pct.toFixed(1)}
+            <span className={styles.metricUnit}>%</span>
+          </span>
+        </div>
       )}
     </div>
   );
 }
 
 function Delta({ a, b, unit }: { a: TimelineItem; b: TimelineItem; unit: "kg" | "lb" }) {
-  const parts: string[] = [];
   const days = Math.round((Date.parse(b.taken_on) - Date.parse(a.taken_on)) / 86400000);
-  parts.push(`${Math.abs(days)} ${strings.compare.days}`);
-  if (a.weight_kg != null && b.weight_kg != null) {
-    parts.push(formatDelta(kgToUnit(b.weight_kg - a.weight_kg, unit), unit));
-  }
-  if (a.body_fat_pct != null && b.body_fat_pct != null) {
-    parts.push(formatDelta(b.body_fat_pct - a.body_fat_pct, "%"));
-  }
-  return <span className={`${styles.delta} tabular`}>{parts.join(" · ")}</span>;
+  const fat =
+    a.body_fat_pct != null && b.body_fat_pct != null ? b.body_fat_pct - a.body_fat_pct : null;
+  return (
+    <div className={`card ${styles.change}`}>
+      <span className="eyebrow">{strings.compare.change}</span>
+      <span className={`${styles.days} tabular`}>
+        {Math.abs(days)} <span>{strings.compare.days}</span>
+      </span>
+      <div className={styles.pills}>
+        {a.weight_kg != null && b.weight_kg != null && (
+          <span className={`${styles.pill} tabular`}>
+            {formatDelta(kgToUnit(b.weight_kg - a.weight_kg, unit), unit)}
+          </span>
+        )}
+        {fat != null && (
+          <span
+            className={`${styles.pill} tabular`}
+            data-tone={Math.abs(fat) < 0.05 ? undefined : fat < 0 ? "positive" : "negative"}
+          >
+            {formatDelta(fat, "%")} {strings.measure.bodyFat}
+          </span>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function Stage({
@@ -289,8 +353,24 @@ function Stage({
       {guides && <Guides guides={guides} x={fx} width={fw} />}
       {mode === "wipe" && (
         <g pointerEvents="none">
-          <line x1={x} x2={x} y1={fy} y2={fy + fh} stroke="#fff" strokeWidth={2} vectorEffect="non-scaling-stroke" />
-          <circle cx={x} cy={fy + fh / 2} r={fh * 0.018} fill="#fff" stroke="rgb(0 0 0 / 0.25)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+          <line
+            x1={x}
+            x2={x}
+            y1={fy}
+            y2={fy + fh}
+            stroke="#fff"
+            strokeWidth={2}
+            vectorEffect="non-scaling-stroke"
+          />
+          <circle
+            cx={x}
+            cy={fy + fh / 2}
+            r={fh * 0.018}
+            fill="#fff"
+            stroke="rgb(0 0 0 / 0.25)"
+            strokeWidth={1}
+            vectorEffect="non-scaling-stroke"
+          />
         </g>
       )}
     </svg>

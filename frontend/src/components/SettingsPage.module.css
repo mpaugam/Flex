@@ -1,34 +1,126 @@
+/* Settings and Admin: grouped lists, the group title outside its card (like a native
+   settings screen). Settings adds a profile card on the left. */
+
 .page {
-  width: min(720px, 100%);
+  width: min(1040px, 100%);
   margin: 0 auto;
-  padding: var(--space-10) var(--space-5) var(--space-12);
+  padding: var(--space-10) var(--space-8) var(--space-12);
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-6);
+}
+
+.narrow {
+  width: min(780px, 100%);
 }
 
 .title {
-  margin: 0 0 var(--space-2);
+  margin: 0;
   font-size: var(--text-2xl);
   font-weight: var(--weight-bold);
   letter-spacing: var(--tracking-display);
   line-height: 1.15;
 }
 
-.section {
-  padding: var(--space-5) var(--space-6) var(--space-2);
-  display: flex;
-  flex-direction: column;
-  gap: 0;
+.layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-8);
 }
 
-.section h2 {
-  margin: 0 0 var(--space-2);
+/* --- Profile card --- */
+
+.profile {
+  position: sticky;
+  top: calc(var(--header-h) + var(--space-6));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-8) var(--space-6) var(--space-6);
+  text-align: center;
+}
+
+.bigAvatar {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  margin-bottom: var(--space-2);
+  border-radius: 50%;
+  background: linear-gradient(140deg, color-mix(in srgb, var(--accent) 85%, #fff), var(--accent-fill));
+  box-shadow:
+    0 0 0 4px var(--surface),
+    0 0 0 5px var(--border),
+    0 10px 24px -8px color-mix(in srgb, var(--accent-fill) 60%, transparent);
+  color: #fff;
+  font-size: 30px;
+  font-weight: var(--weight-bold);
+}
+
+.profileName {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
+}
+
+.role {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  margin-left: 6px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+  vertical-align: 1px;
+}
+
+.profile .role {
+  margin-left: 0;
+}
+
+.profileActions {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: var(--space-1);
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border);
+}
+
+/* --- Groups --- */
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.groupTitle {
+  margin: 0 0 0 var(--space-1);
   font-size: var(--text-2xs);
   font-weight: var(--weight-semibold);
   color: var(--text-faint);
   text-transform: uppercase;
   letter-spacing: var(--tracking-caps);
+}
+
+.section {
+  padding: var(--space-1) var(--space-5);
+  display: flex;
+  flex-direction: column;
 }
 
 /* Rows separated by hairlines, like a native settings list. */
@@ -37,7 +129,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-5);
-  min-height: 52px;
+  min-height: 60px;
   padding: var(--space-3) 0;
 }
 
@@ -53,8 +145,13 @@
   margin-top: 2px;
 }
 
-.section > :global(.field-hint) {
-  margin-bottom: var(--space-3);
+.intro {
+  margin: var(--space-4) 0 var(--space-1) !important;
+}
+
+.section > :global(.field-hint),
+.section > :global(.error) {
+  margin: var(--space-4) 0;
 }
 
 .control {
@@ -69,7 +166,7 @@
   grid-template-columns: 1fr 1fr auto;
   align-items: end;
   gap: var(--space-3);
-  padding: var(--space-2) 0 var(--space-1);
+  padding: var(--space-4) 0;
 }
 
 .password p {
@@ -80,7 +177,6 @@
 .actions {
   display: flex;
   gap: var(--space-2);
-  padding: var(--space-2) 0;
 }
 
 .section p {
@@ -95,4 +191,68 @@
 .danger:hover {
   border-color: var(--danger);
   background: color-mix(in srgb, var(--danger) 7%, var(--surface));
+}
+
+/* --- Admin --- */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
+}
+
+.stat strong {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.smallAvatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+
+.muted {
+  color: var(--text-faint);
+  font-weight: var(--weight-regular);
+}
+
+.mono {
+  font-family: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 860px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .profile {
+    position: static;
+  }
+
+  .stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

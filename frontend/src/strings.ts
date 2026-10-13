@@ -21,6 +21,14 @@ export const strings = {
     sso: "Sign in with single sign-on",
     ssoFailed: "Single sign-on failed. Try again.",
     firstAccount: "The first account becomes the administrator.",
+    welcome: "Welcome back",
+    welcomeHint: "Sign in to see your timeline.",
+    registerHint: "Pick a username and a password. Your photos stay on this server.",
+    points: [
+      "Photos aligned on your skeleton, so only your body changes",
+      "Weight, body fat and tape measurements, with your phases",
+      "Self-hosted: your photos never leave your server",
+    ],
   },
 
   nav: {
@@ -68,9 +76,11 @@ export const strings = {
     compareWith: "Compare with",
     comparePick: "Pick another date",
     compareCancel: "Cancel the comparison",
-    since: "since",
-    sinceFirst: "first entry",
-    sincePrevious: "previous entry",
+    since: "Change since",
+    sinceFirst: "First entry",
+    sincePrevious: "Previous",
+    session: (n: number, total: number) => `Session ${n} of ${total}`,
+    noMetrics: "No weight or measurements for this session yet.",
     sinceToggle: "Compare with the first entry or with the previous one",
     addWeight: "Add weight and measurements",
     ghost: "Ghost",
@@ -100,6 +110,10 @@ export const strings = {
     previewUnavailable: "Preview unavailable",
     importHint: "Already have a lot of progress photos?",
     importLink: "Import a ZIP and sort them one by one",
+    importShort: "Import a ZIP",
+    subtitle: "Up to four photos, same spot and light as usual. Weight and measurements are optional.",
+    photos: "Photos",
+    details: "Details",
   },
 
   adjust: {
@@ -142,6 +156,10 @@ export const strings = {
     title: "Review",
     empty: "Nothing to review. Every photo is aligned.",
     suggestion: "Suggested reference",
+    suggestions: "Suggested references",
+    currentReference: "Current reference:",
+    toCheck: "Needs a look",
+    toCheckHint: "Open a photo to adjust its alignment or move a joint.",
     suggestionHint: "This photo is the closest to all the others. Using it as the reference usually lowers every residual.",
     useSuggestion: "Use as reference",
     reasons: {
@@ -202,6 +220,7 @@ export const strings = {
     after: "After",
     wipeHint: "Drag across the photo, or use the arrow keys.",
     days: "days apart",
+    change: "Change",
     needTwo: "Add a second entry to compare.",
   },
 
@@ -209,6 +228,11 @@ export const strings = {
     title: "Import photos",
     intro: "Import a ZIP of photos you already have. You will see each photo and choose what it is.",
     drop: "Drop a ZIP archive here or click",
+    steps: [
+      "Upload a ZIP of the progress photos you already have.",
+      "Tell each photo apart: Front, Back, Side or Extra, with the keyboard.",
+      "Import. Photos taken the same day become one entry, aligned like the others.",
+    ],
     uploading: "Uploading",
     resume: "Unfinished imports",
     resumeItem: "photos",
@@ -276,6 +300,7 @@ export const strings = {
     cancel: "Cancel",
     since: "since",
     backups: "Database snapshots",
+    lastSnapshot: "Last snapshot",
     backupsHint:
       "A consistent copy of the database is written every day in the data folder (backups/), so a plain copy of that folder is always a good backup. Photos are plain files next to it.",
     noBackups: "No snapshot yet: the first one is written a minute after the app starts.",
@@ -312,6 +337,8 @@ export const strings = {
 
   framing: {
     title: "Framing vs the reference",
+    ok: "Framing matches the reference",
+    reference: "Reference photo",
     farther: "farther from the camera (body {v}% smaller)",
     closer: "closer to the camera (body {v}% larger)",
     tilted: "phone tilted {v}°",
@@ -374,6 +401,10 @@ export const strings = {
     publicGone: "This link has expired or was removed.",
     preparing: "Preparing the video…",
     sharedWith: "Shared with Flex",
+  },
+
+  common: {
+    close: "Close",
   },
 
   errors: {

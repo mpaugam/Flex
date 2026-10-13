@@ -9,7 +9,8 @@
   z-index: 40;
   min-width: 240px;
   padding: 6px;
-  border-radius: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
   background: var(--surface-raised);
   box-shadow: var(--highlight), var(--shadow-pop);
   transform-origin: top right;

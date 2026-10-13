@@ -6,6 +6,7 @@ import { navigate } from "../router";
 import { strings } from "../strings";
 import type { ImportBatch, ImportItem, ImportResult, ImportSummary, Slot } from "../types";
 import { SLOTS } from "../types";
+import { ArchiveIcon } from "./Icons";
 import styles from "./ImportPage.module.css";
 
 const POLL_MS = 2000;
@@ -208,9 +209,11 @@ function Start({
   useEffect(refresh, [refresh]);
 
   return (
-    <section className={`card ${styles.card}`}>
-      <h1 className={styles.title}>{strings.import.title}</h1>
-      <p className={styles.muted}>{strings.import.intro}</p>
+    <section className={styles.start}>
+      <header>
+        <h1 className={styles.title}>{strings.import.title}</h1>
+        <p className={styles.intro}>{strings.import.intro}</p>
+      </header>
       <button
         className={`${styles.drop} ${over ? styles.over : ""}`}
         onClick={() => input.current?.click()}
@@ -226,8 +229,20 @@ function Start({
           if (file) onFile(file);
         }}
       >
-        {strings.import.drop}
+        <span className={styles.dropIcon}>
+          <ArchiveIcon size={22} />
+        </span>
+        <strong>{strings.import.drop}</strong>
+        <span className={styles.dropHint}>{strings.import.summaryHint}</span>
       </button>
+      <ol className={styles.steps}>
+        {strings.import.steps.map((step, i) => (
+          <li key={step} className="card">
+            <span className={styles.stepNumber}>{i + 1}</span>
+            {step}
+          </li>
+        ))}
+      </ol>
       <input
         ref={input}
         type="file"
@@ -245,8 +260,8 @@ function Start({
         </p>
       )}
       {unfinished.length > 0 && (
-        <div className={styles.resume}>
-          <h2>{strings.import.resume}</h2>
+        <div className={`card ${styles.resume}`}>
+          <h2 className="eyebrow">{strings.import.resume}</h2>
           {unfinished.map((u) => (
             <div key={u.batch} className={styles.resumeRow}>
               <span className="tabular">

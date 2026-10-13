@@ -3,7 +3,8 @@
 :root {
   --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  /* Type scale (px). Display is the date in the viewer, the largest text on screen. */
+  /* Type scale (px). Display is the date in the viewer, the largest text on screen;
+     metric is the big numeral of a summary tile. */
   --text-2xs: 11px;
   --text-xs: 12px;
   --text-sm: 13px;
@@ -11,15 +12,16 @@
   --text-md: 15px;
   --text-lg: 17px;
   --text-xl: 22px;
-  --text-2xl: 26px;
-  --text-display: 36px;
+  --text-2xl: 28px;
+  --text-metric: 30px;
+  --text-display: 38px;
   --weight-regular: 430;
   --weight-medium: 520;
   --weight-semibold: 600;
-  --weight-bold: 680;
+  --weight-bold: 700;
   --tracking-tight: -0.022em;
-  --tracking-display: -0.035em;
-  --tracking-caps: 0.07em;
+  --tracking-display: -0.04em;
+  --tracking-caps: 0.08em;
 
   /* Spacing (4px rhythm). */
   --space-1: 4px;
@@ -34,60 +36,69 @@
 
   /* Control heights: every button, input, select and segmented control uses one of these. */
   --control-sm: 28px;
-  --control: 34px;
-  --control-lg: 40px;
+  --control: 36px;
+  --control-lg: 44px;
 
-  /* Neutrals (cool grays). */
-  --bg: #fafafb;
-  --bg-dot: #e2e5ea;
+  /* Neutrals (cool grays). The page is a soft grey so white cards read as layers. */
+  --bg: #f3f4f7;
+  --bg-dot: #e1e4ea;
   --surface: #ffffff;
   --surface-raised: #ffffff;
-  --surface-sunken: #f4f5f7;
-  --stage: #f3f4f6;
+  --surface-sunken: #eff1f4;
+  --stage: #eceef2;
   --hover: rgb(15 23 42 / 0.045);
-  --active: rgb(15 23 42 / 0.07);
-  --border: rgb(15 23 42 / 0.09);
-  --border-strong: rgb(15 23 42 / 0.16);
-  --text: #0f1216;
-  --text-muted: #5d6470;
-  --text-faint: #979dab;
+  --active: rgb(15 23 42 / 0.075);
+  --border: rgb(15 23 42 / 0.08);
+  --border-strong: rgb(15 23 42 / 0.15);
+  --text: #0d1117;
+  --text-muted: #5b6372;
+  --text-faint: #939aa8;
 
   /* The one accent: indicators (thumb, ticks, focus) and primary buttons. */
-  --accent: #2d55e0;
-  --accent-fill: #2d55e0;
-  --accent-fill-hover: #2549cc;
+  --accent: #3157f0;
+  --accent-fill: #3157f0;
+  --accent-fill-hover: #2648d8;
   --accent-contrast: #ffffff;
-  --accent-soft: rgb(45 85 224 / 0.1);
-  --focus-ring: 0 0 0 3px rgb(45 85 224 / 0.22);
+  --accent-soft: rgb(49 87 240 / 0.1);
+  --focus-ring: 0 0 0 3px rgb(49 87 240 / 0.22);
+
+  /* Direction of a change, only where it is unambiguous (body fat down, arm up...). */
+  --positive: #0f8a5f;
+  --positive-soft: rgb(16 163 110 / 0.12);
+  --negative: #d0442b;
+  --negative-soft: rgb(220 70 40 / 0.11);
+  --neutral-soft: rgb(15 23 42 / 0.06);
 
   --warn: #b45309;
+  --warn-soft: rgb(217 119 6 / 0.12);
   --danger: #c2410c;
   --chip-bg: rgb(255 255 255 / 0.82);
   --chip-border: rgb(15 23 42 / 0.06);
-  --header-h: 56px;
-  --header-bg: rgb(255 255 255 / 0.78);
-  --guide: rgb(45 85 224 / 0.55);
-  --chart: #2d55e0;
-  --phase-bulk: #c2410c;
-  --phase-cut: #2d55e0;
-  --phase-maintain: #0f766e;
+  --header-h: 60px;
+  --header-bg: rgb(243 244 247 / 0.8);
+  --guide: rgb(49 87 240 / 0.55);
+  --chart: #3157f0;
+  --chart-fill: rgb(49 87 240 / 0.14);
+  --phase-bulk: #e0570f;
+  --phase-cut: #3157f0;
+  --phase-maintain: #0d9488;
   --phase-recovery: #7c3aed;
 
   /* Shape and elevation. */
   --radius-xs: 6px;
   --radius-sm: 8px;
-  --radius-control: 9px;
-  --radius-card: 14px;
-  --radius-lg: 18px;
+  --radius-control: 10px;
+  --radius-card: 18px;
+  --radius-lg: 22px;
   --radius-pill: 999px;
   --highlight: inset 0 1px 0 rgb(255 255 255 / 0);
   --shadow-xs: 0 1px 1px rgb(15 23 42 / 0.04);
-  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 2px 6px -2px rgb(15 23 42 / 0.05);
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px -6px rgb(15 23 42 / 0.08);
   --shadow-pop: 0 4px 10px -2px rgb(15 23 42 / 0.06),
-    0 16px 36px -8px rgb(15 23 42 / 0.14);
-  --shadow-modal: 0 24px 64px -12px rgb(15 23 42 / 0.28);
-  --backdrop: rgb(15 18 24 / 0.38);
-  --dot-gap: 22px;
+    0 16px 36px -8px rgb(15 23 42 / 0.16);
+  --shadow-modal: 0 24px 64px -12px rgb(15 23 42 / 0.3);
+  --backdrop: rgb(15 18 24 / 0.4);
+  --dot-gap: 24px;
 
   /* Motion: short and subtle, never while scrubbing. */
   --ease: cubic-bezier(0.2, 0, 0, 1);
@@ -99,85 +110,100 @@
 
 /* Dark theme: the same values twice, for the manual toggle and for the system preference. */
 :root[data-theme="dark"] {
-  --bg: #0a0b0d;
-  --bg-dot: #1b1e23;
-  --surface: #121418;
-  --surface-raised: #171a1f;
-  --surface-sunken: #0e1013;
-  --stage: #15181c;
+  --bg: #0b0c0f;
+  --bg-dot: #16181d;
+  --surface: #15171c;
+  --surface-raised: #1c1f25;
+  --surface-sunken: #101216;
+  --stage: #1a1d22;
   --hover: rgb(255 255 255 / 0.05);
-  --active: rgb(255 255 255 / 0.085);
-  --border: rgb(255 255 255 / 0.075);
-  --border-strong: rgb(255 255 255 / 0.14);
-  --text: #eceef1;
-  --text-muted: #9ba2ad;
-  --text-faint: #646b77;
-  --accent: #7d97ff;
-  --accent-fill: #4565ee;
-  --accent-fill-hover: #5473f5;
+  --active: rgb(255 255 255 / 0.09);
+  --border: rgb(255 255 255 / 0.07);
+  --border-strong: rgb(255 255 255 / 0.13);
+  --text: #eef0f3;
+  --text-muted: #a0a7b2;
+  --text-faint: #6b7280;
+  --accent: #8199ff;
+  --accent-fill: #4466f2;
+  --accent-fill-hover: #5576fa;
   --accent-contrast: #ffffff;
-  --accent-soft: rgb(125 151 255 / 0.14);
-  --focus-ring: 0 0 0 3px rgb(125 151 255 / 0.3);
+  --accent-soft: rgb(129 153 255 / 0.15);
+  --focus-ring: 0 0 0 3px rgb(129 153 255 / 0.3);
+  --positive: #3ddc97;
+  --positive-soft: rgb(61 220 151 / 0.13);
+  --negative: #ff7a63;
+  --negative-soft: rgb(255 122 99 / 0.13);
+  --neutral-soft: rgb(255 255 255 / 0.07);
   --warn: #f5b04a;
+  --warn-soft: rgb(245 176 74 / 0.13);
   --danger: #fb8a5c;
   --chip-bg: rgb(16 18 22 / 0.74);
-  --chip-border: rgb(255 255 255 / 0.07);
-  --header-bg: rgb(12 13 16 / 0.78);
-  --guide: rgb(125 151 255 / 0.6);
+  --chip-border: rgb(255 255 255 / 0.08);
+  --header-bg: rgb(11 12 15 / 0.8);
+  --guide: rgb(129 153 255 / 0.6);
   /* Chart marks: validated against the dark surface (lightness band). */
-  --chart: #6f8cfc;
+  --chart: #7b93ff;
+  --chart-fill: rgb(123 147 255 / 0.16);
   --phase-bulk: #fb923c;
   --phase-cut: #7d97ff;
   --phase-maintain: #2dd4bf;
   --phase-recovery: #a78bfa;
-  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.04);
+  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.045);
   --shadow-xs: 0 1px 1px rgb(0 0 0 / 0.3);
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
-  --shadow-pop: 0 16px 40px -8px rgb(0 0 0 / 0.6);
-  --shadow-modal: 0 28px 72px -12px rgb(0 0 0 / 0.75);
-  --backdrop: rgb(0 0 0 / 0.6);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -12px rgb(0 0 0 / 0.5);
+  --shadow-pop: 0 16px 40px -8px rgb(0 0 0 / 0.65);
+  --shadow-modal: 0 28px 72px -12px rgb(0 0 0 / 0.8);
+  --backdrop: rgb(0 0 0 / 0.62);
 
   color-scheme: dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0a0b0d;
-    --bg-dot: #1b1e23;
-    --surface: #121418;
-    --surface-raised: #171a1f;
-    --surface-sunken: #0e1013;
-    --stage: #15181c;
+    --bg: #0b0c0f;
+    --bg-dot: #16181d;
+    --surface: #15171c;
+    --surface-raised: #1c1f25;
+    --surface-sunken: #101216;
+    --stage: #1a1d22;
     --hover: rgb(255 255 255 / 0.05);
-    --active: rgb(255 255 255 / 0.085);
-    --border: rgb(255 255 255 / 0.075);
-    --border-strong: rgb(255 255 255 / 0.14);
-    --text: #eceef1;
-    --text-muted: #9ba2ad;
-    --text-faint: #646b77;
-    --accent: #7d97ff;
-    --accent-fill: #4565ee;
-    --accent-fill-hover: #5473f5;
+    --active: rgb(255 255 255 / 0.09);
+    --border: rgb(255 255 255 / 0.07);
+    --border-strong: rgb(255 255 255 / 0.13);
+    --text: #eef0f3;
+    --text-muted: #a0a7b2;
+    --text-faint: #6b7280;
+    --accent: #8199ff;
+    --accent-fill: #4466f2;
+    --accent-fill-hover: #5576fa;
     --accent-contrast: #ffffff;
-    --accent-soft: rgb(125 151 255 / 0.14);
-    --focus-ring: 0 0 0 3px rgb(125 151 255 / 0.3);
+    --accent-soft: rgb(129 153 255 / 0.15);
+    --focus-ring: 0 0 0 3px rgb(129 153 255 / 0.3);
+    --positive: #3ddc97;
+    --positive-soft: rgb(61 220 151 / 0.13);
+    --negative: #ff7a63;
+    --negative-soft: rgb(255 122 99 / 0.13);
+    --neutral-soft: rgb(255 255 255 / 0.07);
     --warn: #f5b04a;
+    --warn-soft: rgb(245 176 74 / 0.13);
     --danger: #fb8a5c;
     --chip-bg: rgb(16 18 22 / 0.74);
-    --chip-border: rgb(255 255 255 / 0.07);
-    --header-bg: rgb(12 13 16 / 0.78);
-    --guide: rgb(125 151 255 / 0.6);
-    --chart: #6f8cfc;
+    --chip-border: rgb(255 255 255 / 0.08);
+    --header-bg: rgb(11 12 15 / 0.8);
+    --guide: rgb(129 153 255 / 0.6);
+    /* Chart marks: validated against the dark surface (lightness band). */
+    --chart: #7b93ff;
+    --chart-fill: rgb(123 147 255 / 0.16);
     --phase-bulk: #fb923c;
     --phase-cut: #7d97ff;
     --phase-maintain: #2dd4bf;
     --phase-recovery: #a78bfa;
-    --highlight: inset 0 1px 0 rgb(255 255 255 / 0.04);
+    --highlight: inset 0 1px 0 rgb(255 255 255 / 0.045);
     --shadow-xs: 0 1px 1px rgb(0 0 0 / 0.3);
-    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
-    --shadow-pop: 0 16px 40px -8px rgb(0 0 0 / 0.6);
-    --shadow-modal: 0 28px 72px -12px rgb(0 0 0 / 0.75);
-    --backdrop: rgb(0 0 0 / 0.6);
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -12px rgb(0 0 0 / 0.5);
+    --shadow-pop: 0 16px 40px -8px rgb(0 0 0 / 0.65);
+    --shadow-modal: 0 28px 72px -12px rgb(0 0 0 / 0.8);
+    --backdrop: rgb(0 0 0 / 0.62);
 
     color-scheme: dark;
   }

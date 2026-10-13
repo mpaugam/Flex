@@ -1,0 +1,246 @@
+/* --- Title: the date of the session, its phase and its place in the timeline. --- */
+
+.title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.date {
+  margin: 0;
+  font-size: var(--text-display);
+  font-weight: var(--weight-bold);
+  line-height: 1.05;
+  letter-spacing: var(--tracking-display);
+  white-space: nowrap;
+}
+
+.titleMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  transform: translateY(-5px);
+}
+
+.session {
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+/* The phase running at this entry. */
+.phase {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px 0 9px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--phase-color);
+  background: color-mix(in srgb, var(--phase-color) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--phase-color) 20%, transparent);
+}
+
+.phase::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--phase-color) 20%, transparent);
+}
+
+.phase_bulk {
+  --phase-color: var(--phase-bulk);
+}
+
+.phase_cut {
+  --phase-color: var(--phase-cut);
+}
+
+.phase_maintain {
+  --phase-color: var(--phase-maintain);
+}
+
+.phase_recovery {
+  --phase-color: var(--phase-recovery);
+}
+
+/* --- Summary card: metric tiles and the "change since" switch. --- */
+
+.summary {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  padding: var(--space-4) var(--space-5);
+  gap: var(--space-5);
+}
+
+.summaryEditing {
+  display: block;
+}
+
+.tiles {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 var(--space-4);
+  border-left: 1px solid var(--border);
+}
+
+.tile:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.tileLabel {
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tileValue {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: var(--text-metric);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+/* Five or six measures: smaller numerals so every tile keeps one line. */
+.tiles[data-dense] .tile {
+  padding: 0 var(--space-3);
+}
+
+.tiles[data-dense] .tile:first-child {
+  padding-left: 0;
+}
+
+.tiles[data-dense] .tileValue {
+  font-size: var(--text-xl);
+}
+
+.tileUnit {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  letter-spacing: 0;
+  color: var(--text-muted);
+}
+
+.delta,
+.deltaEmpty {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.delta[data-tone="neutral"] {
+  background: var(--neutral-soft);
+  color: var(--text-muted);
+}
+
+.delta[data-tone="positive"] {
+  background: var(--positive-soft);
+  color: var(--positive);
+}
+
+.delta[data-tone="negative"] {
+  background: var(--negative-soft);
+  color: var(--negative);
+}
+
+.deltaEmpty {
+  padding: 0;
+  color: var(--text-faint);
+}
+
+.noMetrics {
+  flex: 1;
+  align-self: center;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.summaryAside {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-left: var(--space-5);
+  border-left: 1px solid var(--border);
+}
+
+.sinceGroup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+/* --- Edit form, in place of the tiles. --- */
+
+.metricsForm {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-4);
+}
+
+.metricGrid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: var(--space-3);
+}
+
+.metricField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.metricField :global(.input-group),
+.metricField select {
+  text-transform: none;
+  letter-spacing: 0;
+  width: 100%;
+}
+
+.metricActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
