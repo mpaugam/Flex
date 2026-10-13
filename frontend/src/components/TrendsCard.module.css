@@ -158,3 +158,20 @@
 .band_recovery {
   fill: var(--phase-recovery);
 }
+
+/* Focus mode: the metric choice on the left, the chart across the whole width. */
+.compact {
+  flex-direction: row;
+  align-items: stretch;
+  gap: var(--space-4);
+  padding: 0;
+}
+
+.compact .header {
+  align-items: flex-start;
+  padding-top: 2px;
+}
+
+.compact .chart {
+  min-height: 96px;
+}

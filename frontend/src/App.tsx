@@ -25,6 +25,8 @@ function Shell() {
   // Share links are public: no account, no header.
   if (path.startsWith("/s/")) return <PublicSharePage token={path.slice(3)} />;
   if (loading) return null;
+  // A password reset link works signed in or not.
+  if (path === "/reset") return <AuthScreen />;
   if (!user) return <AuthScreen />;
   return (
     <>

@@ -294,3 +294,27 @@
   top: 0;
   height: calc(100dvh - var(--space-4));
 }
+
+.focusTrend {
+  margin-top: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.playGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.toggle:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.speed {
+  width: auto;
+  padding: 0 6px;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}

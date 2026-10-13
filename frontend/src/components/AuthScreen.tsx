@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
-import { useSearch } from "../router";
+import { navigate, usePath, useSearch } from "../router";
 import { strings } from "../strings";
 import type { AuthConfig } from "../types";
 import BicepsIcon from "./BicepsIcon";
@@ -11,14 +11,20 @@ import styles from "./AuthScreen.module.css";
 export default function AuthScreen() {
   const { setUser } = useAuth();
   const search = useSearch();
+  const path = usePath();
   const [config, setConfig] = useState<AuthConfig | null>(null);
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<"login" | "register" | "forgot" | "reset">(
+    path === "/reset" ? "reset" : "login",
+  );
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(
     search.get("error") ? strings.auth.ssoFailed : null,
   );
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The reset token travels in the URL fragment, so it never reaches a server log.
+  const [resetToken] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get("token"));
 
   useEffect(() => {
     api
@@ -32,9 +38,19 @@ export default function AuthScreen() {
     setBusy(true);
     setError(null);
     try {
-      const call = mode === "login" ? api.login : api.register;
-      const { user } = await call(username.trim(), password);
-      setUser(user);
+      if (mode === "forgot") {
+        await api.forgotPassword(username.trim());
+        setNotice(strings.auth.forgotSent);
+      } else if (mode === "reset") {
+        if (!resetToken) throw new ApiError(400, strings.auth.resetMissing);
+        const { user } = await api.resetPassword(resetToken, password);
+        navigate("/", true);
+        setUser(user);
+      } else {
+        const call = mode === "login" ? api.login : api.register;
+        const { user } = await call(username.trim(), password);
+        setUser(user);
+      }
     } catch (e) {
       setError(e instanceof ApiError ? e.message : strings.errors.generic);
     } finally {
@@ -43,6 +59,15 @@ export default function AuthScreen() {
   }
 
   const registering = mode === "register";
+  const forgot = mode === "forgot";
+  const reset = mode === "reset";
+  const choosePassword = registering || reset;
+  const show = (next: typeof mode) => {
+    setMode(next);
+    setError(null);
+    setNotice(null);
+    if (next !== "reset" && path === "/reset") navigate("/", true);
+  };
   return (
     <main className={styles.screen}>
       <aside className={styles.brandPanel}>
@@ -65,68 +90,121 @@ export default function AuthScreen() {
       <section className={styles.formPanel}>
         <div className={styles.card}>
           <h1 className={styles.title}>
-            {registering ? strings.auth.createAccount : strings.auth.welcome}
+            {registering
+              ? strings.auth.createAccount
+              : forgot
+                ? strings.auth.forgotTitle
+                : reset
+                  ? strings.auth.resetTitle
+                  : strings.auth.welcome}
           </h1>
           <p className={styles.tagline}>
-            {registering ? strings.auth.registerHint : strings.auth.welcomeHint}
+            {registering
+              ? strings.auth.registerHint
+              : forgot
+                ? strings.auth.forgotHint
+                : reset
+                  ? strings.auth.resetHint
+                  : strings.auth.welcomeHint}
           </p>
 
           <form className={styles.form} onSubmit={submit}>
-            <label className="field">
-              <span className="field-label">{strings.auth.username}</span>
-              <input
-                className="input"
-                autoComplete="username"
-                autoCapitalize="none"
-                spellCheck={false}
-                required
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-              />
-              {registering && <span className="field-hint">{strings.auth.usernameHint}</span>}
-            </label>
-            <label className="field">
-              <span className="field-label">{strings.auth.password}</span>
-              <input
-                className="input"
-                type="password"
-                autoComplete={registering ? "new-password" : "current-password"}
-                required
-                minLength={registering ? 8 : undefined}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-              {registering && <span className="field-hint">{strings.auth.passwordHint}</span>}
-            </label>
+            {!reset && (
+              <label className="field">
+                <span className="field-label">
+                  {forgot ? strings.auth.forgotLogin : strings.auth.username}
+                </span>
+                <input
+                  className="input"
+                  autoComplete={forgot ? "email" : "username"}
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  required
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                />
+                {registering && <span className="field-hint">{strings.auth.usernameHint}</span>}
+              </label>
+            )}
+            {!forgot && (
+              <label className="field">
+                <span className="field-label">
+                  {reset ? strings.settings.newPassword : strings.auth.password}
+                </span>
+                <input
+                  className="input"
+                  type="password"
+                  autoComplete={choosePassword ? "new-password" : "current-password"}
+                  required
+                  minLength={choosePassword ? 8 : undefined}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+                {choosePassword && <span className="field-hint">{strings.auth.passwordHint}</span>}
+              </label>
+            )}
             {error && (
               <p className="error" role="alert">
                 {error}
               </p>
             )}
-            <button className="btn btn-primary" type="submit" disabled={busy}>
-              {registering ? strings.auth.createAccount : strings.auth.signIn}
+            {notice && (
+              <p className="field-hint" role="status">
+                {notice}
+              </p>
+            )}
+            <button className="btn btn-primary" type="submit" disabled={busy || !!notice}>
+              {registering
+                ? strings.auth.createAccount
+                : forgot
+                  ? strings.auth.forgotSend
+                  : reset
+                    ? strings.auth.resetSave
+                    : strings.auth.signIn}
             </button>
           </form>
 
-          {config?.oidc_enabled && (
+          {mode === "login" && config && (
+            <p className={styles.forgot}>
+              {config.password_reset_email ? (
+                <button type="button" onClick={() => show("forgot")}>
+                  {strings.auth.forgot}
+                </button>
+              ) : (
+                <span title={strings.auth.forgotNoEmail}>
+                  {strings.auth.forgot} {strings.auth.forgotNoEmail}
+                </span>
+              )}
+            </p>
+          )}
+
+          {config?.oidc_enabled && mode === "login" && (
             <a className={`btn ${styles.sso}`} href="/api/auth/oidc/login">
               {strings.auth.sso}
             </a>
           )}
 
-          {config && (
+          {config && (forgot || reset) && (
+            <p className={styles.switch}>
+              <button type="button" onClick={() => show("login")}>
+                {strings.auth.backToSignIn}
+              </button>
+            </p>
+          )}
+
+          {config && !forgot && !reset && (
             <p className={styles.switch}>
               {registering ? (
                 <>
                   {strings.auth.haveAccount}{" "}
-                  <button type="button" onClick={() => setMode("login")}>
+                  <button type="button" onClick={() => show("login")}>
                     {strings.auth.signIn}
                   </button>
                 </>
               ) : config.registration_open ? (
                 <>
                   {strings.auth.noAccount}{" "}
-                  <button type="button" onClick={() => setMode("register")}>
+                  <button type="button" onClick={() => show("register")}>
                     {strings.auth.createAccount}
                   </button>
                 </>

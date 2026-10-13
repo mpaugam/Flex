@@ -13,6 +13,7 @@ import type {
   PhotoAlignment,
   PublicShare,
   ReminderStatus,
+  RestoreJob,
   ReviewItem,
   ShareLink,
   Slot,
@@ -76,9 +77,18 @@ export const api = {
   changePassword: (current_password: string, new_password: string) =>
     request<{ user: User }>("/auth/password", json("POST", { current_password, new_password })),
   updateMe: (
-    patch: Partial<Pick<User, "weight_unit" | "show_bonus" | "height_cm" | "reminder_interval">>,
-  ) =>
-    request<User>("/auth/me", json("PATCH", patch)),
+    patch: Partial<
+      Pick<
+        User,
+        "weight_unit" | "show_bonus" | "height_cm" | "reminder_interval" | "email" | "email_reminders"
+      >
+    >,
+  ) => request<User>("/auth/me", json("PATCH", patch)),
+  deleteMe: (confirm: { password?: string; username?: string }) =>
+    request<void>("/auth/me/delete", json("POST", confirm)),
+  forgotPassword: (login: string) => request<void>("/auth/forgot", json("POST", { login })),
+  resetPassword: (token: string, new_password: string) =>
+    request<{ user: User }>("/auth/reset", json("POST", { token, new_password })),
 
   // Entries
   entries: () => request<Entry[]>("/entries"),
@@ -136,6 +146,17 @@ export const api = {
     request<{ registration_open: boolean }>("/admin/settings", json("PUT", { registration_open })),
   adminUsers: () => request<AdminUser[]>("/admin/users"),
   deleteUser: (id: number) => request<void>(`/admin/users/${id}`, { method: "DELETE" }),
+  resetLink: (id: number) =>
+    request<{ path: string; expires_at: string }>(`/admin/users/${id}/reset-link`, {
+      method: "POST",
+    }),
+  calendarUrl: "/api/reminders/calendar.ics",
+
+  // Backup and restore
+  backupUrl: "/api/export",
+  restoreJob: (id: string) => request<RestoreJob>(`/imports/restore/${id}`),
+  uploadRestore: (file: File, onProgress: (fraction: number) => void) =>
+    upload<RestoreJob>("/api/imports/restore", file, onProgress),
 
   // Exports
   compareImageUrl: (a: number, b: number, look: Look) =>
@@ -170,22 +191,26 @@ export const api = {
   commitImport: (batch: string, assignments: ImportAssignment[]) =>
     request<ImportResult>(`/imports/${batch}/commit`, json("POST", { assignments })),
   discardImport: (batch: string) => request<void>(`/imports/${batch}`, { method: "DELETE" }),
-  /** XMLHttpRequest rather than fetch, for the upload progress of a large archive. */
   uploadArchive: (file: File, onProgress: (fraction: number) => void) =>
-    new Promise<ImportBatch>((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open("POST", "/api/imports");
-      xhr.responseType = "json";
-      xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) resolve(xhr.response);
-        else reject(new ApiError(xhr.status, xhr.response?.detail ?? xhr.statusText));
-      };
-      xhr.onerror = () => reject(new ApiError(0, "Network error"));
-      const form = new FormData();
-      form.append("file", file);
-      xhr.send(form);
-    }),
+    upload<ImportBatch>("/api/imports", file, onProgress),
 };
+
+/** XMLHttpRequest rather than fetch, for the upload progress of a large archive. */
+function upload<T>(url: string, file: File, onProgress: (fraction: number) => void) {
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    xhr.responseType = "json";
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) resolve(xhr.response);
+      else reject(new ApiError(xhr.status, xhr.response?.detail ?? xhr.statusText));
+    };
+    xhr.onerror = () => reject(new ApiError(0, "Network error"));
+    const form = new FormData();
+    form.append("file", file);
+    xhr.send(form);
+  });
+}
 
 export type { WeightUnit };

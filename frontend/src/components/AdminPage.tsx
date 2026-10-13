@@ -13,6 +13,7 @@ export default function AdminPage() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [backups, setBackups] = useState<{ name: string; size: number }[]>([]);
   const [confirming, setConfirming] = useState<AdminUser | null>(null);
+  const [link, setLink] = useState<{ id: number; url: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -108,8 +109,23 @@ export default function AdminPage() {
                   </div>
                 </div>
               </div>
-              {u.id !== user.id &&
-                (confirming?.id === u.id ? (
+              {u.id !== user.id && (
+                <div className={styles.actions}>
+                  <button
+                    className="btn btn-ghost"
+                    title={strings.admin.resetLinkHint}
+                    onClick={() =>
+                      run(async () => {
+                        const out = await api.resetLink(u.id);
+                        const url = `${window.location.origin}${out.path}`;
+                        setLink({ id: u.id, url });
+                        await navigator.clipboard?.writeText(url).catch(() => undefined);
+                      })
+                    }
+                  >
+                    {link?.id === u.id ? strings.admin.resetLinkCopied : strings.admin.resetLink}
+                  </button>
+              {confirming?.id === u.id ? (
                   <div className={styles.actions}>
                     <button className="btn btn-ghost" onClick={() => setConfirming(null)}>
                       {strings.admin.cancel}
@@ -130,9 +146,17 @@ export default function AdminPage() {
                   <button className="btn btn-ghost" onClick={() => setConfirming(u)}>
                     {strings.admin.remove}
                   </button>
-                ))}
+                )}
+                </div>
+              )}
             </div>
           ))}
+          {link && (
+            <div className={styles.linkBox}>
+              <p className="field-hint">{strings.admin.resetLinkHint}</p>
+              <input className="input" readOnly value={link.url} onFocus={(e) => e.target.select()} />
+            </div>
+          )}
           {confirming && (
             <p className="error">{strings.admin.confirm.replace("{name}", confirming.username)}</p>
           )}

@@ -5,14 +5,23 @@ import { useAuth } from "../auth";
 import { strings } from "../strings";
 import { getTheme, setTheme, type Theme } from "../theme";
 import { formatDay } from "../format";
-import type { ReminderInterval, ShareLink, User, WeightUnit } from "../types";
+import type { AuthConfig, ReminderInterval, ShareLink, User, WeightUnit } from "../types";
+import { CalendarButtons, DeleteAccount, EmailInput, RestoreBackup } from "./AccountSettings";
 import styles from "./SettingsPage.module.css";
 
 export default function SettingsPage() {
   const { user, setUser, signOut } = useAuth();
   const [theme, setThemeState] = useState<Theme>(getTheme());
   const [error, setError] = useState<string | null>(null);
+  const [config, setConfig] = useState<AuthConfig | null>(null);
+  useEffect(() => {
+    api
+      .config()
+      .then(setConfig)
+      .catch(() => {});
+  }, []);
   if (!user) return null;
+  const mailOn = config?.password_reset_email ?? false;
 
   async function update(patch: Parameters<typeof api.updateMe>[0]) {
     setError(null);
@@ -93,6 +102,41 @@ export default function SettingsPage() {
                 ))}
               </select>
             </Row>
+            {user.reminder_interval !== "off" && (
+              <Row label={strings.settings.calendar} hint={strings.settings.calendarHint} wide>
+                <CalendarButtons user={user} />
+              </Row>
+            )}
+          </Section>
+
+          <Section title={strings.settings.email}>
+            <Row
+              label={strings.settings.email}
+              hint={mailOn ? strings.settings.emailHint : strings.settings.emailNoServer}
+              wide
+            >
+              <EmailInput user={user} mailOn={mailOn} onSave={update} />
+            </Row>
+            {mailOn && (
+              <Row
+                label={strings.settings.emailReminders}
+                hint={
+                  user.email
+                    ? strings.settings.emailRemindersHint
+                    : strings.settings.emailRemindersNeedEmail
+                }
+              >
+                <Choice<"on" | "off">
+                  value={user.email_reminders ? "on" : "off"}
+                  options={[
+                    ["on", strings.settings.on],
+                    ["off", strings.settings.reminders.off],
+                  ]}
+                  disabled={!user.email}
+                  onChange={(v) => update({ email_reminders: v === "on" })}
+                />
+              </Row>
+            )}
           </Section>
 
           {user.has_password && (
@@ -103,13 +147,23 @@ export default function SettingsPage() {
 
           <Section title={strings.settings.data}>
             <Row label={strings.settings.export} hint={strings.settings.exportHint}>
-              <a className="btn" href="/api/export" download>
+              <a className="btn" href={api.backupUrl} download>
                 {strings.settings.download}
               </a>
             </Row>
+            <p className="field-hint">{strings.settings.backupTips}</p>
+            <Row label={strings.settings.restore} hint={strings.settings.restoreHint} wide>
+              <RestoreBackup />
+            </Row>
           </Section>
 
-          <ShareLinks />
+          <ShareLinks enabled={config?.share_links_enabled ?? false} />
+
+          <Section title={strings.settings.deleteAccount}>
+            <Row label={strings.settings.deleteAccount} hint={strings.settings.deleteAccountHint}>
+              <DeleteAccount user={user} />
+            </Row>
+          </Section>
 
           {error && (
             <p className="error" role="alert">
@@ -131,14 +185,25 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+function Row({
+  label,
+  hint,
+  wide = false,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  /** For controls wider than a select: buttons side by side, an email field. */
+  wide?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div className={styles.row}>
       <div>
         <div className={styles.label}>{label}</div>
         {hint && <div className="field-hint">{hint}</div>}
       </div>
-      <div className={styles.control}>{children}</div>
+      <div className={`${styles.control} ${wide ? styles.wideControl : ""}`}>{children}</div>
     </div>
   );
 }
@@ -147,15 +212,23 @@ function Choice<T extends string>({
   value,
   options,
   onChange,
+  disabled = false,
 }: {
   value: T;
   options: [T, string][];
   onChange: (value: T) => void;
+  disabled?: boolean;
 }) {
   return (
     <div className="segmented" role="radiogroup">
       {options.map(([v, label]) => (
-        <button key={v} role="radio" aria-checked={v === value} onClick={() => onChange(v)}>
+        <button
+          key={v}
+          role="radio"
+          aria-checked={v === value}
+          disabled={disabled}
+          onClick={() => onChange(v)}
+        >
           {label}
         </button>
       ))}
@@ -235,8 +308,7 @@ function PasswordForm({ onDone }: { onDone: (user: User) => void }) {
   );
 }
 
-function ShareLinks() {
-  const [enabled, setEnabled] = useState(false);
+function ShareLinks({ enabled }: { enabled: boolean }) {
   const [links, setLinks] = useState<ShareLink[]>([]);
 
   const load = () =>
@@ -245,14 +317,8 @@ function ShareLinks() {
       .then(setLinks)
       .catch(() => {});
   useEffect(() => {
-    api
-      .config()
-      .then((c) => {
-        setEnabled(c.share_links_enabled);
-        if (c.share_links_enabled) load();
-      })
-      .catch(() => {});
-  }, []);
+    if (enabled) load();
+  }, [enabled]);
 
   if (!enabled) return null;
   return (

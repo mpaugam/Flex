@@ -25,6 +25,8 @@ import {
   ContrastIcon,
   GhostIcon,
   GuidesIcon,
+  PauseIcon,
+  PlayIcon,
 } from "./Icons";
 import Scrubber from "./Scrubber";
 import EyeIcon from "./EyeIcon";
@@ -39,6 +41,7 @@ const COLLAPSED = 96; // px, the Extra column when its photos are hidden
 // px of the details card (metrics and trends) left visible under the photos on the first
 // screen, so people see there is more below.
 const POLL_MS = 2500;
+const SPEEDS = [1500, 800, 400]; // ms per session when playing
 const WHEEL_STEP = 60; // accumulated wheel delta per entry
 
 interface Column {
@@ -231,7 +234,7 @@ export default function Viewer() {
       const card = details.current;
       const rect = element.getBoundingClientRect();
       if (!card) {
-        detailsHeight.current = BOTTOM_MARGIN; // focus mode: no card under the photos
+        detailsHeight.current = BOTTOM_MARGIN;
       } else if (!card.dataset.editing) {
         // From the bottom of the photos to the bottom of the card, plus a bottom margin.
         detailsHeight.current =
@@ -254,7 +257,7 @@ export default function Viewer() {
       observer.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [entries]);
+  }, [entries, focus]);
   const aspects = columns.map((c) => {
     const frame = timelines[c.key]?.frame;
     return frame ? frame[2] / frame[3] : 0.6;
@@ -295,27 +298,58 @@ export default function Viewer() {
     navigate(`/compare?slot=${slot}&a=${a.id}&b=${b.id}`);
   }
 
-  // Arrow keys anywhere, wheel over the photos.
+  // Play: through every session, oldest first, then stop on the newest. Starting on the
+  // newest starts over from the oldest.
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const count = entries?.length ?? 0;
+  function togglePlay() {
+    if (playing) return setPlaying(false);
+    if (count < 2) return;
+    if (index >= count - 1) select(0);
+    setPlaying(true);
+  }
+  useEffect(() => {
+    if (!playing) return;
+    if (index >= count - 1) {
+      setPlaying(false);
+      return;
+    }
+    const timer = window.setTimeout(() => select(index + 1), SPEEDS[speed]);
+    return () => window.clearTimeout(timer);
+  }, [playing, index, count, speed, select]);
+  // Load the next photos ahead, so playing does not wait on the network.
+  useEffect(() => {
+    if (!playing || !entries) return;
+    const next = new Set(entries.slice(index + 1, index + 4).map((e) => e.id));
+    for (const t of Object.values(timelines)) {
+      for (const item of t.items) {
+        if (next.has(item.entry_id)) new Image().src = item.urls.display;
+      }
+    }
+  }, [playing, index, entries, timelines]);
+
+  // Arrow keys anywhere, wheel over the photos, Space to play.
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement;
       if (
         adjusting ||
-        target.closest("input, textarea, select, [role='slider']")
+        target.closest("input, textarea, select, button, [role='slider']")
       )
         return;
       if (event.key === "ArrowUp") select(index + 1);
       else if (event.key === "ArrowDown") select(index - 1);
+      else if (event.key === " ") togglePlay();
       else return;
       event.preventDefault();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [index, select, adjusting]);
+  });
   // The wheel over the photos scrubs instead of scrolling the page (native listener: React's
   // wheel events are passive and cannot stop the scroll).
   const wheel = useRef(0);
-  const count = entries?.length ?? 0;
   useEffect(() => {
     const element = area.current;
     if (!element) return;
@@ -433,6 +467,29 @@ export default function Viewer() {
                   : strings.viewer.compareWith}
             </button>
             <span className={styles.divider} aria-hidden="true" />
+            <div className={styles.playGroup}>
+              <button
+                className={styles.toggle}
+                aria-pressed={playing}
+                aria-label={playing ? strings.viewer.pause : strings.viewer.play}
+                data-tip={`${playing ? strings.viewer.pause : strings.viewer.play}: ${strings.viewer.playHint}`}
+                onClick={togglePlay}
+                disabled={count < 2}
+              >
+                {playing ? <PauseIcon size={16} /> : <PlayIcon size={16} />}
+              </button>
+              {playing && (
+                <button
+                  className={`${styles.toggle} ${styles.speed} tabular`}
+                  aria-label={strings.viewer.speed}
+                  data-tip={strings.viewer.speed}
+                  onClick={() => setSpeed((s) => (s + 1) % SPEEDS.length)}
+                >
+                  {SPEEDS[speed] / 1000}s
+                </button>
+              )}
+            </div>
+            <span className={styles.divider} aria-hidden="true" />
             <div className={styles.toggles}>
               {toggles.map(({ key, on, flip, Icon, label, hint }) => (
                 <button
@@ -514,6 +571,18 @@ export default function Viewer() {
             </button>
           )}
         </div>
+        {/* Focus mode: the trend across the whole width under the photos. */}
+        {focus && (
+          <section ref={details} className={styles.focusTrend}>
+            <TrendsCard
+              entries={entries}
+              index={index}
+              unit={user?.weight_unit ?? "kg"}
+              onSelect={select}
+              compact
+            />
+          </section>
+        )}
         {/* Below the photos: the session's numbers and the trend, in one card. */}
         {!focus && (
           <section

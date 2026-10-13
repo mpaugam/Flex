@@ -55,6 +55,21 @@ export const BlurIcon = (p: P) => (
   </Icon>
 );
 
+/** Lucide "play". */
+export const PlayIcon = (p: P) => (
+  <Icon {...p}>
+    <polygon points="6 3 20 12 6 21 6 3" />
+  </Icon>
+);
+
+/** Lucide "pause". */
+export const PauseIcon = (p: P) => (
+  <Icon {...p}>
+    <rect x="14" y="4" width="4" height="16" rx="1" />
+    <rect x="6" y="4" width="4" height="16" rx="1" />
+  </Icon>
+);
+
 /** Lucide "maximize". */
 export const FocusIcon = (p: P) => (
   <Icon {...p}>

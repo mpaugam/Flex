@@ -25,20 +25,22 @@ interface Props {
   index: number;
   unit: WeightUnit;
   onSelect: (index: number) => void;
+  /** Focus mode: a slim strip under the photos, no title. */
+  compact?: boolean;
 }
 
 /** Right half of the details card under the photos: one series at a time, phase bands behind it, the
  * current entry highlighted, crosshair and tooltip on hover, click to jump. */
-export default function TrendsCard({ entries, index, unit, onSelect }: Props) {
+export default function TrendsCard({ entries, index, unit, onSelect, compact = false }: Props) {
   const [metric, setMetric] = useState<Metric>("weight");
   // Only the measures that were recorded at least once.
   const available = METRICS.filter((m) => entries.some((e) => valueOf(e, m, unit) != null));
   const shownMetric = available.includes(metric) ? metric : (available[0] ?? "weight");
 
   return (
-    <section className={styles.card}>
+    <section className={`${styles.card} ${compact ? styles.compact : ""}`}>
       <header className={styles.header}>
-        <h2 className={styles.title}>{strings.trends.title}</h2>
+        {!compact && <h2 className={styles.title}>{strings.trends.title}</h2>}
         {available.length > 1 && (
           <div className="segmented segmented-sm">
             {available.map((m) => (

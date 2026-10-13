@@ -19,7 +19,9 @@ def send(to: str, subject: str, body: str) -> bool:
     message["From"] = settings.smtp_from
     message["To"] = to
     message["Subject"] = subject
-    message.set_content(body)
+    # Plain 7-bit text when possible, so links stay intact even in a raw view.
+    plain = body.isascii() and all(len(line) < 990 for line in body.splitlines())
+    message.set_content(body, cte="7bit" if plain else None)
     try:
         if settings.smtp_security == "ssl":
             server = smtplib.SMTP_SSL(

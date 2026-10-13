@@ -219,3 +219,23 @@
     display: none;
   }
 }
+
+.forgot {
+  margin: calc(-1 * var(--space-2)) 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.forgot button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.forgot button:hover {
+  text-decoration: underline;
+}

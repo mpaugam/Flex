@@ -16,6 +16,8 @@ export interface User {
   reminder_interval: ReminderInterval;
   show_bonus: boolean;
   height_cm: number | null;
+  email: string | null;
+  email_reminders: boolean;
   has_password: boolean;
   created_at: string;
 }
@@ -24,6 +26,8 @@ export interface AuthConfig {
   registration_open: boolean;
   oidc_enabled: boolean;
   share_links_enabled: boolean;
+  /** Reset links and reminders can be sent by email (SMTP configured on the server). */
+  password_reset_email: boolean;
 }
 
 /** How exports and share links render the photos (the viewer's choices by default). */
@@ -218,6 +222,18 @@ export interface AdminUser {
   username: string;
   is_admin: boolean;
   created_at: string;
+}
+
+export interface RestoreJob {
+  id: string;
+  state: "running" | "done" | "failed";
+  total: number;
+  done: number;
+  created_entries: number;
+  updated_entries: number;
+  photos: number;
+  skipped: string[];
+  error: string | null;
 }
 
 export interface TimelapseJob {
