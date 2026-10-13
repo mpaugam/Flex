@@ -52,6 +52,7 @@ class MainActivity : ComponentActivity() {
                                 onCapture = { nav.navigate("capture") },
                                 onCompare = { nav.navigate("compare") },
                                 onSettings = { nav.navigate("settings") },
+                                onSignedOut = { nav.navigate("login") { popUpTo(0) } },
                             )
                         }
                         composable("compare") {

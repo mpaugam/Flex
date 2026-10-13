@@ -11,11 +11,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,7 +52,13 @@ fun formatDay(day: String): String = LocalDate.parse(day).format(DAY)
 
 /** One slot at a time (tabs, or swipe), the aligned photo, a scrubber over the dates. */
 @Composable
-fun TimelineScreen(container: AppContainer, onCapture: () -> Unit, onCompare: () -> Unit, onSettings: () -> Unit) {
+fun TimelineScreen(
+    container: AppContainer,
+    onCapture: () -> Unit,
+    onCompare: () -> Unit,
+    onSettings: () -> Unit,
+    onSignedOut: () -> Unit,
+) {
     var slots by remember { mutableStateOf<List<TimelineSlot>>(emptyList()) }
     var slotIndex by remember { mutableIntStateOf(0) }
     var timeline by remember { mutableStateOf<Timeline?>(null) }
@@ -59,6 +66,7 @@ fun TimelineScreen(container: AppContainer, onCapture: () -> Unit, onCompare: ()
     var ghost by remember { mutableStateOf(false) }
     var entries by remember { mutableStateOf<List<app.flex.mobile.data.api.Entry>>(emptyList()) }
     var imperial by remember { mutableStateOf(false) }
+    var username by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -79,7 +87,10 @@ fun TimelineScreen(container: AppContainer, onCapture: () -> Unit, onCompare: ()
     }
     LaunchedEffect(reload) {
         runCatching { container.api.entries() }.onSuccess { entries = it }
-        runCatching { container.api.me() }.onSuccess { imperial = it.weight_unit == "lb" }
+        runCatching { container.api.me() }.onSuccess {
+            imperial = it.weight_unit == "lb"
+            username = it.username
+        }
     }
     val slot = slots.getOrNull(slotIndex)
     LaunchedEffect(slot) {
@@ -141,7 +152,10 @@ fun TimelineScreen(container: AppContainer, onCapture: () -> Unit, onCompare: ()
                         }
                     }
                 }
-                IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
+                UserMenu(username, onSettings) {
+                    container.prefs.token = null
+                    onSignedOut()
+                }
             }
             if (slots.isNotEmpty()) {
                 SecondaryTabRow(selectedTabIndex = slotIndex) {
@@ -196,17 +210,15 @@ fun TimelineScreen(container: AppContainer, onCapture: () -> Unit, onCompare: ()
                     )
                 }
                 Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = ghost, onClick = { ghost = !ghost }, label = { Text("Ghost") })
+                    FilterChip(selected = ghost, onClick = { ghost = !ghost }, label = { Text("Overlay previous session") })
                     FilterChip(selected = false, onClick = onCompare, label = { Text("Compare") })
                 }
             }
         }
-        ExtendedFloatingActionButton(
+        FloatingActionButton(
             onClick = onCapture,
-            icon = { Icon(Icons.Filled.PhotoCamera, contentDescription = null) },
-            text = { Text("New session") },
             modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
-        )
+        ) { Icon(Icons.Filled.PhotoCamera, contentDescription = "New photo session") }
     }
 }
 
@@ -228,7 +240,51 @@ fun framingText(code: String, value: Double?): String {
 fun metricsLine(entry: app.flex.mobile.data.api.Entry, imperial: Boolean): String {
     val parts = mutableListOf<String>()
     entry.weight_kg?.let { parts += if (imperial) "%.1f lb".format(it * 2.20462262185) else "%.1f kg".format(it) }
-    entry.body_fat_pct?.let { parts += "%.1f%% BF".format(it) }
+    entry.body_fat_pct?.let { parts += "%.1f%% fat".format(it) }
     entry.waist_cm?.let { parts += if (imperial) "waist %.1f in".format(it / 2.54) else "waist %.1f cm".format(it) }
     return parts.joinToString(" · ")
+}
+
+/** Round avatar with the account's initial; its menu holds the account, Settings and Sign out. */
+@Composable
+fun UserMenu(username: String, onSettings: () -> Unit, onSignOut: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        androidx.compose.material3.Surface(
+            onClick = { open = true },
+            shape = androidx.compose.foundation.shape.CircleShape,
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.padding(end = 12.dp).size(40.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    username.take(1).uppercase().ifEmpty { "?" },
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+        }
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            Text(
+                username,
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            androidx.compose.material3.HorizontalDivider()
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text("Settings") },
+                leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                onClick = {
+                    open = false
+                    onSettings()
+                },
+            )
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text("Sign out") },
+                onClick = {
+                    open = false
+                    onSignOut()
+                },
+            )
+        }
+    }
 }

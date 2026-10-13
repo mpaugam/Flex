@@ -55,11 +55,12 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit, onSignedOut: () 
         if (granted.containsAll(health.required)) importHealth() else healthMessage = "Permission not granted."
     }
     val url = container.prefs.serverUrl ?: ""
+    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+    app.flex.mobile.ui.compare.BackBar("Settings", onBack)
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+        Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Settings", style = MaterialTheme.typography.headlineMedium)
         Text("Server: $url", style = MaterialTheme.typography.bodyLarge)
         Text(server, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!Prefs.isSafeUrl(url)) {
@@ -86,6 +87,6 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit, onSignedOut: () 
             container.prefs.token = null
             onSignedOut()
         }) { Text("Sign out") }
-        Button(onClick = onBack) { Text("Back") }
     }
+}
 }

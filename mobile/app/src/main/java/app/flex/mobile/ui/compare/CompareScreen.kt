@@ -2,6 +2,7 @@ package app.flex.mobile.ui.compare
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -74,10 +75,7 @@ fun CompareScreen(container: AppContainer, onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("Back") }
-            Text("Compare", style = MaterialTheme.typography.titleLarge)
-        }
+        BackBar("Compare", onBack)
         if (slots.isNotEmpty()) {
             SecondaryTabRow(selectedTabIndex = slotIndex) {
                 slots.forEachIndexed { i, s ->
@@ -165,4 +163,21 @@ private fun delta(a: TimelineItem, b: TimelineItem): String {
     )
     val weight = if (a.weight_kg != null && b.weight_kg != null) " · %+.1f kg".format(b.weight_kg - a.weight_kg) else ""
     return "$days days apart$weight"
+}
+
+/** Top bar with a back arrow and the screen title, as on every Android app. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun BackBar(title: String, onBack: () -> Unit) {
+    androidx.compose.material3.TopAppBar(
+        title = { Text(title) },
+        navigationIcon = {
+            androidx.compose.material3.IconButton(onClick = onBack) {
+                androidx.compose.material3.Icon(
+                    androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                )
+            }
+        },
+    )
 }
