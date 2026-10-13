@@ -5,3 +5,4 @@ Dockerfile text eol=lf
 *.ps1 text eol=lf
 *.yml text eol=lf
 *.json text eol=lf
+*.template text eol=lf

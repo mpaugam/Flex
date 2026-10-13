@@ -26,6 +26,8 @@ COPY alembic.ini ./
 COPY alembic ./alembic
 COPY app ./app
 COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+# A Windows checkout can leave CRLF line ends, which make the script unrunnable.
+RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh
 
 USER flex
 EXPOSE 8000
