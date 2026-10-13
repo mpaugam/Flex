@@ -48,9 +48,10 @@ class ShareIn(BaseModel):
     kind: ShareKind
     expires_days: int = Field(description="1, 7 or 30")
     blur_face: bool = True
-    # compare
+    # compare: a and b, or photo_ids for a contact sheet (2 to 36 photos of one timeline)
     a: int | None = None
     b: int | None = None
+    photo_ids: list[int] | None = Field(default=None, max_length=36)
     # timelapse
     slot: Slot | None = None
     start: date | None = None
@@ -71,6 +72,8 @@ class ShareOut(BaseModel):
 
 def _summary(link: ShareLink) -> str:
     p = link.params
+    if link.kind == ShareKind.compare and p.get("photos", 2) > 2:
+        return f"{p.get('slot', '')} contact sheet · {p['photos']} photos"
     if link.kind == ShareKind.compare:
         return f"{p.get('slot', '')} · {p.get('date_a', '')} vs {p.get('date_b', '')}"
     return f"{p.get('slot', '')} timelapse · {p.get('photos', 0)} photos"
@@ -96,17 +99,24 @@ def create_share(
     if body.expires_days not in EXPIRY_DAYS:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Expiry must be 1, 7 or 30 days")
     if body.kind == ShareKind.compare:
-        if body.a is None or body.b is None:
+        if body.photo_ids:
+            chosen = sorted(
+                {i: get_owned_photo(db, user, i) for i in body.photo_ids}.values(),
+                key=lambda p: (p.entry.taken_on, p.entry.id),
+            )
+        elif body.a is not None and body.b is not None:
+            chosen = [get_owned_photo(db, user, body.a), get_owned_photo(db, user, body.b)]
+        else:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose two photos")
-        a, b = get_owned_photo(db, user, body.a), get_owned_photo(db, user, body.b)
         # Render now: refuses early (other slot, blur impossible) and fills nothing public.
-        exports.compare_png(db, user, a, b, body.blur_face)
+        exports.sheet_png(db, user, chosen, body.blur_face)
         params = {
-            "photo_ids": [a.id, b.id],
-            "file_ids": [a.file_id, b.file_id],
-            "slot": a.slot.value,
-            "date_a": a.entry.taken_on.isoformat(),
-            "date_b": b.entry.taken_on.isoformat(),
+            "photo_ids": [p.id for p in chosen],
+            "file_ids": [p.file_id for p in chosen],
+            "slot": chosen[0].slot.value,
+            "date_a": chosen[0].entry.taken_on.isoformat(),
+            "date_b": chosen[-1].entry.taken_on.isoformat(),
+            "photos": len(chosen),
         }
     else:
         if body.slot is None:
@@ -233,7 +243,7 @@ def public_media(token: str, request: Request, db: Session = Depends(get_db)):
     link, user, photos = _live_link(db, token, request)
     blur = bool(link.params.get("blur_face"))
     if link.kind == ShareKind.compare:
-        png = exports.compare_png(db, user, photos[0], photos[1], blur)
+        png = exports.sheet_png(db, user, photos, blur)
         return Response(png, media_type="image/png", headers=PUBLIC_HEADERS)
     _, reference = exports.timeline_of(db, user, photos[0])
     job = exports.start_timelapse(

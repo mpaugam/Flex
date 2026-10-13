@@ -29,7 +29,15 @@ from app.photo_service import (
     replace_photo_file,
     store_new_photos,
 )
-from app.schemas import NOTE_MAX, EntryOut, EntryUpdate, PhotoOut, clean_bonus_label, to_kg
+from app.schemas import (
+    MEASUREMENTS,
+    NOTE_MAX,
+    EntryOut,
+    EntryUpdate,
+    PhotoOut,
+    clean_bonus_label,
+    to_kg,
+)
 
 router = APIRouter(prefix="/api/entries", tags=["entries"])
 
@@ -105,6 +113,11 @@ def update_entry(
         entry.body_fat_pct = body.body_fat_pct
     if "note" in fields:
         entry.note = (body.note or "").strip() or None
+    for name in MEASUREMENTS:
+        if name in fields:
+            setattr(entry, name, getattr(body, name))
+    if "phase" in fields:
+        entry.phase = body.phase
     db.commit()
     if "taken_on" in fields:
         # The order changed, so the default reference (the earliest photo) may have too.

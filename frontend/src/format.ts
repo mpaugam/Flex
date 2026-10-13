@@ -28,6 +28,13 @@ export function kgToUnit(kg: number, unit: WeightUnit): number {
   return unit === "lb" ? kg * LB_PER_KG : kg;
 }
 
+const CM_PER_IN = 2.54;
+
+/** Body measurements follow the weight unit: centimetres with kg, inches with lb. */
+export const lengthUnit = (unit: WeightUnit) => (unit === "lb" ? "in" : "cm");
+export const cmToLength = (cm: number, unit: WeightUnit) => (unit === "lb" ? cm / CM_PER_IN : cm);
+export const lengthToCm = (value: number, unit: WeightUnit) => (unit === "lb" ? value * CM_PER_IN : value);
+
 export function formatWeight(kg: number, unit: WeightUnit): string {
   return `${kgToUnit(kg, unit).toFixed(1)} ${unit}`;
 }

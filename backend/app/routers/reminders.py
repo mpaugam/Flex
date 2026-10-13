@@ -1,7 +1,7 @@
 """Photo session reminder, derived from the data: nothing is stored but the interval."""
 
 import calendar
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.deps import get_current_user
-from app.models import Entry, ReminderInterval, User
+from app.models import Entry, Photo, ReminderInterval, User
 
 router = APIRouter(prefix="/api/reminders", tags=["reminders"])
 
@@ -20,6 +20,9 @@ class ReminderStatus(BaseModel):
     due: bool
     last_entry_on: date | None
     next_due_on: date | None
+    # Hour (0-23) the last sessions were usually shot at, from the photos' capture time:
+    # same hour means the same light, which matters for comparisons.
+    usual_hour: int | None = None
 
 
 def add_month(day: date) -> date:
@@ -52,4 +55,24 @@ def reminder_status(last: date | None, interval: ReminderInterval, today: date) 
 @router.get("/status", response_model=ReminderStatus)
 def status(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     last = db.scalar(select(func.max(Entry.taken_on)).where(Entry.user_id == user.id))
-    return reminder_status(last, user.reminder_interval, date.today())
+    out = reminder_status(last, user.reminder_interval, date.today())
+    times = db.scalars(
+        select(Photo.exif_taken_at)
+        .join(Entry)
+        .where(Entry.user_id == user.id, Photo.exif_taken_at.is_not(None))
+        .order_by(Entry.taken_on.desc())
+        .limit(40)
+    ).all()
+    out.usual_hour = usual_hour(times)
+    return out
+
+
+def usual_hour(times: list[datetime]) -> int | None:
+    """Median capture hour, when at least 3 photos have one and they agree within about
+    two hours (otherwise there is no habit to recall)."""
+    minutes = sorted(t.hour * 60 + t.minute for t in times)
+    if len(minutes) < 3:
+        return None
+    median = minutes[len(minutes) // 2]
+    close = sum(abs(m - median) <= 120 for m in minutes)
+    return median // 60 if close >= len(minutes) * 0.6 else None

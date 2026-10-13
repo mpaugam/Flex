@@ -10,7 +10,7 @@ import ExportMenu from "./ExportMenu";
 import Guides from "./Guides";
 import styles from "./ComparePage.module.css";
 
-type Mode = "wipe" | "blend";
+type Mode = "wipe" | "blend" | "difference";
 
 const keyOf = (s: { slot: Slot; label: string | null }) => `${s.slot}:${s.label ?? ""}`;
 
@@ -93,7 +93,7 @@ export default function ComparePage() {
             ))}
         </div>
         <div className={styles.segmented}>
-          {(["wipe", "blend"] as Mode[]).map((m) => (
+          {(["wipe", "blend", "difference"] as Mode[]).map((m) => (
             <button key={m} className={mode === m ? styles.active : ""} onClick={() => setMode(m)}>
               {strings.compare[m]}
             </button>
@@ -146,7 +146,9 @@ export default function ComparePage() {
               />
             </label>
           ) : (
-            <span className={styles.hint}>{strings.compare.wipeHint}</span>
+            <span className={styles.hint}>
+              {mode === "difference" ? strings.compare.differenceHint : strings.compare.wipeHint}
+            </span>
           )}
           <Delta a={itemA} b={itemB} unit={unit} />
         </div>
@@ -251,7 +253,7 @@ function Stage({
     <svg
       ref={svg}
       className={`${styles.stage} ${mode === "wipe" ? styles.wipe : ""}`}
-      style={{ aspectRatio: fw / fh }}
+      style={{ aspectRatio: fw / fh, isolation: "isolate" }}
       viewBox={`${fx} ${fy} ${fw} ${fh}`}
       tabIndex={0}
       role="img"
@@ -282,6 +284,9 @@ function Stage({
           image's alignment transform and no longer match the line. */}
       {b && mode === "wipe" && <g clipPath={`url(#${clipId})`}>{image(b)}</g>}
       {b && mode === "blend" && image(b, { opacity })}
+      {/* Difference: identical pixels turn black, whatever changed lights up. Only
+          meaningful because both photos are aligned in the same frame. */}
+      {b && mode === "difference" && image(b, { style: { mixBlendMode: "difference" } })}
       {guides && <Guides guides={guides} x={fx} width={fw} />}
       {mode === "wipe" && (
         <g pointerEvents="none">

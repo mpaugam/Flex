@@ -18,6 +18,7 @@ from datetime import date
 from pathlib import Path
 
 from fastapi import HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import render
@@ -29,7 +30,7 @@ from app.alignment_service import (
     slot_photos,
 )
 from app.config import get_settings
-from app.models import Photo, Slot, User
+from app.models import Entry, Photo, Slot, User, WeightUnit
 from app.schemas import LB_PER_KG
 
 log = logging.getLogger(__name__)
@@ -116,6 +117,67 @@ def sheet_png(db: Session, user: User, photos: list[Photo], blur: bool) -> bytes
     ]
     out = io.BytesIO()
     render.sheet(panels, columns).save(out, "PNG", optimize=True)
+    return out.getvalue()
+
+
+def recap_png(db: Session, user: User, year: int, slot: Slot, blur: bool) -> bytes:
+    """Year in review: the first and last photo of the year in one slot, side by side,
+    with the number of sessions, the changes over the year and a weight curve."""
+    entries = list(
+        db.scalars(
+            select(Entry)
+            .where(
+                Entry.user_id == user.id,
+                Entry.taken_on >= date(year, 1, 1),
+                Entry.taken_on <= date(year, 12, 31),
+            )
+            .order_by(Entry.taken_on, Entry.id)
+        )
+    )
+    photos = [p for e in entries for p in e.photos if p.slot == slot and not p.bonus_label]
+    if len(photos) < 2:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"{year} needs at least two {slot.value} photos for a review",
+        )
+    first, last = photos[0], photos[-1]
+    _, reference = timeline_of(db, user, first)
+    panels = [
+        (
+            aligned_frame(p, reference, user, blur, COMPARE_HEIGHT),
+            [day_text(p.entry.taken_on), weight_text(p, user)],
+        )
+        for p in (first, last)
+    ]
+    top = render.sheet(panels, 2)
+
+    stats = [f"{len(entries)} sessions · {(last.entry.taken_on - first.entry.taken_on).days} days"]
+    weighed = [e for e in entries if e.weight_kg is not None]
+    if len(weighed) >= 2:
+        delta = weighed[-1].weight_kg - weighed[0].weight_kg
+        if user.weight_unit == WeightUnit.lb:
+            stats.append(f"Weight {delta * LB_PER_KG:+.1f} lb")
+        else:
+            stats.append(f"Weight {delta:+.1f} kg")
+    fat = [e.body_fat_pct for e in entries if e.body_fat_pct is not None]
+    if len(fat) >= 2:
+        stats.append(f"Body fat {fat[-1] - fat[0]:+.1f} points")
+    waist = [e.waist_cm for e in entries if e.waist_cm is not None]
+    if len(waist) >= 2:
+        change = waist[-1] - waist[0]
+        if user.weight_unit == WeightUnit.lb:
+            stats.append(f"Waist {change / 2.54:+.1f} in")
+        else:
+            stats.append(f"Waist {change:+.1f} cm")
+
+    series: list[tuple[float, float]] = []
+    if len(weighed) >= 2:
+        start = date(year, 1, 1)
+        low = min(e.weight_kg for e in weighed)
+        span = (max(e.weight_kg for e in weighed) - low) or 1.0
+        series = [((e.taken_on - start).days / 365, (e.weight_kg - low) / span) for e in weighed]
+    out = io.BytesIO()
+    render.recap(top, f"{year} in review", stats, series).save(out, "PNG", optimize=True)
     return out.getvalue()
 
 

@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import storage
+from app import backup, storage
 from app.app_settings import REGISTRATION_OPEN, registration_open, set_value
 from app.db import get_db
 from app.deps import get_admin
@@ -24,6 +25,17 @@ def put_admin_settings(
     set_value(db, REGISTRATION_OPEN, body.registration_open)
     db.commit()
     return AdminSettings(registration_open=registration_open(db))
+
+
+class BackupOut(BaseModel):
+    name: str
+    size: int
+
+
+@router.get("/backups", response_model=list[BackupOut])
+def list_backups(_: User = Depends(get_admin)):
+    """Daily database snapshots in the data folder, newest first."""
+    return [BackupOut(name=p.name, size=p.stat().st_size) for p in backup.list_backups()]
 
 
 @router.get("/users", response_model=list[AdminUserOut])

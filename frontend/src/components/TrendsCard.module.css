@@ -131,3 +131,24 @@
   color: var(--text-faint);
   font-size: 13px;
 }
+
+/* Phase bands behind the line, very light, same hues as the scrubber. */
+.band {
+  opacity: 0.08;
+}
+
+.band_bulk {
+  fill: var(--phase-bulk);
+}
+
+.band_cut {
+  fill: var(--phase-cut);
+}
+
+.band_maintain {
+  fill: var(--phase-maintain);
+}
+
+.band_recovery {
+  fill: var(--phase-recovery);
+}

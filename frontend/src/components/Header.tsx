@@ -175,6 +175,9 @@ function ReminderNote({ reminder, close }: { reminder: ReminderStatus; close: ()
             {strings.notifications.lastSession}: {formatDay(reminder.last_entry_on)}
           </span>
         )}
+        {reminder.usual_hour != null && (
+          <span className={styles.sub}>{strings.notifications.usualHour(reminder.usual_hour)}</span>
+        )}
       </span>
     </button>
   );

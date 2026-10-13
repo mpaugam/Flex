@@ -10,6 +10,8 @@ import styles from "./Stage.module.css";
 // a decode. Once mounted, an image stays mounted.
 const PRELOAD_NEIGHBOURS = 4;
 
+const GHOST_OPACITY = 0.35;
+
 interface Props {
   title: string;
   timeline: Timeline | null;
@@ -17,6 +19,8 @@ interface Props {
   width: number;
   height: number;
   showGuides?: boolean;
+  /** Overlay the previous photo of this timeline, faintly, to see what moved. */
+  ghost?: boolean;
   onAdjust?: (photoId: number) => void;
   /** Add the missing photo of this slot to the current entry, or replace it. */
   onUpload?: (file: File) => Promise<void>;
@@ -37,6 +41,7 @@ export default function Stage({
   width,
   height,
   showGuides,
+  ghost,
   onAdjust,
   onUpload,
   onHide,
@@ -82,6 +87,20 @@ export default function Stage({
               visibility={item === current ? "visible" : "hidden"}
             />
           ))}
+          {ghost && current && index > 0 && (
+            <image
+              key={`ghost-${items[index - 1].photo_id}`}
+              href={items[index - 1].urls.display}
+              x={0}
+              y={0}
+              width={items[index - 1].aspect}
+              height={1}
+              preserveAspectRatio="none"
+              transform={`matrix(${items[index - 1].matrix.join(" ")})`}
+              opacity={GHOST_OPACITY}
+              pointerEvents="none"
+            />
+          )}
           {showGuides && <Guides guides={timeline.guides} x={fx} width={fw} />}
         </svg>
       )}

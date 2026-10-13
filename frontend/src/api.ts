@@ -7,6 +7,7 @@ import type {
   ImportBatch,
   ImportResult,
   ImportSummary,
+  Phase,
   Photo,
   PhotoAlignment,
   PublicShare,
@@ -82,7 +83,16 @@ export const api = {
   },
   updateEntry: (
     id: number,
-    patch: { weight?: number | null; unit?: WeightUnit; body_fat_pct?: number | null },
+    patch: {
+      weight?: number | null;
+      unit?: WeightUnit;
+      body_fat_pct?: number | null;
+      waist_cm?: number | null;
+      chest_cm?: number | null;
+      arm_cm?: number | null;
+      thigh_cm?: number | null;
+      phase?: Phase | null;
+    },
   ) => request<Entry>(`/entries/${id}`, json("PATCH", patch)),
   exifDate: (file: File) => {
     const form = new FormData();
@@ -123,6 +133,9 @@ export const api = {
   // Exports
   compareImageUrl: (a: number, b: number, blur: boolean) =>
     `/api/export/compare.png?${new URLSearchParams({ a: String(a), b: String(b), blur_face: String(blur) })}`,
+  recapImageUrl: (year: number, slot: Slot, blur: boolean) =>
+    `/api/export/recap.png?${new URLSearchParams({ year: String(year), slot, blur_face: String(blur) })}`,
+  adminBackups: () => request<{ name: string; size: number }[]>("/admin/backups"),
   sheetImageUrl: (photoIds: number[], blur: boolean) =>
     `/api/export/sheet.png?${new URLSearchParams({ ids: photoIds.join(","), blur_face: String(blur) })}`,
   startTimelapse: (body: {

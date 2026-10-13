@@ -71,3 +71,29 @@
   transform: translateY(-50%);
   pointer-events: none;
 }
+
+/* Phase bands, just right of the rail: a quiet colour per phase (see tokens.css). */
+.band {
+  position: absolute;
+  right: 9px;
+  width: 4px;
+  border-radius: 2px;
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.band_bulk {
+  background: var(--phase-bulk);
+}
+
+.band_cut {
+  background: var(--phase-cut);
+}
+
+.band_maintain {
+  background: var(--phase-maintain);
+}
+
+.band_recovery {
+  background: var(--phase-recovery);
+}

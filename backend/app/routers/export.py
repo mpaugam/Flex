@@ -9,7 +9,7 @@ import zipfile
 from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -22,7 +22,7 @@ from app.db import get_db
 from app.deps import get_current_user
 from app.models import Entry, Slot, User
 from app.photo_service import get_owned_photo
-from app.schemas import LB_PER_KG
+from app.schemas import LB_PER_KG, MEASUREMENTS
 
 router = APIRouter(prefix="/api", tags=["export"])
 
@@ -49,7 +49,9 @@ def export_zip(user: User = Depends(get_current_user), db: Session = Depends(get
 
     rows = io.StringIO()
     writer = csv.writer(rows)
-    writer.writerow(["date", "weight_kg", "weight_lb", "body_fat_pct", "note", "photos"])
+    writer.writerow(
+        ["date", "weight_kg", "weight_lb", "body_fat_pct", *MEASUREMENTS, "phase", "note", "photos"]
+    )
     tmp_dir = get_settings().data_dir / "tmp"
     tmp_dir.mkdir(parents=True, exist_ok=True)
     tmp = tempfile.NamedTemporaryFile(dir=tmp_dir, suffix=".zip", delete=False)  # noqa: SIM115
@@ -74,6 +76,11 @@ def export_zip(user: User = Depends(get_current_user), db: Session = Depends(get
                     f"{kg:.2f}" if kg is not None else "",
                     f"{kg * LB_PER_KG:.2f}" if kg is not None else "",
                     f"{entry.body_fat_pct:.1f}" if entry.body_fat_pct is not None else "",
+                    *(
+                        f"{value:.1f}" if (value := getattr(entry, name)) is not None else ""
+                        for name in MEASUREMENTS
+                    ),
+                    entry.phase or "",
                     entry.note or "",
                     " ".join(names),
                 ]
@@ -141,6 +148,26 @@ def sheet_image(
         media_type="image/png",
         headers={
             "Content-Disposition": f'attachment; filename="{name}"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@router.get("/export/recap.png")
+def recap_image(
+    year: int = Query(ge=1970, le=2100),
+    slot: Slot = Slot.front,
+    blur_face: bool = False,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Year in review: first and last photo of the year, sessions, changes, weight curve."""
+    png = exports.recap_png(db, user, year, slot, blur_face)
+    return Response(
+        png,
+        media_type="image/png",
+        headers={
+            "Content-Disposition": f'attachment; filename="flex-{year}-in-review.png"',
             "Cache-Control": "no-store",
         },
     )

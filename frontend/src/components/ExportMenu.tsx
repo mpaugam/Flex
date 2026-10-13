@@ -20,7 +20,7 @@ const SHEET_MAX = 36;
 export default function ExportMenu({ slot, a, b, items }: Props & { items: TimelineItem[] }) {
   const [blur, setBlur] = useState(false);
   const [sharesEnabled, setSharesEnabled] = useState(false);
-  const [dialog, setDialog] = useState<"sheet" | "timelapse" | "share" | null>(null);
+  const [dialog, setDialog] = useState<"sheet" | "recap" | "timelapse" | "share" | null>(null);
 
   useEffect(() => {
     api
@@ -60,6 +60,15 @@ export default function ExportMenu({ slot, a, b, items }: Props & { items: Timel
               className={styles.item}
               onClick={() => {
                 close();
+                setDialog("recap");
+              }}
+            >
+              {strings.exportMenu.recap}
+            </button>
+            <button
+              className={styles.item}
+              onClick={() => {
+                close();
                 setDialog("timelapse");
               }}
             >
@@ -82,6 +91,7 @@ export default function ExportMenu({ slot, a, b, items }: Props & { items: Timel
       {dialog === "sheet" && (
         <SheetDialog items={items} initial={[a.photo_id, b.photo_id]} blur={blur} onClose={() => setDialog(null)} />
       )}
+      {dialog === "recap" && <RecapDialog slot={slot} items={items} blur={blur} onClose={() => setDialog(null)} />}
       {dialog === "timelapse" && (
         <TimelapseDialog slot={slot} a={a} b={b} blur={blur} onClose={() => setDialog(null)} />
       )}
@@ -110,6 +120,7 @@ function SheetDialog({
   onClose: () => void;
 }) {
   const [chosen, setChosen] = useState<Set<number>>(() => new Set(initial));
+  const [sharing, setSharing] = useState(false);
   const ids = items.filter((i) => chosen.has(i.photo_id)).map((i) => i.photo_id);
   const valid = ids.length >= 2 && ids.length <= SHEET_MAX;
 
@@ -120,6 +131,17 @@ function SheetDialog({
       else next.add(id);
       return next;
     });
+  }
+
+  if (sharing) {
+    return (
+      <ShareDialog
+        body={{ kind: "compare", photo_ids: ids }}
+        description={strings.share.whatSheet}
+        initialBlur={blur}
+        onClose={onClose}
+      />
+    );
   }
 
   return (
@@ -165,6 +187,59 @@ function SheetDialog({
           <button className="btn btn-primary" disabled>
             {strings.sheet.download}
           </button>
+        )}
+      </div>
+      {valid && <ShareLinkButton onClick={() => setSharing(true)} />}
+    </Modal>
+  );
+}
+
+/** One image per year: first and last photo of the year, changes, weight curve. */
+function RecapDialog({
+  slot,
+  items,
+  blur,
+  onClose,
+}: {
+  slot: Slot;
+  items: TimelineItem[];
+  blur: boolean;
+  onClose: () => void;
+}) {
+  const counts = new Map<number, number>();
+  for (const item of items) {
+    const year = Number(item.taken_on.slice(0, 4));
+    counts.set(year, (counts.get(year) ?? 0) + 1);
+  }
+  const years = [...counts].filter(([, n]) => n >= 2).map(([y]) => y).sort((a, b) => b - a);
+  const [year, setYear] = useState(years[0] ?? new Date().getFullYear());
+
+  return (
+    <Modal title={strings.recap.title} onClose={onClose}>
+      <p className="field-hint">{strings.recap.hint}</p>
+      {years.length ? (
+        <label className="field">
+          <span className="field-label">{strings.recap.year}</span>
+          <select className="input" value={year} onChange={(e) => setYear(Number(e.target.value))}>
+            {years.map((y) => (
+              <option key={y} value={y}>
+                {y} · {counts.get(y)} {strings.recap.photos}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <p className="error">{strings.recap.none}</p>
+      )}
+      {blur && <p className="field-hint">{strings.exportMenu.blurHint}</p>}
+      <div className={styles.actions}>
+        <button className="btn btn-ghost" onClick={onClose}>
+          {strings.timelapse.close}
+        </button>
+        {years.length > 0 && (
+          <a className="btn btn-primary" href={api.recapImageUrl(year, slot, blur)} download>
+            {strings.sheet.download}
+          </a>
         )}
       </div>
     </Modal>

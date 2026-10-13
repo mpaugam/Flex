@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Po
 
 import { formatDay, formatMonth, parseDay } from "../format";
 import { strings } from "../strings";
+import type { Phase } from "../types";
 import styles from "./Scrubber.module.css";
 
 const PAD = 28; // px kept free at both ends of the rail
@@ -9,6 +10,8 @@ const MIN_LABEL_GAP = 18; // px between two labels
 
 interface Props {
   days: string[]; // entry dates, oldest first
+  /** Phase started by each entry (null: the previous one goes on). */
+  phases?: (Phase | null)[];
   index: number;
   onChange: (index: number) => void;
 }
@@ -18,7 +21,7 @@ interface Props {
  * time, month and year labels, a thumb that snaps to the nearest entry. Drag, click, arrow
  * keys, Home and End. No animation while scrubbing so the photos change instantly.
  */
-export default function Scrubber({ days, index, onChange }: Props) {
+export default function Scrubber({ days, phases = [], index, onChange }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(0);
   const dragging = useRef(false);
@@ -59,6 +62,22 @@ export default function Scrubber({ days, index, onChange }: Props) {
     }
     return out;
   }, [days, positions]);
+
+  // Phase bands: from the entry that starts a phase to the entry before the next start
+  // (or the newest entry), drawn beside the rail.
+  const bands = useMemo(() => {
+    const out: { phase: Phase; top: number; bottom: number }[] = [];
+    const starts = phases.map((p, i) => (p ? i : -1)).filter((i) => i >= 0);
+    starts.forEach((start, k) => {
+      const end = k + 1 < starts.length ? starts[k + 1] : days.length - 1;
+      const phase = phases[start] as Phase;
+      const a = positions[start];
+      const b = positions[end];
+      if (a === undefined || b === undefined) return;
+      out.push({ phase, top: Math.min(a, b) - 3, bottom: Math.max(a, b) + 3 });
+    });
+    return out;
+  }, [phases, positions, days.length]);
 
   function nearest(clientY: number): number {
     const top = ref.current?.getBoundingClientRect().top ?? 0;
@@ -118,6 +137,14 @@ export default function Scrubber({ days, index, onChange }: Props) {
       onKeyDown={onKeyDown}
     >
       <div className={styles.rail} />
+      {bands.map((band) => (
+        <div
+          key={`${band.phase}-${band.top}`}
+          className={`${styles.band} ${styles[`band_${band.phase}`]}`}
+          style={{ top: band.top, height: band.bottom - band.top }}
+          title={strings.phase[band.phase]}
+        />
+      ))}
       {positions.map((y, i) => (
         <div
           key={days[i] + i}

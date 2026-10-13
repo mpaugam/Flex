@@ -72,7 +72,9 @@ export const strings = {
     sinceFirst: "first entry",
     sincePrevious: "previous entry",
     sinceToggle: "Compare with the first entry or with the previous one",
-    addWeight: "Add this session's weight",
+    addWeight: "Add weight and measurements",
+    ghost: "Ghost",
+    ghostHint: "Overlay the previous photo of each timeline, faintly",
     editWeight: "Edit",
     loading: "Loading…",
     timeline: "Timeline",
@@ -188,12 +190,14 @@ export const strings = {
     weight: "Weight",
     fat: "Body fat",
     points: "entries",
-    empty: "Add a weight to at least two entries to see the trend.",
+    empty: "Add this measure to at least two entries to see the trend.",
   },
 
   compare: {
     wipe: "Wipe",
     blend: "Blend",
+    difference: "Difference",
+    differenceHint: "Bright areas changed between the two dates. A different room or light shows too.",
     before: "Before",
     after: "After",
     wipeHint: "Drag across the photo, or use the arrow keys.",
@@ -242,6 +246,8 @@ export const strings = {
     dueFirst: "Add your first photos to start your timeline",
     lastSession: "Last session",
     nextSession: "Next session",
+    usualHour: (hour: number) =>
+      `Same light as usual: your sessions are around ${new Intl.DateTimeFormat(LOCALE, { hour: "numeric" }).format(new Date(2000, 0, 1, hour))}`,
     remindersOff: "Photo reminders are off",
     review: "photos need a look",
     reviewOne: "photo needs a look",
@@ -277,8 +283,47 @@ export const strings = {
     blurHint: "Not a guarantee of anonymity: body, tattoos and background can still identify someone.",
     image: "Download before/after image",
     sheet: "Contact sheet…",
+    recap: "Year in review…",
     timelapse: "Timelapse video",
     share: "Create share link",
+  },
+
+  measure: {
+    bodyFat: "body fat",
+    waist_cm: "Waist",
+    chest_cm: "Chest",
+    arm_cm: "Arm",
+    thigh_cm: "Thigh",
+  },
+
+  phase: {
+    bulk: "Bulk",
+    cut: "Cut",
+    maintain: "Maintain",
+    recovery: "Recovery",
+    since: "Since",
+    starts: "Phase starting here",
+    none: "—",
+  },
+
+  framing: {
+    title: "Framing vs the reference",
+    farther: "farther from the camera (body {v}% smaller)",
+    closer: "closer to the camera (body {v}% larger)",
+    tilted: "phone tilted {v}°",
+    left: "{v}% further left in the frame",
+    right: "{v}% further right in the frame",
+    proportions: "camera height or angle differs ({v}% stretch)",
+    head_edge: "head touches the top edge",
+    feet_edge: "feet touch the bottom edge",
+  },
+
+  recap: {
+    title: "Year in review",
+    hint: "The first and last photo of the year side by side, with your sessions, the changes and a weight curve.",
+    year: "Year",
+    photos: "photos",
+    none: "No year has two photos in this view yet.",
   },
 
   sheet: {
@@ -310,6 +355,7 @@ export const strings = {
     title: "Share link",
     what: "Shares only this comparison: no account, no other photo.",
     whatTimelapse: "Shares only this timelapse: no account, no other photo.",
+    whatSheet: "Shares only this contact sheet: no account, no other photo.",
     expires: "Expires after",
     days: "days",
     day: "day",

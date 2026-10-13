@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     max_import_mb: int = 2048
     max_import_files: int = 1000
     share_links_enabled: bool = False
+    # Daily database snapshots kept in DATA_DIR/backups (0 turns them off).
+    backup_keep: int = 7
 
     # Public base URL (for example https://flex.example.org). Only needed for OIDC redirects.
     public_url: str | None = None

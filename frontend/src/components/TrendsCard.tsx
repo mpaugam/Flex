@@ -1,11 +1,22 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { formatDay, kgToUnit, parseDay } from "../format";
+import { cmToLength, formatDay, kgToUnit, lengthUnit, parseDay } from "../format";
 import { strings } from "../strings";
-import type { Entry, WeightUnit } from "../types";
+import type { Entry, Measurement, Phase, WeightUnit } from "../types";
+import { MEASUREMENTS } from "../types";
 import styles from "./TrendsCard.module.css";
 
-type Metric = "weight" | "fat";
+type Metric = "weight" | "fat" | Measurement;
+const METRICS: Metric[] = ["weight", "fat", ...MEASUREMENTS];
+
+const label = (m: Metric) => (m === "weight" || m === "fat" ? strings.trends[m] : strings.measure[m]);
+
+function valueOf(e: Entry, metric: Metric, unit: WeightUnit): number | null {
+  if (metric === "weight") return e.weight_kg != null ? kgToUnit(e.weight_kg, unit) : null;
+  if (metric === "fat") return e.body_fat_pct;
+  const cm = e[metric];
+  return cm != null ? cmToLength(cm, unit) : null;
+}
 
 const HEIGHT = 150;
 const PAD = { top: 12, right: 16, bottom: 22, left: 44 };
@@ -22,7 +33,9 @@ interface Props {
 export default function TrendsCard({ entries, index, unit, onSelect }: Props) {
   const [open, setOpen] = useState(false);
   const [metric, setMetric] = useState<Metric>("weight");
-  const hasFat = entries.some((e) => e.body_fat_pct != null);
+  // Only the measures that were recorded at least once.
+  const available = METRICS.filter((m) => entries.some((e) => valueOf(e, m, unit) != null));
+  const shownMetric = available.includes(metric) ? metric : (available[0] ?? "weight");
 
   return (
     <section className={`card ${styles.card}`}>
@@ -31,18 +44,18 @@ export default function TrendsCard({ entries, index, unit, onSelect }: Props) {
           <span className={styles.chevron} data-open={open} aria-hidden="true">›</span>
           {strings.trends.title}
         </button>
-        {open && hasFat && (
+        {open && available.length > 1 && (
           <div className={styles.segmented}>
-            {(["weight", "fat"] as Metric[]).map((m) => (
-              <button key={m} aria-pressed={metric === m} onClick={() => setMetric(m)}>
-                {strings.trends[m]}
+            {available.map((m) => (
+              <button key={m} aria-pressed={shownMetric === m} onClick={() => setMetric(m)}>
+                {label(m)}
               </button>
             ))}
           </div>
         )}
       </header>
       {open && (
-        <Chart entries={entries} index={index} unit={unit} metric={hasFat ? metric : "weight"} onSelect={onSelect} />
+        <Chart entries={entries} index={index} unit={unit} metric={shownMetric} onSelect={onSelect} />
       )}
     </section>
   );
@@ -61,19 +74,13 @@ function Chart({ entries, index, unit, metric, onSelect }: Props & { metric: Met
     return () => observer.disconnect();
   }, []);
 
-  const valueOf = (e: Entry) =>
-    metric === "weight"
-      ? e.weight_kg != null
-        ? kgToUnit(e.weight_kg, unit)
-        : null
-      : e.body_fat_pct;
-  const suffix = metric === "weight" ? ` ${unit}` : "%";
+  const suffix = metric === "weight" ? ` ${unit}` : metric === "fat" ? "%" : ` ${lengthUnit(unit)}`;
 
   const geometry = useMemo(() => {
     const times = entries.map((e) => parseDay(e.taken_on).getTime());
     const t0 = Math.min(...times);
     const t1 = Math.max(...times);
-    const values = entries.map(valueOf);
+    const values = entries.map((e) => valueOf(e, metric, unit));
     const present = values.filter((v): v is number => v != null);
     if (present.length < 1) return null;
     const lo = Math.min(...present);
@@ -89,8 +96,14 @@ function Chart({ entries, index, unit, metric, onSelect }: Props & { metric: Met
       .map((_, i) => ({ i, v: values[i], x: x(times[i]) }))
       .filter((p): p is { i: number; v: number; x: number } => p.v != null)
       .map((p) => ({ ...p, y: y(p.v) }));
-    return { points, ticks, y, xOf: (i: number) => x(times[i]) };
-    // valueOf only depends on metric and unit, listed here.
+    // Phase bands: from the entry that starts a phase to the next start (or the end).
+    const starts = entries.map((e, i) => (e.phase ? i : -1)).filter((i) => i >= 0);
+    const bands = starts.map((start, k) => ({
+      phase: entries[start].phase as Phase,
+      x0: x(times[start]),
+      x1: k + 1 < starts.length ? x(times[starts[k + 1]]) : PAD.left + innerW,
+    }));
+    return { points, ticks, y, bands, xOf: (i: number) => x(times[i]) };
   }, [entries, width, metric, unit]);
 
   if (!geometry || geometry.points.length < 2) {
@@ -100,7 +113,7 @@ function Chart({ entries, index, unit, metric, onSelect }: Props & { metric: Met
       </div>
     );
   }
-  const { points, ticks, y, xOf } = geometry;
+  const { points, ticks, y, bands, xOf } = geometry;
   const path = points.map((p, k) => `${k ? "L" : "M"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join("");
   const active = hover ?? index;
   const shown = points.find((p) => p.i === active);
@@ -119,11 +132,23 @@ function Chart({ entries, index, unit, metric, onSelect }: Props & { metric: Met
         width={width}
         height={HEIGHT}
         role="img"
-        aria-label={`${strings.trends[metric]}: ${points.length} ${strings.trends.points}`}
+        aria-label={`${label(metric)}: ${points.length} ${strings.trends.points}`}
         onPointerMove={(e) => setHover(nearest(e.clientX, e.currentTarget.getBoundingClientRect()))}
         onPointerLeave={() => setHover(null)}
         onClick={(e) => onSelect(nearest(e.clientX, e.currentTarget.getBoundingClientRect()))}
       >
+        {bands.map((band) => (
+          <rect
+            key={`${band.phase}-${band.x0}`}
+            x={band.x0}
+            y={PAD.top}
+            width={Math.max(0, band.x1 - band.x0)}
+            height={HEIGHT - PAD.top - PAD.bottom}
+            className={`${styles.band} ${styles[`band_${band.phase}`]}`}
+          >
+            <title>{strings.phase[band.phase]}</title>
+          </rect>
+        ))}
         {ticks.map((t) => (
           <g key={t}>
             <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} className={styles.grid} />
@@ -161,7 +186,7 @@ function Chart({ entries, index, unit, metric, onSelect }: Props & { metric: Met
         </div>
       )}
       <table className="visually-hidden">
-        <caption>{strings.trends[metric]}</caption>
+        <caption>{label(metric)}</caption>
         <tbody>
           {points.map((p) => (
             <tr key={p.i}>

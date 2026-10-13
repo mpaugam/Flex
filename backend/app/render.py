@@ -202,3 +202,42 @@ def sheet(panels: list[tuple[Image.Image, list[str]]], columns: int) -> Image.Im
         out.paste(image, (x, y))
         _draw_caption(draw, x, y + height, size, lines)
     return out
+
+
+def recap(
+    top: Image.Image,
+    title: str,
+    stats: list[str],
+    series: list[tuple[float, float]],
+) -> Image.Image:
+    """A sheet (top) with a band under it: the title and stats on the left, a small line
+    chart of series (x, y, both 0-1, y up) on the right, the wordmark at the bottom right."""
+    size = max(18, top.width // 60)
+    margin = max(24, top.height // 30)
+    band = int(size * (2.6 + 1.5 * len(stats))) + margin
+    out = Image.new("RGB", (top.width, top.height + band), (255, 255, 255))
+    out.paste(top, (0, 0))
+    draw = ImageDraw.Draw(out)
+    y0 = top.height
+    draw.text((margin, y0), title, fill=(17, 20, 24), font=font(int(size * 1.6)))
+    y = y0 + size * 2.4
+    for line in stats:
+        draw.text((margin, y), line, fill=(75, 85, 99), font=font(size))
+        y += size * 1.5
+
+    if len(series) >= 2:
+        left, right = top.width // 2, top.width - margin
+        chart_top, chart_bottom = y0 + size * 0.6, top.height + band - margin - size * 2.2
+        draw.line([(left, chart_bottom), (right, chart_bottom)], fill=(230, 232, 236), width=2)
+        points = [
+            (left + x * (right - left), chart_bottom - y_ * (chart_bottom - chart_top))
+            for x, y_ in series
+        ]
+        draw.line(points, fill=(47, 91, 234), width=max(3, size // 6), joint="curve")
+        r = max(4, size // 4)
+        for px, py in (points[0], points[-1]):
+            draw.ellipse((px - r, py - r, px + r, py + r), fill=(47, 91, 234))
+
+    mark = _wordmark(round(size * 1.4))
+    out.paste(mark, (top.width - margin - mark.width, out.height - margin - mark.height), mark)
+    return out

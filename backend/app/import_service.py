@@ -160,11 +160,26 @@ def process_batch_task(batch: str, user_id: int) -> None:
     path.unlink(missing_ok=True)
 
 
+DATE_IN_NAME = re.compile(r"(?<!\d)((?:19|20)\d{2})[-_.]?(\d{2})[-_.]?(\d{2})(?!\d)")
+
+
+def date_from_name(name: str) -> datetime | None:
+    """Capture date written in a file or folder name, for photos without EXIF (exports
+    from other apps, messaging apps): PXL_20231015_140035811.jpg, IMG-20240211-WA0003.jpg,
+    2024-02-11/front.jpg. Noon, so the day survives any time zone."""
+    for match in DATE_IN_NAME.finditer(name):
+        try:
+            return datetime(int(match[1]), int(match[2]), int(match[3]), 12)
+        except ValueError:
+            continue
+    return None
+
+
 def _process_item(db: Session, item: ImportItem, data: bytes) -> None:
     processed = process_upload(data)
     item.file_id = storage.save_variants(item.user_id, processed.variants)
     item.width, item.height = processed.width, processed.height
-    item.exif_taken_at = processed.taken_at
+    item.exif_taken_at = processed.taken_at or date_from_name(item.original_name)
     detector = alignment_service.get_detector()
     result = None
     if detector is not None:

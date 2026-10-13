@@ -45,13 +45,30 @@ export interface Photo {
   urls: PhotoUrls;
 }
 
+export const MEASUREMENTS = ["waist_cm", "chest_cm", "arm_cm", "thigh_cm"] as const;
+export type Measurement = (typeof MEASUREMENTS)[number];
+export const PHASES = ["bulk", "cut", "maintain", "recovery"] as const;
+export type Phase = (typeof PHASES)[number];
+
 export interface Entry {
   id: number;
   taken_on: string; // YYYY-MM-DD
   weight_kg: number | null;
   body_fat_pct: number | null;
   note: string | null;
+  // Tape measurements, always in centimetres.
+  waist_cm: number | null;
+  chest_cm: number | null;
+  arm_cm: number | null;
+  thigh_cm: number | null;
+  /** A phase that starts with this entry and runs until the next one that sets one. */
+  phase: Phase | null;
   photos: Photo[];
+}
+
+export interface FramingHint {
+  code: string;
+  value: number | null;
 }
 
 export interface Adjust {
@@ -76,6 +93,8 @@ export interface TimelineItem {
   mirrored: boolean;
   is_reference: boolean;
   adjust: Adjust | null;
+  /** How this photo was shot compared with the reference (empty for the reference). */
+  framing: FramingHint[];
   urls: PhotoUrls;
 }
 
@@ -179,6 +198,8 @@ export interface ReminderStatus {
   due: boolean;
   last_entry_on: string | null;
   next_due_on: string | null;
+  /** Hour the sessions are usually shot at (same light), when there is a habit. */
+  usual_hour: number | null;
 }
 
 export interface AdminUser {

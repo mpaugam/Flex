@@ -19,6 +19,10 @@
   --header-h: 56px;
   --guide: rgb(47 91 234 / 0.55);
   --chart: #2f5bea;
+  --phase-bulk: #c2410c;
+  --phase-cut: #2f5bea;
+  --phase-maintain: #0f766e;
+  --phase-recovery: #7c3aed;
 
   --radius-card: 14px;
   --radius-control: 10px;
@@ -47,6 +51,10 @@
   --guide: rgb(109 141 255 / 0.6);
   /* Chart marks: validated against the dark surface (lightness band). */
   --chart: #6587fb;
+  --phase-bulk: #fb923c;
+  --phase-cut: #6d8dff;
+  --phase-maintain: #2dd4bf;
+  --phase-recovery: #a78bfa;
 
   color-scheme: dark;
 }
@@ -69,6 +77,10 @@
     --chip-bg: rgb(18 21 25 / 0.82);
     --guide: rgb(109 141 255 / 0.6);
     --chart: #6587fb;
+    --phase-bulk: #fb923c;
+    --phase-cut: #6d8dff;
+    --phase-maintain: #2dd4bf;
+    --phase-recovery: #a78bfa;
 
     color-scheme: dark;
   }

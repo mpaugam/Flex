@@ -2,12 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
-import { formatDay, formatDelta, formatWeight, kgToUnit } from "../format";
+import { formatDay } from "../format";
 import { navigate, useSearch } from "../router";
 import { strings } from "../strings";
 import type { Entry, Slot, Timeline } from "../types";
 import { SLOTS } from "../types";
 import AdjustDialog from "./AdjustDialog";
+import Hero from "./Hero";
 import Scrubber from "./Scrubber";
 import EyeIcon from "./EyeIcon";
 import Stage from "./Stage";
@@ -36,6 +37,7 @@ export default function Viewer() {
   const [index, setIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [showGuides, setShowGuides] = useState(false);
+  const [ghost, setGhost] = useState(false);
   const [adjusting, setAdjusting] = useState<{ photoId: number; title: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -201,7 +203,15 @@ export default function Viewer() {
     <div className={styles.viewer}>
       <section className={styles.main} onWheel={onWheel}>
         <div className={styles.heroRow}>
-          <Hero entries={entries} index={index} onChanged={load} />
+          <Hero
+            entries={entries}
+            index={index}
+            onChanged={load}
+            framing={columns.map((c) => ({
+              title: c.title,
+              hints: timelines[c.key]?.items.find((i) => i.entry_id === entry?.id)?.framing ?? [],
+            }))}
+          />
           <div className={styles.tools}>
             {comparePick && (
               <span className={`chip ${styles.pick}`}>
@@ -229,6 +239,14 @@ export default function Viewer() {
             </button>
             <button
               className="btn btn-ghost"
+              aria-pressed={ghost}
+              title={strings.viewer.ghostHint}
+              onClick={() => setGhost((v) => !v)}
+            >
+              {strings.viewer.ghost}
+            </button>
+            <button
+              className="btn btn-ghost"
               aria-pressed={showGuides}
               onClick={() => setShowGuides((v) => !v)}
             >
@@ -251,6 +269,7 @@ export default function Viewer() {
               width={stageHeight * aspects[i]}
               height={stageHeight}
               showGuides={showGuides}
+              ghost={ghost}
               onHide={column.slot === "bonus" ? toggleBonus : undefined}
               onAdjust={(photoId) => setAdjusting({ photoId, title: column.title })}
               onUpload={async (file) => {
@@ -288,7 +307,12 @@ export default function Viewer() {
           onSelect={select}
         />
       </section>
-      <Scrubber days={entries.map((e) => e.taken_on)} index={index} onChange={select} />
+      <Scrubber
+        days={entries.map((e) => e.taken_on)}
+        phases={entries.map((e) => e.phase)}
+        index={index}
+        onChange={select}
+      />
       {adjusting && (
         <AdjustDialog
           photoId={adjusting.photoId}
@@ -306,185 +330,4 @@ export default function Viewer() {
   );
 }
 
-type DeltaBase = "first" | "previous";
-const DELTA_KEY = "flex.deltaBase";
-
-function readDeltaBase(): DeltaBase {
-  try {
-    return localStorage.getItem(DELTA_KEY) === "previous" ? "previous" : "first";
-  } catch {
-    return "first";
-  }
-}
-
-/** The value to compare with: the first entry that has one, or the closest earlier one. */
-function baseValue(
-  entries: Entry[],
-  index: number,
-  base: DeltaBase,
-  pick: (e: Entry) => number | null | undefined,
-): number | null {
-  const earlier = entries.slice(0, index);
-  const found = base === "first" ? earlier.find((e) => pick(e) != null) : earlier.reverse().find((e) => pick(e) != null);
-  return found ? (pick(found) ?? null) : null;
-}
-
-function Hero({
-  entries,
-  index,
-  onChanged,
-}: {
-  entries: Entry[];
-  index: number;
-  onChanged: () => void;
-}) {
-  const { user } = useAuth();
-  const unit = user?.weight_unit ?? "kg";
-  const entry = entries[index];
-  const [editing, setEditing] = useState(false);
-  const [deltaBase, setDeltaBase] = useState<DeltaBase>(readDeltaBase);
-  const baseWeight = baseValue(entries, index, deltaBase, (e) => e.weight_kg);
-  const baseFat = baseValue(entries, index, deltaBase, (e) => e.body_fat_pct);
-
-  function chooseBase(base: DeltaBase) {
-    setDeltaBase(base);
-    try {
-      localStorage.setItem(DELTA_KEY, base);
-    } catch {
-      // Private mode: the choice lasts for this page only.
-    }
-  }
-
-  useEffect(() => setEditing(false), [entry.id]);
-
-  const metrics: string[] = [];
-  if (entry.weight_kg != null) metrics.push(formatWeight(entry.weight_kg, unit));
-  if (entry.body_fat_pct != null) metrics.push(`${entry.body_fat_pct.toFixed(1)}% body fat`);
-  const deltas: string[] = [];
-  if (entry.weight_kg != null && baseWeight != null) {
-    deltas.push(formatDelta(kgToUnit(entry.weight_kg - baseWeight, unit), unit));
-  }
-  if (entry.body_fat_pct != null && baseFat != null) {
-    deltas.push(formatDelta(entry.body_fat_pct - baseFat, "%"));
-  }
-
-  return (
-    <div className={styles.hero}>
-      <h1 className={`${styles.date} tabular`}>{formatDay(entry.taken_on)}</h1>
-      {editing ? (
-        <MetricsForm
-          entry={entry}
-          unit={unit}
-          onCancel={() => setEditing(false)}
-          onSaved={() => {
-            setEditing(false);
-            onChanged();
-          }}
-        />
-      ) : (
-        <p className={`${styles.metrics} tabular`}>
-          {metrics.join(" · ")}
-          <button
-            className={`${styles.inlineLink} ${metrics.length ? styles.spaced : ""}`}
-            onClick={() => setEditing(true)}
-          >
-            {metrics.length ? strings.viewer.editWeight : strings.viewer.addWeight}
-          </button>
-        </p>
-      )}
-      {!editing && deltas.length > 0 && (
-        <p className={`${styles.deltas} tabular`}>
-          {deltas.join(" · ")} {strings.viewer.since}
-          <span className={styles.deltaBase} role="group" aria-label={strings.viewer.sinceToggle}>
-            {(["first", "previous"] as const).map((base) => (
-              <button
-                key={base}
-                aria-pressed={deltaBase === base}
-                className={deltaBase === base ? styles.deltaBaseActive : ""}
-                onClick={() => chooseBase(base)}
-              >
-                {base === "first" ? strings.viewer.sinceFirst : strings.viewer.sincePrevious}
-              </button>
-            ))}
-          </span>
-        </p>
-      )}
-    </div>
-  );
-}
-
-/** Weight and body fat of one session, for entries added without them (a ZIP import). */
-function MetricsForm({
-  entry,
-  unit,
-  onCancel,
-  onSaved,
-}: {
-  entry: Entry;
-  unit: "kg" | "lb";
-  onCancel: () => void;
-  onSaved: () => void;
-}) {
-  const [weight, setWeight] = useState(
-    entry.weight_kg != null ? kgToUnit(entry.weight_kg, unit).toFixed(1) : "",
-  );
-  const [fat, setFat] = useState(entry.body_fat_pct != null ? String(entry.body_fat_pct) : "");
-  const [error, setError] = useState<string | null>(null);
-
-  async function save(event: React.FormEvent) {
-    event.preventDefault();
-    try {
-      await api.updateEntry(entry.id, {
-        weight: weight ? Number(weight) : null,
-        unit,
-        body_fat_pct: fat ? Number(fat) : null,
-      });
-      onSaved();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : strings.errors.generic);
-    }
-  }
-
-  return (
-    <form className={styles.metricsForm} onSubmit={save}>
-      <span className="input-group">
-        <input
-          className="input tabular"
-          type="number"
-          inputMode="decimal"
-          step="0.1"
-          min="1"
-          autoFocus
-          placeholder={strings.add.weight}
-          aria-label={strings.add.weight}
-          value={weight}
-          onChange={(e) => setWeight(e.target.value)}
-        />
-        <span className="input-suffix">{unit}</span>
-      </span>
-      <span className="input-group">
-        <input
-          className="input tabular"
-          type="number"
-          inputMode="decimal"
-          step="0.1"
-          min="1"
-          max="75"
-          placeholder={strings.add.bodyFat}
-          aria-label={strings.add.bodyFat}
-          value={fat}
-          onChange={(e) => setFat(e.target.value)}
-        />
-        <span className="input-suffix">%</span>
-      </span>
-      <button className="btn btn-primary" type="submit">
-        {strings.add.saveShort}
-      </button>
-      <button className="btn btn-ghost" type="button" onClick={onCancel}>
-        {strings.add.cancel}
-      </button>
-      {error && <span className="error">{error}</span>}
-    </form>
-  );
-}
 

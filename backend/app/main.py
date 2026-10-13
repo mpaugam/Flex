@@ -31,7 +31,11 @@ async def lifespan(_app: FastAPI):
         refresh_if_rules_changed()
     except Exception:
         logging.getLogger(__name__).exception("Refitting after a rules change failed")
+    from app import backup
+
+    backup.start()
     yield
+    backup.stop()
 
 
 def create_app() -> FastAPI:

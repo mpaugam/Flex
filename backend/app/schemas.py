@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -112,12 +113,21 @@ class PhotoOut(BaseModel):
     urls: PhotoUrls
 
 
+MEASUREMENTS = ("waist_cm", "chest_cm", "arm_cm", "thigh_cm")
+Phase = Literal["bulk", "cut", "maintain", "recovery"]
+
+
 class EntryOut(BaseModel):
     id: int
     taken_on: date
     weight_kg: float | None
     body_fat_pct: float | None
     note: str | None
+    waist_cm: float | None = None
+    chest_cm: float | None = None
+    arm_cm: float | None = None
+    thigh_cm: float | None = None
+    phase: Phase | None = None
     photos: list[PhotoOut]
 
 
@@ -127,6 +137,12 @@ class EntryUpdate(BaseModel):
     unit: WeightUnit | None = None
     body_fat_pct: float | None = Field(default=None, ge=1, le=75)
     note: str | None = Field(default=None, max_length=NOTE_MAX)
+    # Centimetres (the app converts from inches). null clears.
+    waist_cm: float | None = Field(default=None, gt=10, lt=400)
+    chest_cm: float | None = Field(default=None, gt=10, lt=400)
+    arm_cm: float | None = Field(default=None, gt=5, lt=200)
+    thigh_cm: float | None = Field(default=None, gt=5, lt=300)
+    phase: Phase | None = None
 
 
 class ExifOut(BaseModel):
@@ -146,6 +162,11 @@ class AdjustIn(BaseModel):
     rot: float = Field(0.0, ge=-45, le=45)
 
 
+class FramingHint(BaseModel):
+    code: str
+    value: float | None = None
+
+
 class TimelineItem(BaseModel):
     entry_id: int
     photo_id: int
@@ -162,6 +183,8 @@ class TimelineItem(BaseModel):
     mirrored: bool
     is_reference: bool
     adjust: AdjustIn | None
+    # How this photo was shot compared with the reference (empty for the reference).
+    framing: list[FramingHint] = []
     urls: PhotoUrls
 
 

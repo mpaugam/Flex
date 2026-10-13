@@ -3,6 +3,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, s
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.alignment.framing import framing_hints
 from app.alignment.geometry import svg_matrix
 from app.alignment.transforms import is_identity_adjustment
 from app.alignment_service import (
@@ -23,6 +24,7 @@ from app.photo_service import get_owned_photo, photo_out
 from app.pose.base import HALPE26
 from app.schemas import (
     AdjustIn,
+    FramingHint,
     LandmarksIn,
     PhotoAlignment,
     PhotoReference,
@@ -104,6 +106,7 @@ def timeline(
                 mirrored=photo.flip,
                 is_reference=photo is reference,
                 adjust=adjust,
+                framing=_framing(photo, reference),
                 urls=photo_out(photo).urls,
             )
         )
@@ -118,6 +121,21 @@ def timeline(
         frame=list(display_frame(reference)),
         items=items,
     )
+
+
+def _framing(photo: Photo, reference: Photo | None) -> list[FramingHint]:
+    if reference is None or photo is reference:
+        return []
+    hints = framing_hints(
+        photo.landmarks,
+        photo.width / photo.height,
+        photo.align_matrix,
+        reference.landmarks,
+        reference.width / reference.height,
+        photo.align_stretch,
+        mirrored=photo.flip,
+    )
+    return [FramingHint(code=h.code, value=h.value) for h in hints]
 
 
 def _adjust_of(photo: Photo, reference: Photo | None) -> AdjustIn | None:
