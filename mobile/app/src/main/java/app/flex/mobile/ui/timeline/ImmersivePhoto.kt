@@ -137,6 +137,8 @@ fun ImmersivePhoto(
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(start = 16.dp, end = 16.dp, top = 48.dp, bottom = 12.dp),
         ) {
+            // An overlay like the rest: the photo never moves for it.
+            FramingChip(item.framing, item.photo_id, Modifier.padding(bottom = 12.dp))
             if (timeline.items.size > 1) {
                 TimeControl(
                     index = index,

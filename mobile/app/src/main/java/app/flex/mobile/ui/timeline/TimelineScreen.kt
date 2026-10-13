@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -24,7 +23,6 @@ import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Compare
 import androidx.compose.material.icons.outlined.IosShare
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -65,7 +63,6 @@ import app.flex.mobile.ui.common.GlassIconButton
 import app.flex.mobile.ui.common.SlotSwitcher
 import app.flex.mobile.ui.common.TNUM
 import app.flex.mobile.ui.theme.AccentDark
-import app.flex.mobile.ui.theme.Warn
 import java.time.temporal.ChronoUnit
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -203,7 +200,7 @@ fun TimelineScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    if (item != null && t != null) {
+                    if (item != null) {
                         Text(
                             dayLine(t, index),
                             style = MaterialTheme.typography.labelLarge,
@@ -287,12 +284,8 @@ fun TimelineScreen(
                             onClick = { immersive = true },
                             modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
                         )
-                    }
-                    if (item.framing.isNotEmpty()) {
-                        FramingNote(
-                            item.framing.joinToString(", ") { framingText(it.code, it.value) },
-                            Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
-                        )
+                        // Over the photo, never under it: the frame keeps its size either way.
+                        FramingChip(item.framing, item.photo_id, Modifier.align(Alignment.BottomStart).padding(10.dp))
                     }
                     if (t.items.size > 1) {
                         TimeControl(
@@ -324,16 +317,6 @@ private fun dayLine(t: Timeline, index: Int): String {
     val day = LocalDate.parse(t.items[index].taken_on)
     val since = ChronoUnit.DAYS.between(LocalDate.parse(t.items.first().taken_on), day)
     return day.format(WEEKDAY) + if (since > 0) " · day $since" else " · first session"
-}
-
-/** The framing hints of the photo, as a quiet warning line. */
-@Composable
-private fun FramingNote(text: String, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = Warn, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(6.dp))
-        Text("Framing: $text", color = Warn, style = MaterialTheme.typography.bodySmall)
-    }
 }
 
 private val SHORT_DAY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)

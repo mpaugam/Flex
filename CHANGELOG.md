@@ -6,6 +6,12 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-10-14
+
+### Changed
+- Android: a framing warning no longer changes the photo's size. It is a small warning chip on the photo (bottom left, also in full screen); a tap shows the sentence, which folds back by itself.
+- Android releases are signed with the project's release key. Coming from a debug build, uninstall the app once (your data stays on the server).
+
 ## [0.9.2] - 2026-10-13
 
 ### Added
@@ -156,7 +162,8 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 The first versions: accounts and single sign-on, uploads, pose detection and skeleton alignment, the alignment lab, viewer and timeline, adjust dialog and review queue, compare, exports (before/after, timelapse, face blur), share links, ZIP import with manual sorting, reminders, and deployment scripts.
 
-[Unreleased]: https://github.com/mpaugam/Flex/compare/v0.9.2...HEAD
+[Unreleased]: https://github.com/mpaugam/Flex/compare/v0.9.3...HEAD
+[0.9.3]: https://github.com/mpaugam/Flex/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/mpaugam/Flex/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/mpaugam/Flex/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/mpaugam/Flex/compare/v0.8.6...v0.9.0
