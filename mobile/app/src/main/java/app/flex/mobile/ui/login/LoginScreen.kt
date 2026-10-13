@@ -43,7 +43,7 @@ fun LoginScreen(container: AppContainer, onSignedIn: () -> Unit) {
     ) {
         Text("Flex", style = MaterialTheme.typography.headlineLarge)
         Text(
-            "Your server, through Tailscale: http://100.x.y.z:port or https://host.tailnet.ts.net",
+            "Your server: its home address (reached through Tailscale when away), e.g. http://192.168.1.10:8080, or https://host.tailnet.ts.net",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
