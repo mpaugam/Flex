@@ -6,6 +6,14 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 ## [Unreleased]
 
+## [0.9.5] - 2026-10-14
+
+### Added
+- Android: **Colours** in the timeline toolbar (and in full screen): even colours in the viewer, like the web app's toggle, remembered on the phone. Compare follows it.
+
+### Changed
+- Delete a session from a bin under the pencil (web and Android: one pill split in two), instead of from inside the edit form.
+
 ## [0.9.4] - 2026-10-14
 
 ### Added
@@ -170,7 +178,8 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 The first versions: accounts and single sign-on, uploads, pose detection and skeleton alignment, the alignment lab, viewer and timeline, adjust dialog and review queue, compare, exports (before/after, timelapse, face blur), share links, ZIP import with manual sorting, reminders, and deployment scripts.
 
-[Unreleased]: https://github.com/mpaugam/Flex/compare/v0.9.4...HEAD
+[Unreleased]: https://github.com/mpaugam/Flex/compare/v0.9.5...HEAD
+[0.9.5]: https://github.com/mpaugam/Flex/compare/v0.9.4...v0.9.5
 [0.9.4]: https://github.com/mpaugam/Flex/compare/v0.9.3...v0.9.4
 [0.9.3]: https://github.com/mpaugam/Flex/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/mpaugam/Flex/compare/v0.9.1...v0.9.2

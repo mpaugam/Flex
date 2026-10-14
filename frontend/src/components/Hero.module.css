@@ -195,26 +195,59 @@
   color: var(--text-faint);
 }
 
-/* The pencil at the end of the row (Android: the edit tile). */
-.editTile {
+/* At the end of the row, one pill split in two: the pencil on top, the bin under it. The
+   2px gap shows the card between the halves; outer corners round, inner corners tight. */
+.tileActions {
   flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 56px;
+}
+
+.editTile,
+.deleteTile {
+  flex: 1;
   display: grid;
   place-items: center;
-  width: 56px;
+  min-height: 40px;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-tile);
+  border-radius: 4px;
   background: var(--card);
   color: var(--accent);
   cursor: pointer;
-  transition: background-color var(--motion-fast);
+  transition:
+    background-color var(--motion-fast),
+    color var(--motion-fast);
+}
+
+.tileActions > :first-child {
+  border-top-left-radius: var(--radius-tile);
+  border-top-right-radius: var(--radius-tile);
+}
+
+.tileActions > :last-child {
+  border-bottom-left-radius: var(--radius-tile);
+  border-bottom-right-radius: var(--radius-tile);
 }
 
 .editTile:hover {
   background: var(--container-high);
 }
 
-.editTile:focus-visible {
+/* Quieter than edit until pointed at, then the danger colours. */
+.deleteTile {
+  color: var(--text-muted);
+}
+
+.deleteTile:hover {
+  background: var(--danger-container);
+  color: var(--danger);
+}
+
+.editTile:focus-visible,
+.deleteTile:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
@@ -349,12 +382,6 @@
 
 .metricActions :global(.error) {
   margin-right: auto;
-}
-
-/* Delete sits apart from Cancel and Save, on the left, in the danger colour. */
-.deleteSession {
-  margin-right: auto;
-  color: var(--danger);
 }
 
 .confirm {

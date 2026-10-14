@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
@@ -75,15 +76,23 @@ private fun metricsOf(entry: Entry, entries: List<Entry>, imperial: Boolean): Li
  * tile edits them all.
  */
 @Composable
-fun MetricTiles(entry: Entry, entries: List<Entry>, imperial: Boolean, onEdit: () -> Unit, modifier: Modifier = Modifier) {
+fun MetricTiles(
+    entry: Entry,
+    entries: List<Entry>,
+    imperial: Boolean,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val metrics = metricsOf(entry, entries, imperial)
     val colors = MaterialTheme.colorScheme
     if (metrics.isEmpty()) {
+        Row(modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Surface(
             onClick = onEdit,
             shape = RoundedCornerShape(20.dp),
             color = colors.surfaceContainerLow,
-            modifier = modifier.fillMaxWidth().height(64.dp),
+            modifier = Modifier.weight(1f).fillMaxHeight(),
         ) {
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -103,6 +112,18 @@ fun MetricTiles(entry: Entry, entries: List<Entry>, imperial: Boolean, onEdit: (
                 }
             }
         }
+        Surface(
+            onClick = onDelete,
+            shape = RoundedCornerShape(20.dp),
+            color = colors.surfaceContainerLow,
+            contentColor = colors.onSurfaceVariant,
+            modifier = Modifier.width(52.dp).fillMaxHeight(),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Delete, contentDescription = "Delete session", modifier = Modifier.size(20.dp))
+            }
+        }
+        }
         return
     }
     // Up to three share the width; more scroll sideways.
@@ -117,15 +138,36 @@ fun MetricTiles(entry: Entry, entries: List<Entry>, imperial: Boolean, onEdit: (
         metrics.forEach { m ->
             MetricTile(m, if (scroll) Modifier.widthIn(min = 104.dp).fillMaxHeight() else Modifier.weight(1f).fillMaxHeight())
         }
+        EditDeletePill(onEdit, onDelete, Modifier.width(52.dp).fillMaxHeight())
+    }
+}
+
+/** One pill split in two: edit on top, delete under it. The 2dp gap shows the background
+ * between the halves; outer corners round, inner corners tight (a split button, stood up). */
+@Composable
+private fun EditDeletePill(onEdit: () -> Unit, onDelete: () -> Unit, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Surface(
             onClick = onEdit,
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
             color = colors.surfaceContainerLow,
             contentColor = colors.primary,
-            modifier = Modifier.width(52.dp).fillMaxHeight(),
+            modifier = Modifier.fillMaxWidth().weight(1f),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(Icons.Outlined.Edit, contentDescription = "Edit weight and measurements", modifier = Modifier.size(20.dp))
+            }
+        }
+        Surface(
+            onClick = onDelete,
+            shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 20.dp, bottomEnd = 20.dp),
+            color = colors.surfaceContainerLow,
+            contentColor = colors.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().weight(1f),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Delete, contentDescription = "Delete session", modifier = Modifier.size(20.dp))
             }
         }
     }

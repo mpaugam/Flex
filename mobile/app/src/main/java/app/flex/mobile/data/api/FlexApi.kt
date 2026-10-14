@@ -149,6 +149,8 @@ data class TimelineItem(
     val is_reference: Boolean,
     val framing: List<FramingHint> = emptyList(),
     val urls: PhotoUrls,
+    /** Even colours: per-channel gains (r, g, b) towards the common background colour. */
+    val colour_gain: List<Double>? = null,
 )
 
 data class Timeline(

@@ -193,12 +193,12 @@ Photos first: on a 16:9 desktop screen, the date, the four photos and the detail
   - Under each panel, one grey line: the framing hint ("Framing matches the reference", or what differed), the full text on hover.
   - The mouse wheel over the photos moves through the dates.
 - **Details card, under the photos:**
-  - Left: weight and body fat as the main values, each with its change; tape measurements on a quieter, italic line; the "change since first entry / previous" switch; Edit.
+  - Left: weight and body fat as the main values, each with its change; tape measurements on a quieter, italic line; the "change since first entry / previous" switch; at the end of the tiles, one pill split in two: Edit (pencil) on top, Delete session (bin) under it.
   - Right: the trend chart, always visible, with a switch between the measures that have data, phase bands, and the current session highlighted. Clicking a point jumps to that session.
   - Edit opens the form in the card, full width:
     - weight, body fat and **Active phase** (the phase running at this session: keeping it changes nothing, another value starts a phase here);
-    - then the tape measurements, on a second row;
-    - **Delete session**, on the left of Cancel and Save, in the danger colour: a confirmation names the date, then the session, its photos and measurements go for good (`DELETE /api/entries/{id}`) and the viewer shows the newest session left. The Android app has the same button in its measurements dialog.
+    - then the tape measurements, on a second row.
+  - **Delete session** (the bin): a confirmation names the date, then the session, its photos and measurements go for good (`DELETE /api/entries/{id}`) and the viewer shows the newest session left. The Android app has the same split pill.
 - **Right side:** the timeline scrubber, like Google Photos.
   - One accent-coloured marker per session, placed proportionally to time, with phase bands beside the rail and month and year labels.
   - A draggable thumb that snaps to the nearest session; click a tick to jump; keyboard up and down also work.

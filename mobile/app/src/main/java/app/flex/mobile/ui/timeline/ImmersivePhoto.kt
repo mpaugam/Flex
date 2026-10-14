@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloseFullscreen
+import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -58,6 +59,8 @@ fun ImmersivePhoto(
     ghostBitmap: Bitmap?,
     ghost: Boolean,
     onGhost: () -> Unit,
+    evenColours: Boolean,
+    onEvenColours: () -> Unit,
     zoom: PhotoZoom,
     onZoom: (PhotoZoom) -> Unit,
     onStep: (Int) -> Boolean,
@@ -89,6 +92,8 @@ fun ImmersivePhoto(
                 frame = frame,
                 ghost = ghostBitmap,
                 ghostMatrix = previous?.matrix,
+                gain = item.colour_gain.takeIf { evenColours },
+                ghostGain = previous?.colour_gain.takeIf { evenColours },
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -153,6 +158,7 @@ fun ImmersivePhoto(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (slots.size > 1) OverlaySlotSwitcher(slots, slotIndex, onSlot)
                 Spacer(Modifier.weight(1f))
+                GlassIconButton(Icons.Outlined.Contrast, "Even colours", onClick = onEvenColours, selected = evenColours)
                 if (timeline.items.size > 1) {
                     GlassIconButton(Icons.Outlined.Layers, "Overlay the previous session", onClick = onGhost, selected = ghost)
                 }

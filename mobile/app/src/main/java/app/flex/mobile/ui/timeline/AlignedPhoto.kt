@@ -1,6 +1,8 @@
 package app.flex.mobile.ui.timeline
 
 import android.graphics.Bitmap
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
@@ -25,19 +27,32 @@ fun AlignedPhoto(
     ghost: Bitmap? = null,
     ghostMatrix: List<Double>? = null,
     ghostAlpha: Float = 0.35f,
+    /** Even colours: the timeline's colour_gain (r, g, b) for the photo and the ghost. */
+    gain: List<Double>? = null,
+    ghostGain: List<Double>? = null,
 ) {
     val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     Canvas(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
         val scale = size.height / frame[3].toFloat()
         drawIntoCanvas { canvas ->
-            fun draw(image: Bitmap, m: List<Double>, alpha: Int) {
+            fun draw(image: Bitmap, m: List<Double>, alpha: Int, g: List<Double>?) {
                 paint.alpha = alpha
+                paint.colorFilter = gainFilter(g)
                 canvas.nativeCanvas.drawBitmap(image, screenMatrix(image, m, frame, scale), paint)
             }
-            bitmap?.let { draw(it, matrix, 255) }
-            if (ghost != null && ghostMatrix != null) draw(ghost, ghostMatrix, (ghostAlpha * 255).toInt())
+            bitmap?.let { draw(it, matrix, 255, gain) }
+            if (ghost != null && ghostMatrix != null) draw(ghost, ghostMatrix, (ghostAlpha * 255).toInt(), ghostGain)
         }
     }
+}
+
+/** Per-channel gains as a colour matrix, like the web viewer's SVG feColorMatrix: display only,
+ * the photo itself is never changed. */
+private fun gainFilter(gain: List<Double>?): ColorMatrixColorFilter? {
+    if (gain == null || gain.size != 3) return null
+    val m = ColorMatrix()
+    m.setScale(gain[0].toFloat(), gain[1].toFloat(), gain[2].toFloat(), 1f)
+    return ColorMatrixColorFilter(m)
 }
 
 fun screenMatrix(image: Bitmap, svg: List<Double>, frame: List<Double>, scale: Float): Matrix {

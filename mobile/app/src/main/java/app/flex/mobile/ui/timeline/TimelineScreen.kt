@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Compare
+import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.OpenInFull
@@ -93,10 +94,16 @@ fun TimelineScreen(
     var timeline by remember { mutableStateOf<Timeline?>(null) }
     var index by remember { mutableIntStateOf(0) }
     var ghost by remember { mutableStateOf(false) }
+    var evenColours by remember { mutableStateOf(container.prefs.evenColours) }
+    val toggleColours = {
+        evenColours = !evenColours
+        container.prefs.evenColours = evenColours
+    }
     var entries by remember { mutableStateOf<List<app.flex.mobile.data.api.Entry>>(emptyList()) }
     var imperial by remember { mutableStateOf(false) }
     var username by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
     // Bumped when a session is deleted: the slots and the timeline have to be fetched again.
     var sessionsChanged by remember { mutableIntStateOf(0) }
@@ -185,6 +192,8 @@ fun TimelineScreen(
             ghostBitmap = ghostBitmap,
             ghost = ghost,
             onGhost = { ghost = !ghost },
+            evenColours = evenColours,
+            onEvenColours = toggleColours,
             zoom = zoom,
             onZoom = setZoom,
             onStep = step,
@@ -234,6 +243,7 @@ fun TimelineScreen(
                     entries,
                     imperial,
                     onEdit = { editing = true },
+                    onDelete = { deleting = true },
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
                 )
                 if (editing) {
@@ -246,8 +256,15 @@ fun TimelineScreen(
                             editing = false
                             reload++
                         },
+                    )
+                }
+                if (deleting) {
+                    DeleteSessionDialog(
+                        container,
+                        entry,
+                        onDismiss = { deleting = false },
                         onDeleted = {
-                            editing = false
+                            deleting = false
                             reload++
                             sessionsChanged++
                         },
@@ -288,6 +305,8 @@ fun TimelineScreen(
                                 frame = frame,
                                 ghost = ghostBitmap,
                                 ghostMatrix = previous?.matrix,
+                                gain = item.colour_gain.takeIf { evenColours },
+                                ghostGain = previous?.colour_gain.takeIf { evenColours },
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
@@ -317,6 +336,8 @@ fun TimelineScreen(
                 canPair = (t?.items?.size ?: 0) > 1,
                 ghost = ghost,
                 onGhost = { ghost = !ghost },
+                evenColours = evenColours,
+                onEvenColours = toggleColours,
                 onCompare = onCompare,
                 onShare = { if (slot != null && item != null) onShare(slot.slot, slot.label, item.photo_id) },
                 onCapture = onCapture,
@@ -424,6 +445,8 @@ private fun ActionBar(
     canPair: Boolean,
     ghost: Boolean,
     onGhost: () -> Unit,
+    evenColours: Boolean,
+    onEvenColours: () -> Unit,
     onCompare: () -> Unit,
     onShare: () -> Unit,
     onCapture: () -> Unit,
@@ -441,6 +464,7 @@ private fun ActionBar(
             ) {
                 Row(Modifier.height(64.dp).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     ToolSegment(Icons.Outlined.Layers, "Overlay", ghost, onGhost, Modifier.weight(1f))
+                    ToolSegment(Icons.Outlined.Contrast, "Colours", evenColours, onEvenColours, Modifier.weight(1f))
                     if (canPair) {
                         ToolSegment(Icons.Outlined.Compare, "Compare", false, onCompare, Modifier.weight(1f))
                         ToolSegment(Icons.Outlined.IosShare, "Share", false, onShare, Modifier.weight(1f))

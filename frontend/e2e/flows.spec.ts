@@ -102,7 +102,6 @@ test("delete a session: cancel keeps it, confirm removes it and shows the newest
   await signIn(page, "bob");
   await expect(page.getByText("Session 3 of 3")).toBeVisible();
   const newest = await page.locator("h1").first().innerText();
-  await page.getByRole("button", { name: "Edit weight and measurements" }).click();
   await page.getByRole("button", { name: "Delete session" }).click();
   const dialog = page.getByRole("dialog", { name: "Delete this session?" });
   await dialog.getByRole("button", { name: "Cancel" }).click();

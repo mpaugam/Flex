@@ -16,7 +16,7 @@ import {
 import { strings } from "../strings";
 import type { Entry, FramingHint, Measurement, Phase } from "../types";
 import { MEASUREMENTS, PHASES } from "../types";
-import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon } from "./Icons";
+import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon, TrashIcon } from "./Icons";
 import Modal from "./Modal";
 import styles from "./Hero.module.css";
 
@@ -131,6 +131,7 @@ export default function Hero({
   const length = lengthUnit(unit);
   const entry = entries[index];
   const [deltaBase, setDeltaBase] = useState<DeltaBase>(readDeltaBase);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   function chooseBase(base: DeltaBase) {
     setDeltaBase(base);
@@ -175,24 +176,43 @@ export default function Hero({
     return raw != null && base != null ? convert(m, raw - base) : null;
   };
 
+  const deleteButton = (
+    <button
+      className={styles.deleteTile}
+      onClick={() => setConfirmDelete(true)}
+      aria-label={strings.viewer.deleteSession}
+      title={strings.viewer.deleteSession}
+    >
+      <TrashIcon size={18} />
+    </button>
+  );
+  const deleteDialog = confirmDelete && (
+    <DeleteSessionDialog entry={entry} onClose={() => setConfirmDelete(false)} onDeleted={onChanged} />
+  );
+
   if (shown.length === 0) {
     return (
       <div className={styles.summary}>
-        <button className={styles.addTile} onClick={() => onEditing(true)}>
-          <span className={styles.addIcon}>
-            <PlusIcon size={18} />
-          </span>
-          <span className={styles.addText}>
-            <strong>{strings.viewer.addWeight}</strong>
-            <span>{strings.viewer.noMetrics}</span>
-          </span>
-        </button>
+        {deleteDialog}
+        <div className={styles.tiles}>
+          <button className={styles.addTile} onClick={() => onEditing(true)}>
+            <span className={styles.addIcon}>
+              <PlusIcon size={18} />
+            </span>
+            <span className={styles.addText}>
+              <strong>{strings.viewer.addWeight}</strong>
+              <span>{strings.viewer.noMetrics}</span>
+            </span>
+          </button>
+          <div className={styles.tileActions}>{deleteButton}</div>
+        </div>
       </div>
     );
   }
 
   return (
     <div className={styles.summary}>
+      {deleteDialog}
       <div className={styles.summaryHead}>
         <span className={styles.headTitle}>{strings.viewer.since}</span>
         <div className="segmented segmented-sm" role="group" aria-label={strings.viewer.sinceToggle}>
@@ -222,14 +242,18 @@ export default function Hero({
             </div>
           );
         })}
-        <button
-          className={styles.editTile}
-          onClick={() => onEditing(true)}
-          aria-label={strings.viewer.editMetrics}
-          title={strings.viewer.editMetrics}
-        >
-          <PencilIcon size={18} />
-        </button>
+        {/* One pill split in two: edit on top, delete under it. */}
+        <div className={styles.tileActions}>
+          <button
+            className={styles.editTile}
+            onClick={() => onEditing(true)}
+            aria-label={strings.viewer.editMetrics}
+            title={strings.viewer.editMetrics}
+          >
+            <PencilIcon size={18} />
+          </button>
+          {deleteButton}
+        </div>
       </div>
       {secondary.length > 0 && (
         <div className={styles.measures}>
@@ -315,21 +339,6 @@ function MetricsForm({
   );
   const [phase, setPhase] = useState<Phase | "">(activePhase ?? "");
   const [error, setError] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-
-  async function remove() {
-    setDeleting(true);
-    try {
-      await api.deleteEntry(entry.id);
-      // The viewer reloads and, the entry gone from the list, falls back to the newest one.
-      onSaved();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : strings.errors.generic);
-      setConfirmDelete(false);
-      setDeleting(false);
-    }
-  }
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -399,9 +408,6 @@ function MetricsForm({
         </div>
       </fieldset>
       <div className={styles.metricActions}>
-        <button className={`btn btn-text ${styles.deleteSession}`} type="button" onClick={() => setConfirmDelete(true)}>
-          {strings.viewer.deleteSession}
-        </button>
         {error && <span className="error">{error}</span>}
         <button className="btn btn-text" type="button" onClick={onCancel}>
           {strings.add.cancel}
@@ -410,25 +416,58 @@ function MetricsForm({
           {strings.add.saveShort}
         </button>
       </div>
-      {confirmDelete && (
-        <Modal title={strings.viewer.deleteSessionTitle} onClose={() => !deleting && setConfirmDelete(false)}>
-          <div className={styles.confirm}>
-            <p>
-              {entry.photos.length > 0
-                ? strings.viewer.deleteSessionHint(formatDay(entry.taken_on), entry.photos.length)
-                : strings.viewer.deleteSessionHintNoPhoto(formatDay(entry.taken_on))}
-            </p>
-            <div className={styles.confirmActions}>
-              <button className="btn btn-text" type="button" onClick={() => setConfirmDelete(false)} disabled={deleting}>
-                {strings.add.cancel}
-              </button>
-              <button className={`btn ${styles.dangerButton}`} type="button" onClick={remove} disabled={deleting} autoFocus>
-                {strings.viewer.deleteSessionButton}
-              </button>
-            </div>
-          </div>
-        </Modal>
-      )}
     </form>
+  );
+}
+
+/** Confirms, then deletes the session with its photos and measurements. */
+function DeleteSessionDialog({
+  entry,
+  onClose,
+  onDeleted,
+}: {
+  entry: Entry;
+  onClose: () => void;
+  onDeleted: () => void;
+}) {
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function remove() {
+    setDeleting(true);
+    try {
+      await api.deleteEntry(entry.id);
+      onClose();
+      // The viewer reloads and, the entry gone from the list, falls back to the newest one.
+      onDeleted();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : strings.errors.generic);
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <Modal title={strings.viewer.deleteSessionTitle} onClose={() => !deleting && onClose()}>
+      <div className={styles.confirm}>
+        <p>
+          {entry.photos.length > 0
+            ? strings.viewer.deleteSessionHint(formatDay(entry.taken_on), entry.photos.length)
+            : strings.viewer.deleteSessionHintNoPhoto(formatDay(entry.taken_on))}
+        </p>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className={styles.confirmActions}>
+          <button className="btn btn-text" type="button" onClick={onClose} disabled={deleting}>
+            {strings.add.cancel}
+          </button>
+          <button className={`btn ${styles.dangerButton}`} type="button" onClick={remove} disabled={deleting} autoFocus>
+            {strings.viewer.deleteSessionButton}
+          </button>
+        </div>
+      </div>
+    </Modal>
   );
 }

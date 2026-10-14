@@ -48,6 +48,8 @@ Cleartext is allowed by the manifest so that home addresses work. The app's chec
 - Each photo is drawn with the alignment matrix and display frame from `/api/timeline`, exactly as on the web.
 - On the photo: a tap on the left third goes to the previous session, on the right third to the next (stories style, with a tick of haptics). Pinch zooms (up to 5x), one finger pans while zoomed, a double tap in the middle zooms in there or back out. The zoom is a view transform over the aligned rendering, kept per slot while moving through time, so one muscle can be followed across the series; the photo never leaves its frame.
 - A slider over the dates, and "Overlay previous session" (ghost).
+- **Colours** (even colours): the timeline's `colour_gain` applied as a colour matrix when drawing, display only; remembered on the phone, also in full screen and in Compare.
+- The weight tiles end with one pill split in two: edit on top, delete the session under it (with a confirmation).
 - The framing hints of the photo as a small warning chip over its bottom left corner (also in full screen), never in the layout, so the photo keeps its size from one session to the next. A tap shows the sentence; it closes after 4 s, on a second tap, or with the next session.
 - The session's metrics as tiles (weight, body fat, each tape measurement it has), each with its change since the previous session that recorded it, and an edit dialog for all of them. Values are in the user's units: kg and cm, or lb and in. Only the fields that changed are sent.
 - Avatar menu: Settings, Sign out.

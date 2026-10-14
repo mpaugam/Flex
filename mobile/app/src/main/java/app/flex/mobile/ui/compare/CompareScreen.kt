@@ -124,7 +124,9 @@ fun CompareScreen(container: AppContainer, onBack: () -> Unit) {
                     detectTapGestures { split = (it.x / widthPx).coerceIn(0f, 1f) }
                 },
         ) {
-            AlignedPhoto(bitmapA, itemA.matrix, frame, Modifier.fillMaxSize())
+            // Even colours follows the viewer's toggle.
+            val even = container.prefs.evenColours
+            AlignedPhoto(bitmapA, itemA.matrix, frame, Modifier.fillMaxSize(), gain = itemA.colour_gain.takeIf { even })
             AlignedPhoto(
                 bitmapB,
                 itemB.matrix,
@@ -132,6 +134,7 @@ fun CompareScreen(container: AppContainer, onBack: () -> Unit) {
                 Modifier.fillMaxSize().drawWithContent {
                     clipRect(left = size.width * split) { this@drawWithContent.drawContent() }
                 },
+                gain = itemB.colour_gain.takeIf { even },
             )
             val density = LocalDensity.current
             val x = with(density) { (widthPx * split).toDp() }
