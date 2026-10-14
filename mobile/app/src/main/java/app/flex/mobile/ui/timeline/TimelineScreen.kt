@@ -98,13 +98,18 @@ fun TimelineScreen(
     var username by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
+    // Bumped when a session is deleted: the slots and the timeline have to be fetched again.
+    var sessionsChanged by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
     // Per slot: a zoom on the abs of the front says nothing about the back.
     val zooms = remember { mutableStateMapOf<String, PhotoZoom>() }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(sessionsChanged) {
         runCatching { container.api.timelineSlots().filter { it.count > 0 } }
-            .onSuccess { slots = it }
+            .onSuccess {
+                slots = it
+                slotIndex = slotIndex.coerceAtMost((it.size - 1).coerceAtLeast(0))
+            }
             .onFailure { error = "Cannot load: ${it.message}" }
     }
     // Health Connect sync on every launch (silent; only fills empty weight and body fat).
@@ -124,8 +129,11 @@ fun TimelineScreen(
         }
     }
     val slot = slots.getOrNull(slotIndex)
-    LaunchedEffect(slot) {
-        if (slot == null) return@LaunchedEffect
+    LaunchedEffect(slot, sessionsChanged) {
+        if (slot == null) {
+            timeline = null
+            return@LaunchedEffect
+        }
         runCatching { container.api.timeline(slot.slot, slot.label) }
             .onSuccess { t ->
                 timeline = t
@@ -237,6 +245,11 @@ fun TimelineScreen(
                         onSaved = {
                             editing = false
                             reload++
+                        },
+                        onDeleted = {
+                            editing = false
+                            reload++
+                            sessionsChanged++
                         },
                     )
                 }

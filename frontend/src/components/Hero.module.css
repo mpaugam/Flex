@@ -351,6 +351,37 @@
   margin-right: auto;
 }
 
+/* Delete sits apart from Cancel and Save, on the left, in the danger colour. */
+.deleteSession {
+  margin-right: auto;
+  color: var(--danger);
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.confirm p {
+  margin: 0;
+}
+
+.confirmActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.dangerButton {
+  background: var(--danger-container);
+  color: var(--danger);
+}
+
+.dangerButton:hover {
+  background: color-mix(in srgb, var(--danger-container) 100%, var(--danger) 10%);
+}
+
 @media (max-width: 960px) {
   .metricsForm {
     grid-template-columns: minmax(0, 1fr);

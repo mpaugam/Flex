@@ -17,6 +17,7 @@ import { strings } from "../strings";
 import type { Entry, FramingHint, Measurement, Phase } from "../types";
 import { MEASUREMENTS, PHASES } from "../types";
 import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon } from "./Icons";
+import Modal from "./Modal";
 import styles from "./Hero.module.css";
 
 type DeltaBase = "first" | "previous";
@@ -314,6 +315,21 @@ function MetricsForm({
   );
   const [phase, setPhase] = useState<Phase | "">(activePhase ?? "");
   const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  async function remove() {
+    setDeleting(true);
+    try {
+      await api.deleteEntry(entry.id);
+      // The viewer reloads and, the entry gone from the list, falls back to the newest one.
+      onSaved();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : strings.errors.generic);
+      setConfirmDelete(false);
+      setDeleting(false);
+    }
+  }
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -383,6 +399,9 @@ function MetricsForm({
         </div>
       </fieldset>
       <div className={styles.metricActions}>
+        <button className={`btn btn-text ${styles.deleteSession}`} type="button" onClick={() => setConfirmDelete(true)}>
+          {strings.viewer.deleteSession}
+        </button>
         {error && <span className="error">{error}</span>}
         <button className="btn btn-text" type="button" onClick={onCancel}>
           {strings.add.cancel}
@@ -391,6 +410,25 @@ function MetricsForm({
           {strings.add.saveShort}
         </button>
       </div>
+      {confirmDelete && (
+        <Modal title={strings.viewer.deleteSessionTitle} onClose={() => !deleting && setConfirmDelete(false)}>
+          <div className={styles.confirm}>
+            <p>
+              {entry.photos.length > 0
+                ? strings.viewer.deleteSessionHint(formatDay(entry.taken_on), entry.photos.length)
+                : strings.viewer.deleteSessionHintNoPhoto(formatDay(entry.taken_on))}
+            </p>
+            <div className={styles.confirmActions}>
+              <button className="btn btn-text" type="button" onClick={() => setConfirmDelete(false)} disabled={deleting}>
+                {strings.add.cancel}
+              </button>
+              <button className={`btn ${styles.dangerButton}`} type="button" onClick={remove} disabled={deleting} autoFocus>
+                {strings.viewer.deleteSessionButton}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </form>
   );
 }

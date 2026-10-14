@@ -58,7 +58,7 @@ export default function Viewer() {
   const search = useSearch();
   const [entries, setEntries] = useState<Entry[] | null>(null);
   const [timelines, setTimelines] = useState<Record<string, Timeline>>({});
-  const [index, setIndex] = useState(0);
+  const [selected, setIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [showGuides, setShowGuides] = useState(false);
   const [ghost, setGhost] = useState(false);
@@ -101,6 +101,9 @@ export default function Viewer() {
     title: string;
   } | null>(null);
   const [editing, setEditing] = useState(false);
+  // Clamped while rendering: after a deletion the list is shorter for one render before the
+  // effect below moves the selection, and entries[index] must never be undefined.
+  const index = entries?.length ? Math.min(selected, entries.length - 1) : selected;
 
   const load = useCallback(async () => {
     try {

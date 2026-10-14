@@ -111,6 +111,7 @@ export const api = {
       phase?: Phase | null;
     },
   ) => request<Entry>(`/entries/${id}`, json("PATCH", patch)),
+  deleteEntry: (id: number) => request<void>(`/entries/${id}`, { method: "DELETE" }),
   exifDate: (file: File) => {
     const form = new FormData();
     form.append("file", file);

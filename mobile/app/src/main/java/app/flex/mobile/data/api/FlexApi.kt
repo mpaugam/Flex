@@ -53,6 +53,10 @@ interface FlexApi {
     @PATCH("api/entries/{id}")
     suspend fun updateEntry(@Path("id") id: Int, @Body patch: Map<String, @JvmSuppressWildcards Any?>): Entry
 
+    /** Deletes a session, its photos and their files; the server realigns what is left. */
+    @retrofit2.http.DELETE("api/entries/{id}")
+    suspend fun deleteEntry(@Path("id") id: Int): retrofit2.Response<Unit>
+
     /** One session: date (YYYY-MM-DD) and any of front, back, side, bonus as JPEG parts. */
     @Multipart
     @POST("api/entries")

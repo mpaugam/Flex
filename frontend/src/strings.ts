@@ -118,6 +118,13 @@ export const strings = {
     guidesHint: "Show the alignment guides",
     editWeight: "Edit",
     editMetrics: "Edit weight and measurements",
+    deleteSession: "Delete session",
+    deleteSessionTitle: "Delete this session?",
+    deleteSessionHint: (day: string, photos: number) =>
+      `The session of ${day}, its ${photos === 1 ? "photo" : `${photos} photos`} and its measurements are deleted for good. Share links that show it stop working.`,
+    deleteSessionHintNoPhoto: (day: string) =>
+      `The session of ${day} and its measurements are deleted for good.`,
+    deleteSessionButton: "Delete for good",
     loading: "Loading…",
     timeline: "Timeline",
   },

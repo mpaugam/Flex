@@ -6,6 +6,14 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-10-14
+
+### Added
+- **Delete a session**, web and Android: in the session's edit form (web: the pencil under the photos; Android: the measurements dialog), after a confirmation. Its photos are deleted from the server and the timelines realign without them.
+
+### Fixed
+- Web: the viewer no longer crashes for a moment when the newest session disappears from the list.
+
 ## [0.9.3] - 2026-10-14
 
 ### Changed
@@ -162,7 +170,8 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 The first versions: accounts and single sign-on, uploads, pose detection and skeleton alignment, the alignment lab, viewer and timeline, adjust dialog and review queue, compare, exports (before/after, timelapse, face blur), share links, ZIP import with manual sorting, reminders, and deployment scripts.
 
-[Unreleased]: https://github.com/mpaugam/Flex/compare/v0.9.3...HEAD
+[Unreleased]: https://github.com/mpaugam/Flex/compare/v0.9.4...HEAD
+[0.9.4]: https://github.com/mpaugam/Flex/compare/v0.9.3...v0.9.4
 [0.9.3]: https://github.com/mpaugam/Flex/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/mpaugam/Flex/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/mpaugam/Flex/compare/v0.9.0...v0.9.1

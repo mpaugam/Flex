@@ -197,7 +197,8 @@ Photos first: on a 16:9 desktop screen, the date, the four photos and the detail
   - Right: the trend chart, always visible, with a switch between the measures that have data, phase bands, and the current session highlighted. Clicking a point jumps to that session.
   - Edit opens the form in the card, full width:
     - weight, body fat and **Active phase** (the phase running at this session: keeping it changes nothing, another value starts a phase here);
-    - then the tape measurements, on a second row.
+    - then the tape measurements, on a second row;
+    - **Delete session**, on the left of Cancel and Save, in the danger colour: a confirmation names the date, then the session, its photos and measurements go for good (`DELETE /api/entries/{id}`) and the viewer shows the newest session left. The Android app has the same button in its measurements dialog.
 - **Right side:** the timeline scrubber, like Google Photos.
   - One accent-coloured marker per session, placed proportionally to time, with phase bands beside the rail and month and year labels.
   - A draggable thumb that snaps to the nearest session; click a tick to jump; keyboard up and down also work.

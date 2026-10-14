@@ -7,7 +7,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Button
 import androidx.compose.ui.text.font.FontWeight
 import app.flex.mobile.ui.common.TNUM
@@ -40,6 +44,7 @@ fun MetricsDialog(
     imperial: Boolean,
     onDismiss: () -> Unit,
     onSaved: () -> Unit,
+    onDeleted: () -> Unit,
 ) {
     val weightUnit = if (imperial) "lb" else "kg"
     val lengthUnit = if (imperial) "in" else "cm"
@@ -53,6 +58,8 @@ fun MetricsDialog(
     var arm by remember { mutableStateOf(fmt(len(entry.arm_cm))) }
     var thigh by remember { mutableStateOf(fmt(len(entry.thigh_cm))) }
     var error by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
     // As first shown: a field left alone is not sent (no rounding drift between units).
     val initial = remember { Initial(weight, fat, waist, chest, arm, thigh) }
     val scope = rememberCoroutineScope()
@@ -99,6 +106,10 @@ fun MetricsDialog(
                     field("Thigh", lengthUnit, thigh, Modifier.weight(1f)) { thigh = it }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { confirmDelete = true }) {
+                    Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                    Text("Delete session", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 8.dp))
+                }
             }
         },
         confirmButton = {
@@ -125,6 +136,36 @@ fun MetricsDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { if (!deleting) confirmDelete = false },
+            icon = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+            title = { Text("Delete this session?") },
+            text = {
+                Text(
+                    "The session of ${formatDay(entry.taken_on)}, its photos and its measurements are " +
+                        "deleted from the server for good. Share links that show it stop working.",
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = !deleting, onClick = {
+                    deleting = true
+                    scope.launch {
+                        val response = runCatching { container.api.deleteEntry(entry.id) }.getOrNull()
+                        if (response?.isSuccessful == true) {
+                            onDeleted()
+                        } else {
+                            error = "Not deleted: ${response?.code() ?: "server unreachable"}"
+                            confirmDelete = false
+                            deleting = false
+                        }
+                    }
+                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(enabled = !deleting, onClick = { confirmDelete = false }) { Text("Cancel") } },
+        )
+    }
 }
 
 private data class Initial(

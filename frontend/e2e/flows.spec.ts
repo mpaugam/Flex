@@ -98,6 +98,24 @@ test("settings: email, calendar, backup, restore into another account", async ({
   await expect(page.getByText("Session 3 of 3")).toBeVisible();
 });
 
+test("delete a session: cancel keeps it, confirm removes it and shows the newest left", async ({ page }) => {
+  await signIn(page, "bob");
+  await expect(page.getByText("Session 3 of 3")).toBeVisible();
+  const newest = await page.locator("h1").first().innerText();
+  await page.getByRole("button", { name: "Edit weight and measurements" }).click();
+  await page.getByRole("button", { name: "Delete session" }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete this session?" });
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("Session 3 of 3")).toBeVisible();
+
+  await page.getByRole("button", { name: "Delete session" }).click();
+  await dialog.getByRole("button", { name: "Delete for good" }).click();
+  await expect(page.getByText("Session 2 of 2")).toBeVisible();
+  await expect(page.locator("h1").first()).not.toHaveText(newest);
+  await expect(page.locator("svg image[visibility=visible]").first()).toBeVisible();
+});
+
 test("delete account: wrong password refused, right one deletes", async ({ page }) => {
   await signIn(page, "bob");
   await page.goto("/settings");
