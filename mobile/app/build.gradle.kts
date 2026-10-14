@@ -48,6 +48,11 @@ android {
             )
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
+        // With the release key present, debug builds (Android Studio's Run) use it too, so
+        // they install over a release APK and back without uninstalling.
+        debug {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+        }
     }
 
     compileOptions {

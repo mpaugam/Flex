@@ -21,6 +21,8 @@ Every GitHub release also carries the APK. It is signed with the release key whe
 
 Keep the keystore safe: Android only installs updates signed with the same key.
 
+When `keystore.properties` exists, debug builds (Android Studio's **Run**) are signed with the release key too, so a build from Android Studio and a release APK install over each other.
+
 ## First launch
 
 1. Install Tailscale on the phone and join the tailnet of the server. At home on the same Wi-Fi, this is optional.
