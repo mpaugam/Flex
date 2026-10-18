@@ -11,7 +11,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     DATA_DIR=/data \
     MODELS_DIR=/app/models \
-    ORT_DISABLE_TELEMETRY=1
+    ORT_DISABLE_TELEMETRY=1 \
+    MALLOC_ARENA_MAX=2
+# MALLOC_ARENA_MAX: background tasks run on many pool threads, and glibc gave each its own
+# heap that kept the large freed image and tensor buffers (see _session in app/pose/rtmpose.py).
 
 RUN useradd --system --uid 10001 --home-dir /app flex \
     && mkdir -p /data \

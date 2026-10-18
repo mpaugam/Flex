@@ -19,7 +19,7 @@ services:
     networks:
       - apps
     cpus: 4          # pose detection uses every core it gets
-    mem_limit: 2g
+    mem_limit: 2g    # analysis peaks at 1.2 GB; long timelapses hold every frame in memory
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped

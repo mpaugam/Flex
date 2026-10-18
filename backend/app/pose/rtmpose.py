@@ -104,6 +104,10 @@ def _session(path: Path):
     options = ort.SessionOptions()
     options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
     options.intra_op_num_threads = cpu_threads()
+    # No memory arena: each session's arena grew to its peak activations and never shrank,
+    # so the three models held 2.2 GB after a few photos against 0.8 GB without (with
+    # MALLOC_ARENA_MAX=2, set in the Dockerfile), for 3 % slower inference and identical output.
+    options.enable_cpu_mem_arena = False
     return ort.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])
 
 

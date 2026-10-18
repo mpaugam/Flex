@@ -6,6 +6,11 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 ## [Unreleased]
 
+## [0.9.6] - 2026-10-18
+
+### Changed
+- The server uses much less memory: 0.8 GB after photo analysis instead of 2.2 GB, with a 1.2 GB peak instead of 2.3 GB (no memory pool in the pose and segmentation models, fewer glibc heaps). Analysis is about 3 % slower.
+
 ## [0.9.5] - 2026-10-14
 
 ### Added
