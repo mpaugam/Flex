@@ -137,6 +137,18 @@ Invoke-Remote 'docker load < /tmp/flex-backend.tar && docker load < /tmp/flex-fr
 # The tags must really be on the host before anything says "staged".
 Invoke-Remote "docker image inspect flex-backend:$version flex-frontend:$version > /dev/null"
 
+# Rollback targets: the images carry the label flex.rollback, which the host's weekly image
+# clean-up spares, so the script keeps the newest $Keep versions itself. Removing a tag
+# never removes an image a container uses (docker refuses), hence the "|| true".
+$Keep = 3
+Step "Keeping the last $Keep versions on the host"
+Invoke-Remote @"
+for image in flex-backend flex-frontend; do
+  docker images `$image --format '{{.Tag}}' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | head -n -$Keep |
+    while read -r tag; do docker rmi "`$image:`$tag" > /dev/null 2>&1 && echo "removed `$image:`$tag" || true; done
+done
+"@
+
 if ($Stage) {
     Write-Host "Staged $version (tagged latest), not started. Start it: ssh -t $Server 'cd $ComposeDir && sudo docker compose up -d $Services'" -ForegroundColor Green
     exit 0

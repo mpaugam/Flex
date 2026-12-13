@@ -5,6 +5,10 @@ RUN python /fetch_models.py /models
 
 FROM python:3.12-slim
 
+# Lets a host's image clean-up spare Flex versions kept for a rollback (scripts/deploy.ps1
+# keeps the last three).
+LABEL flex.rollback="keep"
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \

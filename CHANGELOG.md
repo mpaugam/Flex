@@ -6,6 +6,9 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 ## [Unreleased]
 
+### Changed
+- The Docker images carry the label `flex.rollback`, and `scripts/deploy.ps1 -Stage` keeps the last three versions on the host, so a host's image clean-up can spare them and a rollback stays possible.
+
 ### Fixed
 - `scripts/deploy.ps1` uses Windows OpenSSH explicitly and checks every exit code: an `ssh` shell script earlier in the PATH made it skip the copy and still report the release as staged. It now also checks the version is on the host before saying so.
 
