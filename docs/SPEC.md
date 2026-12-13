@@ -2,7 +2,7 @@
 
 Self-hosted, multi-user web app to track body changes with photos. Each entry has up to 4 photos (front, back, side, and one bonus pose called **Extra** in the UI), a weight and a date. Photos are auto-aligned so a before/after comparison is pixel-comparable, and a vertical timeline on the right lets the user scrub through time and watch the body evolve.
 
-The repo will be public on GitHub, so everything must be user agnostic: no hardcoded names, paths or secrets, configuration by environment variables, English only for code, README and UI for now (keep UI strings in one module so i18n can be added later).
+The repo is public on GitHub, so everything must be user agnostic: no hardcoded names, paths or secrets, configuration by environment variables, English only for code, README and UI for now (keep UI strings in one module so i18n can be added later).
 
 ## Top priority: alignment quality
 

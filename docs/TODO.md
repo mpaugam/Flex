@@ -6,7 +6,7 @@ What is next, most useful first. What is done is described in the README, `docs/
 
 1. **Android distribution.** Releases are signed with the release key (set up 2026-10-13). The README explains the install (the APK of each GitHub release, Obtainium for updates). Next: a version check against the server so the app can say when an update is out. Google's developer verification (global in 2027) may add an "advanced flow" step for installs outside the Play Store; revisit then (F-Droid is the free alternative to the Play Store).
 2. **Try the email setup on a real mail provider**: reset link and reminder delivered, not in spam (SPF and DKIM of the sender domain are the operator's).
-3. **Make the repository public**: last look at the history and the README, enable private vulnerability reporting (`SECURITY.md`), check the first release workflow run (images on GitHub Container Registry set to public, APK attached).
+3. **Make the Docker images public.** The repository is public since 2026-12-13, but the two packages on GitHub Container Registry (`flex-backend`, `flex-frontend`) still refuse anonymous pulls: set their visibility to public in the package settings, then check `docker compose pull` without a login.
 4. **Android: framing hints right after an upload.** Poll the timeline until detection has run, then show the hints of each new photo.
 
 ## Later
