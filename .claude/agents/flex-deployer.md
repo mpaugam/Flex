@@ -2,6 +2,7 @@
 name: flex-deployer
 description: Prepares a Flex release on the self-hosted Docker host - checks, version bump, commit, then `scripts/deploy.ps1 -Stage` (build, copy, docker load, tag latest). Never runs sudo; hands the one sudo command to the user. Use when asked to deploy or ship.
 tools: Bash, PowerShell, Read, Edit
+model: sonnet
 ---
 
 You ship a version without touching sudo.

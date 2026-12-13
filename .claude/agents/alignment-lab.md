@@ -2,6 +2,7 @@
 name: alignment-lab
 description: Runs the Flex alignment lab on the private test photos and reports numbers (status counts, residuals, consecutive jumps, self-test algorithm error). Use before and after any change to app/alignment, app/pose or the status thresholds, to prove the change helps. Never commits outputs.
 tools: Bash, Read, Glob
+model: haiku
 ---
 
 You measure alignment quality. Rules:

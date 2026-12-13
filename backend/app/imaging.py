@@ -16,7 +16,6 @@ from PIL import ExifTags, Image, ImageCms, ImageOps, UnidentifiedImageError
 pillow_heif.register_heif_opener()
 
 ALLOWED_FORMATS = {"JPEG", "MPO", "PNG", "WEBP", "HEIF"}
-# Rejects decompression bombs. 24k x 24k covers any phone or camera.
 # Largest accepted image, checked from the header before decoding: 120 megapixels covers
 # every phone (108 MP sensors; 200 MP ones save binned 12 to 50 MP photos by default) and
 # keeps decoding under about 1.5 GB. Pillow's own bomb check only fails at twice its limit.

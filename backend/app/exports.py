@@ -274,6 +274,8 @@ def cached_sheet_png(
                 p.file_id,
                 list(final_matrix(p, reference).reshape(-1)),
                 p.entry.weight_kg,
+                # The captions: a new date or body fat must not keep serving the old image.
+                [day_text(p.entry.taken_on), metrics_text(p.entry, user)],
                 p.landmarks if look.blur_face else None,
                 p.colour_stats if look.even_colours else None,
             ]
@@ -423,6 +425,8 @@ def start_timelapse(
         "background": look.blur_background,
         "unit": user.weight_unit.value,
         "weights": [p.entry.weight_kg for p in photos],
+        # The captions: a new date or body fat must not keep serving the old video.
+        "lines": [[day_text(p.entry.taken_on), metrics_text(p.entry, user)] for p in photos],
         # Where the blur goes: a corrected face point must not keep serving the old video.
         "faces": [p.landmarks for p in photos] if look.blur_face else None,
         "gains": None,
@@ -518,10 +522,11 @@ def _render_timelapse(
                     image = render.render_aligned(source, item["matrix"], frame, height)
                     image = render.caption(image, item["lines"], logo=True)
                 images.append(image)
+                # The last step (encoding) counts as one more frame.
+                job.progress = (i + 1) / (len(frames) + 1)
             if header:
                 # Linger on the first and, longer, on the last session.
                 images = [images[0]] * 2 + images[1:] + [images[-1]] * 4
-                job.progress = (i + 1) / (len(frames) + 1)
             if fmt == "gif":
                 images[0].save(
                     tmp,

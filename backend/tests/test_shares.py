@@ -214,3 +214,28 @@ def test_old_timelapse_links_keep_their_speed():
 
     assert _seconds({"fps": 2}) == 0.5
     assert _seconds({"seconds": 0.8}) == 0.8
+
+
+def test_shared_image_follows_a_new_date(shares_on, fake):
+    """The cached image of a link holds its captions: moving a session to another day
+    renders it again instead of serving the old date."""
+    client = shares_on
+    fake(Similarity(), Similarity(1.03, 0, 0, 0))
+    a, b = two_photos(client)
+    created = client.post(
+        "/api/shares",
+        json={
+            "kind": "compare",
+            "expires_days": 1,
+            "blur_face": False,
+            "a": a["photos"][0]["id"],
+            "b": b["photos"][0]["id"],
+        },
+    ).json()
+    token = created["url"].rsplit("/", 1)[1]
+    before = client.get(f"/api/public/shares/{token}/media")
+    assert before.status_code == 200
+    client.patch(f"/api/entries/{b['id']}", json={"taken_on": "2024-04-15"})
+    after = client.get(f"/api/public/shares/{token}/media")
+    assert after.status_code == 200
+    assert after.content != before.content

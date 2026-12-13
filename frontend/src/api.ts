@@ -186,7 +186,7 @@ export const api = {
   shares: () => request<ShareLink[]>("/shares"),
   createShare: (body: Record<string, unknown>) => request<ShareLink>("/shares", json("POST", body)),
   revokeShare: (id: number) => request<void>(`/shares/${id}`, { method: "DELETE" }),
-  publicShare: (token: string) => request<PublicShare>(`/public/shares/${token}`),
+  publicShare: (token: string) => request<PublicShare>(`/public/shares/${encodeURIComponent(token)}`),
 
   // Archive import
   imports: () => request<ImportSummary[]>("/imports"),

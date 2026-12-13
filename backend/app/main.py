@@ -1,4 +1,5 @@
 import logging
+import shutil
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -34,6 +35,8 @@ async def lifespan(_app: FastAPI):
         logging.getLogger(__name__).exception("Refitting after a rules change failed")
     from app import backup, notify
 
+    # Export ZIPs of downloads cut short (their clean-up only runs after a full download).
+    shutil.rmtree(get_settings().data_dir / "tmp", ignore_errors=True)
     backup.start()
     notify.start()
     yield
@@ -47,7 +50,9 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
         title="Flex",
         version=__version__,
-        docs_url="/api/docs",
+        # FastAPI's docs page loads Swagger UI from a CDN: no third-party calls, so only the
+        # schema is served (open it in any OpenAPI viewer).
+        docs_url=None,
         redoc_url=None,
         openapi_url="/api/openapi.json",
     )

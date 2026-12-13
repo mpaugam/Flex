@@ -6,6 +6,24 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 ## [Unreleased]
 
+## [0.9.7] - 2026-12-13
+
+### Security
+- Pillow 13.0.0 (the image decoder every upload goes through: 42 known vulnerabilities fixed since 12.3.0) and Authlib 1.9.1 (single sign-on).
+
+### Fixed
+- Restoring a backup keeps the joints of every photo, including the ones corrected by hand. It used to drop them and run the detection again, which lost the corrections.
+- A restored manual adjustment stays within the limits the adjust dialog accepts.
+- The progress of a timelapse export moves while it renders (it stayed at 0 until the end, except for the animated cards).
+- Share links and timelapses show the new date or body fat after a session is edited, instead of a cached image with the old caption.
+- A share link whose image is gone shows "expired" instead of a broken image, and an image link no longer renders twice on first view.
+
+### Removed
+- The interactive API page (`/api/docs`): it loaded its script from a CDN, against the no-third-party rule (and the Content Security Policy blocked it). The schema stays at `/api/openapi.json`.
+
+### Changed
+- Export ZIPs left by a download cut short are deleted when the server starts.
+
 ## [0.9.6] - 2026-10-18
 
 ### Changed
@@ -183,7 +201,9 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 The first versions: accounts and single sign-on, uploads, pose detection and skeleton alignment, the alignment lab, viewer and timeline, adjust dialog and review queue, compare, exports (before/after, timelapse, face blur), share links, ZIP import with manual sorting, reminders, and deployment scripts.
 
-[Unreleased]: https://github.com/mpaugam/Flex/compare/v0.9.5...HEAD
+[Unreleased]: https://github.com/mpaugam/Flex/compare/v0.9.7...HEAD
+[0.9.7]: https://github.com/mpaugam/Flex/compare/v0.9.6...v0.9.7
+[0.9.6]: https://github.com/mpaugam/Flex/compare/v0.9.5...v0.9.6
 [0.9.5]: https://github.com/mpaugam/Flex/compare/v0.9.4...v0.9.5
 [0.9.4]: https://github.com/mpaugam/Flex/compare/v0.9.3...v0.9.4
 [0.9.3]: https://github.com/mpaugam/Flex/compare/v0.9.2...v0.9.3

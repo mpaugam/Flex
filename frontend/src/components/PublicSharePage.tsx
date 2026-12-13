@@ -23,6 +23,11 @@ export default function PublicSharePage({ token }: { token: string }) {
   // A timelapse may still be rendering on first view: wait until the media answers 200.
   useEffect(() => {
     if (!share) return;
+    // An image is rendered when it is asked for: no need to fetch it twice.
+    if (share.kind !== "timelapse") {
+      setReady(true);
+      return;
+    }
     let cancelled = false;
     let timer = 0;
     const check = async () => {
@@ -63,7 +68,12 @@ export default function PublicSharePage({ token }: { token: string }) {
       ) : share.media_type === "video/mp4" ? (
         <video className={`card ${styles.media}`} src={share.media} controls autoPlay loop muted playsInline />
       ) : (
-        <img className={`card ${styles.media}`} src={share.media} alt={strings.share.publicTitle} />
+        <img
+          className={`card ${styles.media}`}
+          src={share.media}
+          alt={strings.share.publicTitle}
+          onError={() => setGone(true)}
+        />
       )}
       <footer className={styles.footer}>
         <BicepsIcon className={styles.footerLogo} />

@@ -14,6 +14,7 @@ free slots). Running a restore twice changes nothing.
 import io
 import json
 import logging
+import math
 import threading
 import time
 import uuid
@@ -230,14 +231,18 @@ NUMBER_RANGES = {
 
 def _landmarks(value) -> dict | None:
     """Joints from the manifest, if they have the stored shape: {"points": {name: [x, y,
-    score]}, ...} with numbers. Anything else is dropped and the photo is detected again."""
+    score, spread]}, ...} with finite numbers (backups from before 0.8 have no spread).
+    Anything else is dropped and the photo is detected again."""
     if not isinstance(value, dict) or not isinstance(value.get("points"), dict):
         return None
     for point in value["points"].values():
         if not (
             isinstance(point, list)
-            and len(point) == 3
-            and all(isinstance(v, int | float) and not isinstance(v, bool) for v in point)
+            and len(point) in (3, 4)
+            and all(
+                isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v)
+                for v in point
+            )
         ):
             return None
     edited = value.get("edited", [])
@@ -397,8 +402,18 @@ def restore_archive(db: Session, job: RestoreJob, archive: zipfile.ZipFile) -> N
     db.flush()
     for photo, adjust in adjustments:
         against = restored.get(str(adjust.get("against")))
-        values = [_number(adjust.get(k), -1e6, 1e6) for k in ("dx", "dy", "scale", "rot")]
-        if against is None or not against.is_reference or None in values or values[2] <= 0:
+        # The ranges the API accepts (schemas.AdjustIn), so a restored adjustment can be
+        # edited and saved again.
+        values = [
+            _number(adjust.get(k), low, high)
+            for k, (low, high) in (
+                ("dx", (-1.001, 1.001)),
+                ("dy", (-1.001, 1.001)),
+                ("scale", (0.499, 2.001)),
+                ("rot", (-45.001, 45.001)),
+            )
+        ]
+        if against is None or not against.is_reference or None in values:
             continue
         photo.adj_dx, photo.adj_dy, photo.adj_scale, photo.adj_rot = values
         photo.adj_reference_id = against.id

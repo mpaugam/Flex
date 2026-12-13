@@ -102,6 +102,27 @@ def test_restore_into_a_new_account(client, use_detector):
     assert restored == original
 
 
+def test_restore_keeps_joints_corrected_by_hand(client, use_detector):
+    """Stored joints have four values (x, y, score, spread): the restore must keep them,
+    not drop them and run the detector again, which would lose every manual correction."""
+    data_before = _history(client, use_detector)
+    photo_id = client.get("/api/entries").json()[0]["photos"][0]["id"]
+    put = client.put(f"/api/photos/{photo_id}/landmarks", json={"points": {"nose": [0.5, 0.2]}})
+    assert put.status_code == 204
+    data = client.get("/api/export").content
+    assert data != data_before
+    client.cookies.clear()
+    register(client, "bob")
+    job = _restore(client, data)
+    assert job["state"] == "done", job
+    first = client.get("/api/entries").json()[0]["photos"][0]["id"]
+    with get_sessionmaker()() as db:
+        landmarks = db.get(Photo, first).landmarks
+    assert landmarks["edited"] == ["nose"]
+    assert landmarks["points"]["nose"][:2] == [0.5, 0.2]
+    assert all(len(v) == 4 for v in landmarks["points"].values())
+
+
 def test_restore_twice_changes_nothing(client, use_detector):
     data = _history(client, use_detector)
     job = _restore(client, data)

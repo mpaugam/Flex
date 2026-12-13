@@ -79,6 +79,7 @@ desktop.ini
 
 # --- Deployment target (host names stay out of the public repo) ---
 deploy/deploy.local.json
+CLAUDE.local.md
 
 # --- Test output ---
 frontend/e2e/.fixtures/
