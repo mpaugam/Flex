@@ -85,7 +85,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew --no-daemon assembleDebug lint
+      - run: ./gradlew --no-daemon assembleDebug testDebugUnitTest lint
 
   docker:
     runs-on: ubuntu-latest

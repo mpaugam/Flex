@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity() {
                             TimelineScreen(
                                 container,
                                 onCapture = { nav.navigate("capture") },
+                                onRetake = { entry, slots -> nav.navigate("capture?entry=$entry&slots=${slots.joinToString(",")}") },
                                 onCompare = { nav.navigate("compare") },
                                 onShare = { slot, label, photo ->
                                     nav.navigate("share?slot=$slot&label=${android.net.Uri.encode(label ?: "")}&photo=$photo")
@@ -106,8 +107,24 @@ class MainActivity : ComponentActivity() {
                                 onBack = { nav.popBackStack() },
                             )
                         }
-                        composable("capture") {
-                            CaptureScreen(container, onDone = { nav.popBackStack() })
+                        // With an entry: retake some photos of that session instead of a new one.
+                        composable(
+                            "capture?entry={entry}&slots={slots}",
+                            arguments = listOf(
+                                navArgument("entry") {
+                                    type = NavType.IntType
+                                    defaultValue = 0
+                                },
+                                navArgument("slots") { defaultValue = "" },
+                            ),
+                        ) { entry ->
+                            val args = entry.arguments
+                            CaptureScreen(
+                                container,
+                                retakeOf = args?.getInt("entry")?.takeIf { it > 0 },
+                                only = args?.getString("slots").orEmpty().split(",").filter { it.isNotEmpty() },
+                                onDone = { nav.popBackStack() },
+                            )
                         }
                         composable("settings") {
                             SettingsScreen(

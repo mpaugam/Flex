@@ -103,7 +103,7 @@ Already have progress photos? Use **Add entry → Import a ZIP**.
 
 ### The Android app
 
-It is not on the Play Store. Each [GitHub release](https://github.com/mpaugam/Flex/releases) carries a signed APK (`Flex-<version>.apk`): download it on the phone and allow the install. To be told about updates, track the repository in [Obtainium](https://github.com/ImranR98/Obtainium). Use the app version that matches your server. On first start, enter your server's address: an `https://` address, or a home or Tailscale address (see **Deployment and security**). Building it yourself: [`mobile/README.md`](mobile/README.md).
+It is not on the Play Store. Each [GitHub release](https://github.com/mpaugam/Flex/releases) carries a signed APK (`Flex-<version>.apk`): download it on the phone and allow the install. To be told about updates, track the repository in [Obtainium](https://github.com/ImranR98/Obtainium). Use the app version that matches your server: the app tells you when the server is newer. On first start, enter your server's address: an `https://` address, or a home or Tailscale address (see **Deployment and security**). Building it yourself: [`mobile/README.md`](mobile/README.md).
 
 ## Configuration
 

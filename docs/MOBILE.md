@@ -52,7 +52,11 @@ Cleartext is allowed by the manifest so that home addresses work. The app's chec
 - The weight tiles end with one pill split in two: edit on top, delete the session under it (with a confirmation).
 - The framing hints of the photo as a small warning chip over its bottom left corner (also in full screen), never in the layout, so the photo keeps its size from one session to the next. A tap shows the sentence; it closes after 4 s, on a second tap, or with the next session.
 - The session's metrics as tiles (weight, body fat, each tape measurement it has), each with its change since the previous session that recorded it, and an edit dialog for all of them. Values are in the user's units: kg and cm, or lb and in. Only the fields that changed are sent.
-- Avatar menu: Settings, Sign out.
+- Avatar menu: Settings, Sign out, and "Update to x.y.z" when the server is newer than the app (with a dot on the avatar). The app and the server share one version number, so the app only asks its own server (`/api/health`); the releases page opens in the browser, on a tap.
+- **Framing check after an upload** (`data/FramingCheck.kt`): a pill over the photo while the server works. The app polls `GET /api/entries/{id}` every 2 s until no uploaded photo is `pending`, for 5 minutes at most, then reads the hints from the timelines.
+  - Something to fix: a sheet lists the hints per slot (also "no body found" and "hard to align"). **Retake** opens the camera on those slots only.
+  - Nothing to fix: "Framing looks good" for 4 s. On a first session there is no reference to compare with, so it says nothing.
+  - The timeline then reloads with the new alignment, staying on the photo on screen.
 
 **Share (before and after)**
 - From the timeline's Share action: a card rendered by the server, Story 9:16 or Post 4:5. Still: one image with both photos (`/api/export/social.png`). Animated: an MP4 going through every session between the two (`POST /api/export/timelapse` with `card`, polled until done, then downloaded); the preview loops it muted and shows the render progress. Every change starts a new job after a short pause; results of older jobs are ignored.
@@ -65,13 +69,14 @@ Cleartext is allowed by the manifest so that home addresses work. The app's chec
 - Timer: none, 3 or 10 s. Back or front camera.
 - Front, Back, Side and Extra in a row, then one upload dated today.
 - Each shot is also copied to `Pictures/Flex/<date>/` before the upload, unless turned off in Settings. A failed upload loses nothing.
+- A retake (from the framing check) shows only the slots to take again and replaces their photos in the same session (`PUT /api/entries/{id}/photos/{slot}`).
 - A retry after a failure puts the photos into the session if the first attempt reached the server, instead of creating a second one.
 
 **Compare**
 - Before and after of one slot, with a wipe line to drag (or tap), and the days and weight between them.
 
 **Settings**
-- Server and version, account, app version.
+- Server and version, account, app version, and which of the two to update when they differ.
 - Health Connect import.
 - The gallery copy switch, with a note about cloud photo backups.
 - **Backup:** "Save a backup…" downloads the backup ZIP (every photo and all the data) into a file picked with the system picker: the phone, or a cloud drive such as Google Drive, without Flex talking to it. "Restore…" sends such a ZIP back to the server and follows the restore.
@@ -93,8 +98,6 @@ Cleartext is allowed by the manifest so that home addresses work. The app's chec
 
 ## Next
 
-- Release signing: the release workflow signs the APK when the signing secrets exist (see `mobile/README.md`); until then releases carry a debug build. Possibly an update check against the server.
-- Framing hints right after an upload, once detection has run.
 - An offline queue for uploads made without network.
 - A home-screen widget (last photo, days since).
 - "Share to Flex" from the gallery.

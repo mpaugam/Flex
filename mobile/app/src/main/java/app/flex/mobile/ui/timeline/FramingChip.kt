@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.flex.mobile.data.api.FramingHint
+import app.flex.mobile.data.framingText
 import kotlinx.coroutines.delay
 
 /** Amber that reads on the dark glass over a photo (the theme's Warn is for light surfaces). */
@@ -40,7 +41,7 @@ private val WarnOnGlass = Color(0xFFFBBF24)
 @Composable
 fun FramingChip(hints: List<FramingHint>, session: Any, modifier: Modifier = Modifier) {
     if (hints.isEmpty()) return
-    val text = "Framing: " + hints.joinToString(", ") { framingText(it.code, it.value) }
+    val text = "Framing: " + hints.joinToString(", ") { framingText(it) }
     var open by remember(session) { mutableStateOf(false) }
     LaunchedEffect(open, session) {
         if (open) {

@@ -42,9 +42,14 @@ import app.flex.mobile.BuildConfig
 import app.flex.mobile.data.AppContainer
 import app.flex.mobile.data.HealthSync
 import app.flex.mobile.data.Prefs
+import app.flex.mobile.data.RELEASES_URL
+import app.flex.mobile.data.compareVersions
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.health.connect.client.PermissionController
 import kotlinx.coroutines.launch
 import app.flex.mobile.ui.theme.Warn
@@ -52,9 +57,14 @@ import app.flex.mobile.ui.theme.Warn
 @Composable
 fun SettingsScreen(container: AppContainer, onBack: () -> Unit, onSignedOut: () -> Unit) {
     var server by remember { mutableStateOf("…") }
+    // The app against the server: negative when the app is the older one.
+    var behind by remember { mutableIntStateOf(0) }
+    val browser = LocalUriHandler.current
     var user by remember { mutableStateOf("…") }
     LaunchedEffect(Unit) {
-        server = runCatching { "Flex ${container.api.health().version}" }.getOrElse { "unreachable" }
+        val version = runCatching { container.api.health().version }.getOrNull()
+        server = version?.let { "Flex $it" } ?: "unreachable"
+        behind = version?.let { compareVersions(BuildConfig.VERSION_NAME, it) } ?: 0
         user = runCatching { container.api.me().username }.getOrElse { "?" }
     }
     val context = LocalContext.current
@@ -108,6 +118,23 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit, onSignedOut: () 
             SectionCard("Server") {
                 SettingRow("Address", url)
                 SettingRow("Version", server)
+                if (behind < 0) {
+                    Surface(onClick = { runCatching { browser.openUri(RELEASES_URL) } }, color = Color.Transparent) {
+                        SettingRow(
+                            "App update available",
+                            "This app is ${BuildConfig.VERSION_NAME}, older than the server. Get the matching APK from the releases page.",
+                            titleColor = MaterialTheme.colorScheme.primary,
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.OpenInNew,
+                                contentDescription = "Opens the browser",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                } else if (behind > 0) {
+                    SettingRow("Server update needed", "This app is ${BuildConfig.VERSION_NAME}, newer than the server.")
+                }
                 if (url.startsWith("http") && !Prefs.isEncrypted(url) && !Prefs.isPrivateHttp(url)) {
                     SettingRow("Not encrypted", "Plain HTTP outside Tailscale: photos travel unencrypted.", supportingColor = Warn)
                 }

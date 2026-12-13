@@ -6,6 +6,10 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 ## [Unreleased]
 
+### Added
+- Android: after an upload, the app waits for the server to detect and align the photos, then lists what to change in each one (distance, tilt, position, no body found). **Retake** opens the camera on those photos only and replaces them in the same session. When nothing is wrong, it says so.
+- Android: when the server runs a newer version than the app, a dot on the avatar, an entry in its menu and a line in Settings lead to the releases page. The app compares itself with your server only, never with GitHub.
+
 ### Changed
 - The Docker images carry the label `flex.rollback`, and `scripts/deploy.ps1 -Stage` keeps the last three versions on the host, so a host's image clean-up can spare them and a rollback stays possible.
 

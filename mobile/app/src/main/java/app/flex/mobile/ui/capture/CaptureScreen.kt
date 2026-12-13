@@ -85,6 +85,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import app.flex.mobile.data.AppContainer
+import app.flex.mobile.data.UploadedPhotos
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import okhttp3.MediaType.Companion.toMediaType
@@ -104,9 +105,18 @@ private const val LEVEL_TOLERANCE = 2f // degrees
  * A photo session: Front, Back, Side, Extra in a row. The camera preview shows the slot's
  * reference photo as a ghost, so the body, distance and camera height can be matched, and a
  * level that turns green when the phone is upright and straight. Then one upload.
+ *
+ * [retakeOf]: an existing session whose photos are taken again, only the slots in [only]; each
+ * new photo replaces the old one.
  */
 @Composable
-fun CaptureScreen(container: AppContainer, onDone: () -> Unit) {
+fun CaptureScreen(
+    container: AppContainer,
+    retakeOf: Int? = null,
+    only: List<String> = emptyList(),
+    onDone: () -> Unit,
+) {
+    val slots = remember { SLOTS.filter { only.isEmpty() || it.first in only }.ifEmpty { SLOTS } }
     val context = LocalContext.current
     var granted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
@@ -157,15 +167,15 @@ fun CaptureScreen(container: AppContainer, onDone: () -> Unit) {
 
     // The reference photo of each slot, as the ghost.
     LaunchedEffect(Unit) {
-        val slots = runCatching { container.api.timelineSlots() }.getOrDefault(emptyList())
-        for (s in slots.filter { it.count > 0 }) {
+        val timelines = runCatching { container.api.timelineSlots() }.getOrDefault(emptyList())
+        for (s in timelines.filter { it.count > 0 }) {
             val t = runCatching { container.api.timeline(s.slot, s.label) }.getOrNull() ?: continue
             val ref = t.items.firstOrNull { it.is_reference } ?: continue
             container.bitmap(ref.urls.display)?.let { references[s.slot] = it }
         }
     }
 
-    val (slot, slotName) = SLOTS[slotIndex]
+    val (slot, slotName) = slots[slotIndex]
     val day = remember { LocalDate.now().toString() }
     val levelOk = abs(level.roll) < LEVEL_TOLERANCE && abs(level.pitch) < LEVEL_TOLERANCE * 2
 
@@ -204,7 +214,7 @@ fun CaptureScreen(container: AppContainer, onDone: () -> Unit) {
                         message = "$slotName saved" +
                             (if (!container.prefs.galleryCopy) "" else if (copy != null) " · copy in Pictures/Flex/$day" else " · gallery copy failed") +
                             if (!levelOk) " (phone was not level)" else ""
-                        if (slotIndex < SLOTS.lastIndex) slotIndex++
+                        if (slotIndex < slots.lastIndex) slotIndex++
                     }
 
                     override fun onError(exception: ImageCaptureException) {
@@ -225,19 +235,20 @@ fun CaptureScreen(container: AppContainer, onDone: () -> Unit) {
                 }
                 // The first attempt may have reached the server before failing: then the
                 // session exists, and each photo is put into it instead of a new one.
-                val existing = if (attempted) container.api.entries().firstOrNull { it.taken_on == day } else null
+                val existing = retakeOf
+                    ?: if (attempted) container.api.entries().firstOrNull { it.taken_on == day }?.id else null
                 attempted = true
-                if (existing == null) {
-                    container.api.createEntry(day.toRequestBody(), parts)
-                } else {
+                val entryId = existing ?: container.api.createEntry(day.toRequestBody(), parts).id
+                if (existing != null) {
                     shots.forEach { (key, file) ->
                         container.api.putPhoto(
-                            existing.id,
+                            existing,
                             key,
                             MultipartBody.Part.createFormData("file", "$key.jpg", file.asRequestBody(jpeg)),
                         )
                     }
                 }
+                container.uploaded.value = UploadedPhotos(entryId, shots.keys.toSet())
                 shots.values.forEach { it.delete() }
                 onDone()
             } catch (e: Exception) {
@@ -307,7 +318,7 @@ fun CaptureScreen(container: AppContainer, onDone: () -> Unit) {
             }
             Surface(shape = CircleShape, color = Color.Black.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 8.dp)) {
                 Row(Modifier.fillMaxWidth().height(44.dp).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    SLOTS.forEachIndexed { i, (key, name) ->
+                    slots.forEachIndexed { i, (key, name) ->
                         val on = i == slotIndex
                         val done = shots.containsKey(key)
                         Surface(
@@ -366,7 +377,7 @@ fun CaptureScreen(container: AppContainer, onDone: () -> Unit) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     Text(
-                        "${shots.size} of ${SLOTS.size}",
+                        "${shots.size} of ${slots.size}",
                         color = Color.White.copy(alpha = 0.8f),
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.padding(start = 8.dp),

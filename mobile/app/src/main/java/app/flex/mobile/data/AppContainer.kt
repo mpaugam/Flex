@@ -31,6 +31,9 @@ class AppContainer(context: Context) {
     /** The theme choice, applied live by the activity. */
     val theme = MutableStateFlow(prefs.theme)
 
+    /** The last upload, until its framing has been checked and shown (TimelineScreen). */
+    val uploaded = MutableStateFlow<UploadedPhotos?>(null)
+
     private val auth = Interceptor { chain ->
         val token = prefs.token
         val request = if (token != null) {

@@ -50,6 +50,9 @@ interface FlexApi {
     @GET("api/entries")
     suspend fun entries(): List<Entry>
 
+    @GET("api/entries/{id}")
+    suspend fun entry(@Path("id") id: Int): Entry
+
     @PATCH("api/entries/{id}")
     suspend fun updateEntry(@Path("id") id: Int, @Body patch: Map<String, @JvmSuppressWildcards Any?>): Entry
 
@@ -145,12 +148,14 @@ data class TimelineItem(
     val aspect: Double,
     /** SVG order (a, b, c, d, e, f): photo canonical frame -> reference canonical frame. */
     val matrix: List<Double>,
+    /** pending until detection has run, then good, review, poor or manual. */
     val align_status: String,
     val is_reference: Boolean,
     val framing: List<FramingHint> = emptyList(),
     val urls: PhotoUrls,
     /** Even colours: per-channel gains (r, g, b) towards the common background colour. */
     val colour_gain: List<Double>? = null,
+    val align_reason: String? = null,
 )
 
 data class Timeline(
@@ -172,7 +177,10 @@ data class Entry(
     val arm_cm: Double?,
     val thigh_cm: Double?,
     val phase: String?,
+    val photos: List<EntryPhoto> = emptyList(),
 )
+
+data class EntryPhoto(val id: Int, val slot: String, val bonus_label: String?, val align_status: String)
 
 data class ReminderStatus(
     val interval: String,

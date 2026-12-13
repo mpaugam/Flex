@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.OpenInFull
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
@@ -36,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -53,11 +55,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.flex.mobile.BuildConfig
 import app.flex.mobile.data.AppContainer
+import app.flex.mobile.data.FramingResult
+import app.flex.mobile.data.RELEASES_URL
+import app.flex.mobile.data.checkFraming
+import app.flex.mobile.data.compareVersions
 import app.flex.mobile.data.api.Timeline
 import app.flex.mobile.data.api.TimelineSlot
 import app.flex.mobile.ui.common.GlassIconButton
@@ -65,12 +73,14 @@ import app.flex.mobile.ui.common.SlotSwitcher
 import app.flex.mobile.ui.common.TNUM
 import app.flex.mobile.ui.theme.AccentDark
 import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
 private val DAY = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH)
+private const val PILL_MS = 4_000L
 private val WEEKDAY = DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)
 
 fun formatDay(day: String): String = LocalDate.parse(day).format(DAY)
@@ -84,6 +94,7 @@ fun formatDay(day: String): String = LocalDate.parse(day).format(DAY)
 fun TimelineScreen(
     container: AppContainer,
     onCapture: () -> Unit,
+    onRetake: (entryId: Int, slots: List<String>) -> Unit,
     onCompare: () -> Unit,
     onShare: (slot: String, label: String?, photoId: Int) -> Unit,
     onSettings: () -> Unit,
@@ -105,7 +116,8 @@ fun TimelineScreen(
     var editing by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
-    // Bumped when a session is deleted: the slots and the timeline have to be fetched again.
+    // Bumped when a session is deleted or newly aligned: the slots and the timeline have to be
+    // fetched again.
     var sessionsChanged by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
     // Per slot: a zoom on the abs of the front says nothing about the back.
@@ -143,10 +155,49 @@ fun TimelineScreen(
         }
         runCatching { container.api.timeline(slot.slot, slot.label) }
             .onSuccess { t ->
+                // A refresh stays on the photo being looked at; else the latest session.
+                val shown = timeline?.items?.getOrNull(index)?.photo_id
                 timeline = t
-                index = t.items.lastIndex.coerceAtLeast(0)
+                index = t.items.indexOfFirst { it.photo_id == shown }.takeIf { it >= 0 }
+                    ?: t.items.lastIndex.coerceAtLeast(0)
             }
             .onFailure { error = "Cannot load: ${it.message}" }
+    }
+
+    // The server and the app share one version number: a newer server means a newer APK exists.
+    var update by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        runCatching { container.api.health().version }.onSuccess {
+            update = it.takeIf { (compareVersions(BuildConfig.VERSION_NAME, it) ?: 0) < 0 }
+        }
+    }
+
+    // After an upload: wait for the detection, then say what to change while a retake is easy.
+    val uploaded by container.uploaded.collectAsState()
+    var framing by remember { mutableStateOf<FramingResult?>(null) }
+    LaunchedEffect(uploaded) {
+        framing = null
+        val result = checkFraming(container.api, uploaded ?: return@LaunchedEffect)
+        framing = result
+        if (result is FramingResult.Done) {
+            sessionsChanged++ // the photos are aligned now
+            if (result.tips.isNotEmpty()) return@LaunchedEffect // closing the sheet clears it
+            if (result.compared > 0) delay(PILL_MS)
+        } else if (result is FramingResult.Unfinished) {
+            delay(PILL_MS)
+        }
+        container.uploaded.value = null
+    }
+    val tips = (framing as? FramingResult.Done)?.tips.orEmpty()
+    uploaded?.takeIf { tips.isNotEmpty() }?.let { photos ->
+        FramingTipsSheet(
+            tips,
+            onRetake = {
+                container.uploaded.value = null
+                onRetake(photos.entryId, tips.map { it.slot })
+            },
+            onKeep = { container.uploaded.value = null },
+        )
     }
 
     val t = timeline
@@ -231,7 +282,7 @@ fun TimelineScreen(
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
-                UserMenu(username, onSettings) {
+                UserMenu(username, update, onSettings) {
                     container.prefs.token = null
                     onSignedOut()
                 }
@@ -318,6 +369,11 @@ fun TimelineScreen(
                         )
                         // Over the photo, never under it: the frame keeps its size either way.
                         FramingChip(item.framing, item.photo_id, Modifier.align(Alignment.BottomStart).padding(10.dp))
+                        // The check's progress, then its outcome when there is nothing to fix.
+                        val done = framing as? FramingResult.Done
+                        if (uploaded != null && (done == null || (done.compared > 0 && tips.isEmpty()))) {
+                            FramingCheckPill(framing, Modifier.align(Alignment.BottomCenter).padding(10.dp))
+                        }
                     }
                     if (t.items.size > 1) {
                         TimeControl(
@@ -511,25 +567,12 @@ private fun ToolSegment(
     }
 }
 
-fun framingText(code: String, value: Double?): String {
-    val v = value?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: ""
-    return when (code) {
-        "farther" -> "farther from the camera (body $v% smaller)"
-        "closer" -> "closer to the camera (body $v% larger)"
-        "tilted" -> "phone tilted $v°"
-        "left" -> "$v% further left"
-        "right" -> "$v% further right"
-        "proportions" -> "camera height or angle differs"
-        "head_edge" -> "head touches the top edge"
-        "feet_edge" -> "feet touch the bottom edge"
-        else -> code
-    }
-}
-
-/** Round avatar with the account's initial; its menu holds the account, Settings and Sign out. */
+/** Round avatar with the account's initial; its menu holds the account, Settings and Sign out.
+ * [update]: the newer version the server runs, shown as a dot and a menu item. */
 @Composable
-fun UserMenu(username: String, onSettings: () -> Unit, onSignOut: () -> Unit) {
+fun UserMenu(username: String, update: String?, onSettings: () -> Unit, onSignOut: () -> Unit) {
     var open by remember { mutableStateOf(false) }
+    val browser = androidx.compose.ui.platform.LocalUriHandler.current
     Box {
         androidx.compose.material3.Surface(
             onClick = { open = true },
@@ -546,6 +589,18 @@ fun UserMenu(username: String, onSettings: () -> Unit, onSignOut: () -> Unit) {
                 )
             }
         }
+        if (update != null) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(end = 12.dp)
+                    .size(14.dp)
+                    .background(MaterialTheme.colorScheme.surface, CircleShape)
+                    .padding(2.dp)
+                    .background(MaterialTheme.colorScheme.primary, CircleShape)
+                    .semantics { contentDescription = "App update available" },
+            )
+        }
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             Text(
                 username,
@@ -553,6 +608,18 @@ fun UserMenu(username: String, onSettings: () -> Unit, onSignOut: () -> Unit) {
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
             androidx.compose.material3.HorizontalDivider()
+            if (update != null) {
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text("Update to $update") },
+                    leadingIcon = {
+                        Icon(Icons.Outlined.SystemUpdate, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    },
+                    onClick = {
+                        open = false
+                        runCatching { browser.openUri(RELEASES_URL) }
+                    },
+                )
+            }
             androidx.compose.material3.DropdownMenuItem(
                 text = { Text("Settings") },
                 leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) },

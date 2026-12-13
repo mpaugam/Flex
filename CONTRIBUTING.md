@@ -27,7 +27,7 @@ python scripts/demo/seed.py demo               # into a running server (account 
 ```sh
 cd backend && ruff check . ../scripts && ruff format --check . ../scripts && pytest
 cd frontend && npm run lint && npm test && npx playwright test
-cd mobile && ./gradlew assembleDebug lint      # if you touched the app
+cd mobile && ./gradlew assembleDebug testDebugUnitTest lint      # if you touched the app
 ```
 
 - Keep pull requests focused, and describe what changes for the user.
