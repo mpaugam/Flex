@@ -6,6 +6,9 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 ## [Unreleased]
 
+### Fixed
+- `scripts/deploy.ps1` uses Windows OpenSSH explicitly and checks every exit code: an `ssh` shell script earlier in the PATH made it skip the copy and still report the release as staged. It now also checks the version is on the host before saying so.
+
 ## [0.9.7] - 2026-12-13
 
 ### Security

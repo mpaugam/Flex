@@ -46,19 +46,38 @@ $Url = $cfg.url.TrimEnd('/')
 
 function Step($msg) { Write-Host "`n==> $msg" -ForegroundColor Magenta }
 
+# Windows OpenSSH (it uses the Windows ssh-agent), else the first ssh.exe in the PATH.
+# Never a bare "ssh": a shell script of that name earlier in the PATH (a Git Bash shim)
+# cannot run from PowerShell, does nothing and sets no exit code, so an earlier 0 once
+# made a copy that never happened look fine.
+function Find-Tool([string]$name) {
+    $windows = Join-Path $env:WINDIR "System32\OpenSSH\$name"
+    if (Test-Path $windows) { return $windows }
+    return (Get-Command $name -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+}
+$Ssh = Find-Tool 'ssh.exe'
+$Scp = Find-Tool 'scp.exe'
+
+# Fails on a missing exit code too (a command that did not run at all).
+function Assert-Exit([string]$what) {
+    if ($null -eq $LASTEXITCODE -or $LASTEXITCODE -ne 0) { throw "$what failed ($LASTEXITCODE)" }
+}
+
 # Runs a bash script on the host, without sudo. Sent base64-encoded: text piped to ssh
 # from PowerShell gets CRLF line ends, and bash reads the CR as part of the command
 # (that is how a "data\r" folder appeared once).
 function Invoke-Remote([string]$script) {
     $bytes = [Text.Encoding]::UTF8.GetBytes(($script -replace "`r", ''))
-    ssh -o BatchMode=yes $Server "echo $([Convert]::ToBase64String($bytes)) | base64 -d | bash"
-    if ($LASTEXITCODE -ne 0) { throw "Remote command failed ($LASTEXITCODE)" }
+    $global:LASTEXITCODE = $null
+    & $Ssh -o BatchMode=yes $Server "echo $([Convert]::ToBase64String($bytes)) | base64 -d | bash"
+    Assert-Exit 'Remote command'
 }
 
 function Start-Services([string]$version) {
     Step "Starting $Services (sudo password asked by the host)"
-    ssh -t $Server "cd $ComposeDir && sudo docker compose up -d $Services"
-    if ($LASTEXITCODE -ne 0) { throw 'docker compose up failed' }
+    $global:LASTEXITCODE = $null
+    & $Ssh -t $Server "cd $ComposeDir && sudo docker compose up -d $Services"
+    Assert-Exit 'docker compose up'
 
     Step "Checking $Url/api/health"
     for ($i = 0; $i -lt 45; $i++) {
@@ -106,13 +125,17 @@ foreach ($image in $Images) {
     $tar = Join-Path $env:TEMP "$image.tar"
     docker save "${image}:$version" "${image}:latest" -o $tar
     if ($LASTEXITCODE -ne 0) { throw "docker save $image failed" }
-    scp -q $tar "${Server}:/tmp/$image.tar"
-    if ($LASTEXITCODE -ne 0) { throw "scp $image failed" }
+    $global:LASTEXITCODE = $null
+    & $Scp -q $tar "${Server}:/tmp/$image.tar"
+    Assert-Exit "scp $image"
     Remove-Item $tar
 }
 
 Step 'Loading the images on the host'
 Invoke-Remote 'docker load < /tmp/flex-backend.tar && docker load < /tmp/flex-frontend.tar && rm /tmp/flex-*.tar'
+
+# The tags must really be on the host before anything says "staged".
+Invoke-Remote "docker image inspect flex-backend:$version flex-frontend:$version > /dev/null"
 
 if ($Stage) {
     Write-Host "Staged $version (tagged latest), not started. Start it: ssh -t $Server 'cd $ComposeDir && sudo docker compose up -d $Services'" -ForegroundColor Green
