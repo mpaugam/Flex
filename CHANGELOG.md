@@ -6,6 +6,8 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 ## [Unreleased]
 
+## [0.9.8] - 2026-12-13
+
 ### Added
 - Android: after an upload, the app waits for the server to detect and align the photos, then lists what to change in each one (distance, tilt, position, no body found). **Retake** opens the camera on those photos only and replaces them in the same session. When nothing is wrong, it says so.
 - Android: when the server runs a newer version than the app, a dot on the avatar, an entry in its menu and a line in Settings lead to the releases page. The app compares itself with your server only, never with GitHub.
@@ -211,7 +213,8 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 The first versions: accounts and single sign-on, uploads, pose detection and skeleton alignment, the alignment lab, viewer and timeline, adjust dialog and review queue, compare, exports (before/after, timelapse, face blur), share links, ZIP import with manual sorting, reminders, and deployment scripts.
 
-[Unreleased]: https://github.com/mpaugam/Flex/compare/v0.9.7...HEAD
+[Unreleased]: https://github.com/mpaugam/Flex/compare/v0.9.8...HEAD
+[0.9.8]: https://github.com/mpaugam/Flex/compare/v0.9.7...v0.9.8
 [0.9.7]: https://github.com/mpaugam/Flex/compare/v0.9.6...v0.9.7
 [0.9.6]: https://github.com/mpaugam/Flex/compare/v0.9.5...v0.9.6
 [0.9.5]: https://github.com/mpaugam/Flex/compare/v0.9.4...v0.9.5
