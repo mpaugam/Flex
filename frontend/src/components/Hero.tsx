@@ -3,19 +3,19 @@ import { useState } from "react";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import {
-  cmToLength,
   daysBetween,
   formatDay,
   formatDelta,
   formatWeekday,
   formatWeight,
   kgToUnit,
-  lengthToCm,
-  lengthUnit,
+  measureFromDisplay,
+  measureToDisplay,
+  measureUnit,
 } from "../format";
 import { strings } from "../strings";
-import type { Entry, FramingHint, Measurement, Phase } from "../types";
-import { MEASUREMENTS, PHASES } from "../types";
+import type { Conditions, Entry, FramingHint, Measurement, Phase } from "../types";
+import { CONDITIONS, MEASUREMENTS, PHASES, SKINFOLDS, TAPE } from "../types";
 import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon, TrashIcon } from "./Icons";
 import Modal from "./Modal";
 import styles from "./Hero.module.css";
@@ -128,7 +128,6 @@ export default function Hero({
 }) {
   const { user } = useAuth();
   const unit = user?.weight_unit ?? "kg";
-  const length = lengthUnit(unit);
   const entry = entries[index];
   const [deltaBase, setDeltaBase] = useState<DeltaBase>(readDeltaBase);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -147,6 +146,7 @@ export default function Hero({
       <div className={styles.summary}>
         <MetricsForm
           entry={entry}
+          entries={entries}
           activePhase={phaseAt(entries, index)?.phase ?? null}
           unit={unit}
           onCancel={() => onEditing(false)}
@@ -166,8 +166,8 @@ export default function Hero({
   const main: Metric[] = shown.filter((m) => m === "weight" || m === "fat" || m === "waist_cm");
   const secondary = shown.filter((m) => !main.includes(m));
   const convert = (m: Metric, v: number) =>
-    m === "weight" ? kgToUnit(v, unit) : m === "fat" ? v : cmToLength(v, unit);
-  const unitOf = (m: Metric) => (m === "weight" ? unit : m === "fat" ? "%" : length);
+    m === "weight" ? kgToUnit(v, unit) : m === "fat" ? v : measureToDisplay(m, v, unit);
+  const unitOf = (m: Metric) => (m === "weight" ? unit : m === "fat" ? "%" : measureUnit(m, unit));
   const labelOf = (m: Metric) =>
     m === "weight" ? strings.add.weight : m === "fat" ? strings.add.bodyFat : strings.measure[m];
   const deltaOf = (m: Metric) => {
@@ -215,6 +215,7 @@ export default function Hero({
       {deleteDialog}
       <div className={styles.summaryHead}>
         <span className={styles.headTitle}>{strings.viewer.since}</span>
+        {entry.conditions && <span className="chip">{strings.measure[entry.conditions]}</span>}
         <div className="segmented segmented-sm" role="group" aria-label={strings.viewer.sinceToggle}>
           {(["first", "previous"] as const).map((b) => (
             <button key={b} aria-pressed={deltaBase === b} onClick={() => chooseBase(b)}>
@@ -317,26 +318,36 @@ function DeltaPill({ delta, unit }: { delta: number | null | undefined; unit: st
 /** Weight, body fat, tape measurements and phase of one session. */
 function MetricsForm({
   entry,
+  entries,
   activePhase,
   unit,
   onCancel,
   onSaved,
 }: {
   entry: Entry;
+  /** Every entry: the form shows the measurements recorded at least once. */
+  entries: Entry[];
   /** The phase running at this entry, set here or inherited from an earlier one. */
   activePhase: Phase | null;
   unit: "kg" | "lb";
   onCancel: () => void;
   onSaved: () => void;
 }) {
-  const length = lengthUnit(unit);
   const [weight, setWeight] = useState(entry.weight_kg != null ? kgToUnit(entry.weight_kg, unit).toFixed(1) : "");
   const [fat, setFat] = useState(entry.body_fat_pct != null ? String(entry.body_fat_pct) : "");
   const [sizes, setSizes] = useState<Record<Measurement, string>>(() =>
     Object.fromEntries(
-      MEASUREMENTS.map((m) => [m, entry[m] != null ? cmToLength(entry[m] as number, unit).toFixed(1) : ""]),
+      MEASUREMENTS.map((m) => [
+        m,
+        entry[m] != null ? measureToDisplay(m, entry[m] as number, unit).toFixed(1) : "",
+      ]),
     ) as Record<Measurement, string>,
   );
+  // Only the measurements ever recorded, plus those added here: not a wall of boxes.
+  const [shown, setShown] = useState<Set<Measurement>>(
+    () => new Set(MEASUREMENTS.filter((m) => entries.some((e) => e[m] != null))),
+  );
+  const [conditions, setConditions] = useState<Conditions | "">(entry.conditions ?? "");
   const [phase, setPhase] = useState<Phase | "">(activePhase ?? "");
   const [error, setError] = useState<string | null>(null);
 
@@ -348,8 +359,12 @@ function MetricsForm({
         unit,
         body_fat_pct: fat ? Number(fat) : null,
         ...Object.fromEntries(
-          MEASUREMENTS.map((m) => [m, sizes[m] ? Number(lengthToCm(Number(sizes[m]), unit).toFixed(1)) : null]),
+          MEASUREMENTS.map((m) => [
+            m,
+            sizes[m] ? Number(measureFromDisplay(m, Number(sizes[m]), unit).toFixed(1)) : null,
+          ]),
         ),
+        conditions: conditions || null,
         // The phase running here: keeping the inherited one changes nothing, another one
         // starts at this entry, none clears what this entry started.
         phase: !phase ? null : phase === activePhase && !entry.phase ? null : phase,
@@ -397,16 +412,68 @@ function MetricsForm({
               ))}
             </select>
           </label>
+          <label className={styles.metricField}>
+            <span>{strings.measure.conditions}</span>
+            <select
+              className="input"
+              value={conditions}
+              onChange={(e) => setConditions(e.target.value as Conditions | "")}
+            >
+              <option value="">{strings.measure.conditionsNone}</option>
+              {CONDITIONS.map((c) => (
+                <option key={c} value={c}>
+                  {strings.measure[c]}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       </fieldset>
-      <fieldset className={styles.formGroup}>
-        <legend className="section-title">{strings.viewer.measuresTape}</legend>
-        <div className={styles.metricGrid}>
-          {MEASUREMENTS.map((m) => (
-            <span key={m}>{field(strings.measure[m], sizes[m], (v) => setSizes((s) => ({ ...s, [m]: v })), length)}</span>
-          ))}
-        </div>
-      </fieldset>
+      {[
+        [strings.viewer.measuresTape, TAPE],
+        [strings.measure.skinfolds, SKINFOLDS],
+      ].map(([title, group]) => {
+        const visible = (group as readonly Measurement[]).filter((m) => shown.has(m));
+        if (visible.length === 0) return null;
+        return (
+          <fieldset key={title as string} className={styles.formGroup}>
+            <legend className="section-title">{title as string}</legend>
+            <div className={styles.metricGrid}>
+              {visible.map((m) => (
+                <span key={m}>
+                  {field(
+                    strings.measure[m],
+                    sizes[m],
+                    (v) => setSizes((s) => ({ ...s, [m]: v })),
+                    measureUnit(m, unit),
+                  )}
+                </span>
+              ))}
+            </div>
+          </fieldset>
+        );
+      })}
+      {shown.size < MEASUREMENTS.length && (
+        <label className={styles.addMeasure}>
+          <PlusIcon size={16} />
+          <select
+            className="input"
+            value=""
+            aria-label={strings.measure.add}
+            onChange={(e) => {
+              const m = e.target.value as Measurement;
+              if (m) setShown((s) => new Set([...s, m]));
+            }}
+          >
+            <option value="">{strings.measure.add}</option>
+            {MEASUREMENTS.filter((m) => !shown.has(m)).map((m) => (
+              <option key={m} value={m}>
+                {strings.measure[m]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <div className={styles.metricActions}>
         {error && <span className="error">{error}</span>}
         <button className="btn btn-text" type="button" onClick={onCancel}>

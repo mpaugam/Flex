@@ -1,5 +1,6 @@
 import { LOCALE } from "./strings";
-import type { WeightUnit } from "./types";
+import type { Measurement, WeightUnit } from "./types";
+import { isSkinfold } from "./types";
 
 const LB_PER_KG = 2.20462262185;
 
@@ -45,6 +46,12 @@ const CM_PER_IN = 2.54;
 /** Body measurements follow the weight unit: centimetres with kg, inches with lb. */
 export const lengthUnit = (unit: WeightUnit) => (unit === "lb" ? "in" : "cm");
 export const cmToLength = (cm: number, unit: WeightUnit) => (unit === "lb" ? cm / CM_PER_IN : cm);
+/** A measurement as shown: tape in the user's length unit, skinfolds always in mm. */
+export const measureUnit = (m: Measurement, unit: WeightUnit) => (isSkinfold(m) ? "mm" : lengthUnit(unit));
+export const measureToDisplay = (m: Measurement, value: number, unit: WeightUnit) =>
+  isSkinfold(m) ? value : cmToLength(value, unit);
+export const measureFromDisplay = (m: Measurement, value: number, unit: WeightUnit) =>
+  isSkinfold(m) ? value : lengthToCm(value, unit);
 export const lengthToCm = (value: number, unit: WeightUnit) => (unit === "lb" ? value * CM_PER_IN : value);
 
 export function formatWeight(kg: number, unit: WeightUnit): string {

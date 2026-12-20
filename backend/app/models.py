@@ -117,8 +117,27 @@ class Entry(Base):
     # Tape measurements, always stored in centimetres.
     waist_cm: Mapped[float | None] = mapped_column(Float)
     chest_cm: Mapped[float | None] = mapped_column(Float)
+    neck_cm: Mapped[float | None] = mapped_column(Float)
+    shoulders_cm: Mapped[float | None] = mapped_column(Float)
+    hips_cm: Mapped[float | None] = mapped_column(Float)
+    abdomen_cm: Mapped[float | None] = mapped_column(Float)  # at the navel
+    # arm_cm and thigh_cm predate left and right: "side not specified", never guessed.
     arm_cm: Mapped[float | None] = mapped_column(Float)
+    arm_left_cm: Mapped[float | None] = mapped_column(Float)
+    arm_right_cm: Mapped[float | None] = mapped_column(Float)
+    forearm_left_cm: Mapped[float | None] = mapped_column(Float)
+    forearm_right_cm: Mapped[float | None] = mapped_column(Float)
     thigh_cm: Mapped[float | None] = mapped_column(Float)
+    thigh_left_cm: Mapped[float | None] = mapped_column(Float)
+    thigh_right_cm: Mapped[float | None] = mapped_column(Float)
+    calf_left_cm: Mapped[float | None] = mapped_column(Float)
+    calf_right_cm: Mapped[float | None] = mapped_column(Float)
+    # Skinfolds, in millimetres.
+    skinfold_abdominal_mm: Mapped[float | None] = mapped_column(Float)
+    skinfold_suprailiac_mm: Mapped[float | None] = mapped_column(Float)
+    skinfold_thigh_mm: Mapped[float | None] = mapped_column(Float)
+    # When they were taken: morning_fasted, post_workout or other.
+    conditions: Mapped[str | None] = mapped_column(String(16))
     # A training phase that starts with this entry and lasts until the next entry that
     # starts one (bulk, cut, maintain, recovery).
     phase: Mapped[str | None] = mapped_column(String(16))

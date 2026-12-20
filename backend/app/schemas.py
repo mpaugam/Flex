@@ -2,7 +2,7 @@ import re
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models import AlignStatus, ReminderInterval, Slot, WeightUnit
 
@@ -191,9 +191,39 @@ class PhotoOut(BaseModel):
     urls: PhotoUrls
 
 
-MEASUREMENTS = ("waist_cm", "chest_cm", "arm_cm", "thigh_cm")
+# Tape measurements in centimetres, with their accepted range (exclusive). arm_cm and thigh_cm
+# predate left and right: "side not specified", kept as recorded, never moved by a migration.
+TAPE_RANGES: dict[str, tuple[float, float]] = {
+    "waist_cm": (10, 400),
+    "chest_cm": (10, 400),
+    "neck_cm": (10, 120),
+    "shoulders_cm": (30, 300),
+    "hips_cm": (10, 400),
+    "abdomen_cm": (10, 400),
+    "arm_cm": (5, 200),
+    "arm_left_cm": (5, 200),
+    "arm_right_cm": (5, 200),
+    "forearm_left_cm": (5, 150),
+    "forearm_right_cm": (5, 150),
+    "thigh_cm": (5, 300),
+    "thigh_left_cm": (5, 300),
+    "thigh_right_cm": (5, 300),
+    "calf_left_cm": (5, 200),
+    "calf_right_cm": (5, 200),
+}
+# Skinfolds in millimetres: shown as they are, never turned into a body fat percentage.
+SKINFOLD_RANGES: dict[str, tuple[float, float]] = {
+    "skinfold_abdominal_mm": (0.5, 150),
+    "skinfold_suprailiac_mm": (0.5, 150),
+    "skinfold_thigh_mm": (0.5, 150),
+}
+MEASUREMENT_RANGES = {**TAPE_RANGES, **SKINFOLD_RANGES}
+MEASUREMENTS = tuple(MEASUREMENT_RANGES)
 Phase = Literal["bulk", "cut", "maintain", "recovery"]
 PHASES = ("bulk", "cut", "maintain", "recovery")
+# When the measurements were taken: a waist after dinner is not comparable with a fasted one.
+Conditions = Literal["morning_fasted", "post_workout", "other"]
+CONDITIONS = ("morning_fasted", "post_workout", "other")
 
 
 class EntryOut(BaseModel):
@@ -204,8 +234,24 @@ class EntryOut(BaseModel):
     note: str | None
     waist_cm: float | None = None
     chest_cm: float | None = None
+    neck_cm: float | None = None
+    shoulders_cm: float | None = None
+    hips_cm: float | None = None
+    abdomen_cm: float | None = None
     arm_cm: float | None = None
+    arm_left_cm: float | None = None
+    arm_right_cm: float | None = None
+    forearm_left_cm: float | None = None
+    forearm_right_cm: float | None = None
     thigh_cm: float | None = None
+    thigh_left_cm: float | None = None
+    thigh_right_cm: float | None = None
+    calf_left_cm: float | None = None
+    calf_right_cm: float | None = None
+    skinfold_abdominal_mm: float | None = None
+    skinfold_suprailiac_mm: float | None = None
+    skinfold_thigh_mm: float | None = None
+    conditions: Conditions | None = None
     phase: Phase | None = None
     photos: list[PhotoOut]
 
@@ -216,12 +262,38 @@ class EntryUpdate(BaseModel):
     unit: WeightUnit | None = None
     body_fat_pct: float | None = Field(default=None, ge=1, le=75)
     note: str | None = Field(default=None, max_length=NOTE_MAX)
-    # Centimetres (the app converts from inches). null clears.
-    waist_cm: float | None = Field(default=None, gt=10, lt=400)
-    chest_cm: float | None = Field(default=None, gt=10, lt=400)
-    arm_cm: float | None = Field(default=None, gt=5, lt=200)
-    thigh_cm: float | None = Field(default=None, gt=5, lt=300)
+    # Tape in centimetres (the app converts from inches), skinfolds in millimetres; ranges in
+    # MEASUREMENT_RANGES. null clears.
+    waist_cm: float | None = None
+    chest_cm: float | None = None
+    neck_cm: float | None = None
+    shoulders_cm: float | None = None
+    hips_cm: float | None = None
+    abdomen_cm: float | None = None
+    arm_cm: float | None = None
+    arm_left_cm: float | None = None
+    arm_right_cm: float | None = None
+    forearm_left_cm: float | None = None
+    forearm_right_cm: float | None = None
+    thigh_cm: float | None = None
+    thigh_left_cm: float | None = None
+    thigh_right_cm: float | None = None
+    calf_left_cm: float | None = None
+    calf_right_cm: float | None = None
+    skinfold_abdominal_mm: float | None = None
+    skinfold_suprailiac_mm: float | None = None
+    skinfold_thigh_mm: float | None = None
+    conditions: Conditions | None = None
     phase: Phase | None = None
+
+    @model_validator(mode="after")
+    def measurements_in_range(self) -> "EntryUpdate":
+        for name, (low, high) in MEASUREMENT_RANGES.items():
+            value = getattr(self, name)
+            if value is not None and not low < value < high:
+                unit = "mm" if name.endswith("_mm") else "cm"
+                raise ValueError(f"{name} must be between {low:g} and {high:g} {unit}")
+        return self
 
 
 class ExifOut(BaseModel):

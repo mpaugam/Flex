@@ -179,3 +179,11 @@
 .compact .chart {
   min-height: 96px;
 }
+
+.menu {
+  width: auto;
+  height: 32px;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: var(--text-xs);
+}

@@ -58,22 +58,46 @@ export interface Photo {
   urls: PhotoUrls;
 }
 
-export const MEASUREMENTS = ["waist_cm", "chest_cm", "arm_cm", "thigh_cm"] as const;
+/** Tape measurements, stored in centimetres. arm_cm and thigh_cm predate left and right:
+ * "side not specified". */
+export const TAPE = [
+  "waist_cm",
+  "chest_cm",
+  "neck_cm",
+  "shoulders_cm",
+  "hips_cm",
+  "abdomen_cm",
+  "arm_left_cm",
+  "arm_right_cm",
+  "arm_cm",
+  "forearm_left_cm",
+  "forearm_right_cm",
+  "thigh_left_cm",
+  "thigh_right_cm",
+  "thigh_cm",
+  "calf_left_cm",
+  "calf_right_cm",
+] as const;
+/** Skinfolds, in millimetres in every unit system, never turned into a body fat %. */
+export const SKINFOLDS = ["skinfold_abdominal_mm", "skinfold_suprailiac_mm", "skinfold_thigh_mm"] as const;
+export const MEASUREMENTS = [...TAPE, ...SKINFOLDS] as const;
 export type Measurement = (typeof MEASUREMENTS)[number];
+export const isSkinfold = (m: Measurement) => m.endsWith("_mm");
+export const CONDITIONS = ["morning_fasted", "post_workout", "other"] as const;
+export type Conditions = (typeof CONDITIONS)[number];
 export const PHASES = ["bulk", "cut", "maintain", "recovery"] as const;
 export type Phase = (typeof PHASES)[number];
 
-export interface Entry {
+export type Entry = EntryFields & Record<Measurement, number | null>;
+
+interface EntryFields {
   id: number;
   taken_on: string; // YYYY-MM-DD
   weight_kg: number | null;
   body_fat_pct: number | null;
   note: string | null;
-  // Tape measurements, always in centimetres.
-  waist_cm: number | null;
-  chest_cm: number | null;
-  arm_cm: number | null;
-  thigh_cm: number | null;
+  /** When the measurements were taken. */
+  conditions: Conditions | null;
   /** A phase that starts with this entry and runs until the next one that sets one. */
   phase: Phase | null;
   photos: Photo[];

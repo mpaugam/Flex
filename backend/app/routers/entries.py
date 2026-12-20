@@ -126,6 +126,8 @@ def update_entry(
             setattr(entry, name, getattr(body, name))
     if "phase" in fields:
         entry.phase = body.phase
+    if "conditions" in fields:
+        entry.conditions = body.conditions
     db.commit()
     if "taken_on" in fields:
         # The order changed, so the default reference (the earliest photo) may have too.

@@ -1,9 +1,9 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { cmToLength, formatDay, kgToUnit, lengthUnit, parseDay } from "../format";
+import { formatDay, kgToUnit, measureToDisplay, measureUnit, parseDay } from "../format";
 import { strings } from "../strings";
-import type { Entry, Measurement, Phase, WeightUnit } from "../types";
-import { MEASUREMENTS } from "../types";
+import type { Conditions, Entry, Measurement, Phase, WeightUnit } from "../types";
+import { CONDITIONS, MEASUREMENTS } from "../types";
 import styles from "./TrendsCard.module.css";
 
 type Metric = "weight" | "fat" | Measurement;
@@ -14,9 +14,12 @@ const label = (m: Metric) => (m === "weight" || m === "fat" ? strings.trends[m] 
 function valueOf(e: Entry, metric: Metric, unit: WeightUnit): number | null {
   if (metric === "weight") return e.weight_kg != null ? kgToUnit(e.weight_kg, unit) : null;
   if (metric === "fat") return e.body_fat_pct;
-  const cm = e[metric];
-  return cm != null ? cmToLength(cm, unit) : null;
+  const value = e[metric];
+  return value != null ? measureToDisplay(metric, value, unit) : null;
 }
+
+/** More measures than this: a menu instead of a row of buttons. */
+const MAX_BUTTONS = 6;
 
 const PAD = { top: 12, right: 10, bottom: 20, left: 34 };
 
@@ -33,30 +36,79 @@ interface Props {
  * current entry highlighted, crosshair and tooltip on hover, click to jump. */
 export default function TrendsCard({ entries, index, unit, onSelect, compact = false }: Props) {
   const [metric, setMetric] = useState<Metric>("weight");
+  const [conditions, setConditions] = useState<Conditions | "">("");
   // Only the measures that were recorded at least once.
   const available = METRICS.filter((m) => entries.some((e) => valueOf(e, m, unit) != null));
   const shownMetric = available.includes(metric) ? metric : (available[0] ?? "weight");
+  // Conditions recorded at least once: a filter, since a waist after dinner and a fasted one
+  // do not compare.
+  const recorded = CONDITIONS.filter((c) => entries.some((e) => e.conditions === c));
+  const filter = conditions && recorded.includes(conditions) ? conditions : "";
 
   return (
     <section className={`${styles.card} ${compact ? styles.compact : ""}`}>
       <header className={styles.header}>
         {!compact && <h2 className={styles.title}>{strings.trends.title}</h2>}
-        {available.length > 1 && (
-          <div className="segmented segmented-sm">
-            {available.map((m) => (
-              <button key={m} aria-pressed={shownMetric === m} onClick={() => setMetric(m)}>
-                {label(m)}
-              </button>
+        {recorded.length > 0 && (
+          <select
+            className={`input ${styles.menu}`}
+            aria-label={strings.measure.conditions}
+            value={filter}
+            onChange={(e) => setConditions(e.target.value as Conditions | "")}
+          >
+            <option value="">{strings.measure.conditionsAll}</option>
+            {recorded.map((c) => (
+              <option key={c} value={c}>
+                {strings.measure[c]}
+              </option>
             ))}
-          </div>
+          </select>
+        )}
+        {available.length > MAX_BUTTONS ? (
+          <select
+            className={`input ${styles.menu}`}
+            aria-label={strings.trends.title}
+            value={shownMetric}
+            onChange={(e) => setMetric(e.target.value as Metric)}
+          >
+            {available.map((m) => (
+              <option key={m} value={m}>
+                {label(m)}
+              </option>
+            ))}
+          </select>
+        ) : (
+          available.length > 1 && (
+            <div className="segmented segmented-sm">
+              {available.map((m) => (
+                <button key={m} aria-pressed={shownMetric === m} onClick={() => setMetric(m)}>
+                  {label(m)}
+                </button>
+              ))}
+            </div>
+          )
         )}
       </header>
-      <Chart entries={entries} index={index} unit={unit} metric={shownMetric} onSelect={onSelect} />
+      <Chart
+        entries={entries}
+        index={index}
+        unit={unit}
+        metric={shownMetric}
+        conditions={filter || null}
+        onSelect={onSelect}
+      />
     </section>
   );
 }
 
-function Chart({ entries, index, unit, metric, onSelect }: Props & { metric: Metric }) {
+function Chart({
+  entries,
+  index,
+  unit,
+  metric,
+  conditions,
+  onSelect,
+}: Props & { metric: Metric; conditions: Conditions | null }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 600, height: 96 });
   const [hover, setHover] = useState<number | null>(null);
@@ -72,13 +124,16 @@ function Chart({ entries, index, unit, metric, onSelect }: Props & { metric: Met
     return () => observer.disconnect();
   }, []);
 
-  const suffix = metric === "weight" ? ` ${unit}` : metric === "fat" ? "%" : ` ${lengthUnit(unit)}`;
+  const suffix = metric === "weight" ? ` ${unit}` : metric === "fat" ? "%" : ` ${measureUnit(metric, unit)}`;
 
   const geometry = useMemo(() => {
     const times = entries.map((e) => parseDay(e.taken_on).getTime());
     const t0 = Math.min(...times);
     const t1 = Math.max(...times);
-    const values = entries.map((e) => valueOf(e, metric, unit));
+    // Filtered on conditions: the other entries keep their place on the time axis, no point.
+    const values = entries.map((e) =>
+      conditions && e.conditions !== conditions ? null : valueOf(e, metric, unit),
+    );
     const present = values.filter((v): v is number => v != null);
     if (present.length < 1) return null;
     const lo = Math.min(...present);
@@ -108,7 +163,7 @@ function Chart({ entries, index, unit, metric, onSelect }: Props & { metric: Met
       if (PAD.left + innerW - at > 24) years.push({ year, x: at });
     }
     return { points, ticks, y, bands, years, xOf: (i: number) => x(times[i]) };
-  }, [entries, width, height, metric, unit]);
+  }, [entries, width, height, metric, unit, conditions]);
 
   if (!geometry || geometry.points.length < 2) {
     return (

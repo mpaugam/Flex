@@ -52,7 +52,17 @@ def export_zip(user: User = Depends(get_current_user), db: Session = Depends(get
     rows = io.StringIO()
     writer = csv.writer(rows)
     writer.writerow(
-        ["date", "weight_kg", "weight_lb", "body_fat_pct", *MEASUREMENTS, "phase", "note", "photos"]
+        [
+            "date",
+            "weight_kg",
+            "weight_lb",
+            "body_fat_pct",
+            *MEASUREMENTS,
+            "conditions",
+            "phase",
+            "note",
+            "photos",
+        ]
     )
     tmp_dir = get_settings().data_dir / "tmp"
     tmp_dir.mkdir(parents=True, exist_ok=True)
@@ -84,6 +94,7 @@ def export_zip(user: User = Depends(get_current_user), db: Session = Depends(get
                         f"{value:.1f}" if (value := getattr(entry, name)) is not None else ""
                         for name in MEASUREMENTS
                     ),
+                    entry.conditions or "",
                     entry.phase or "",
                     entry.note or "",
                     " ".join(names),

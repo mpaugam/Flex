@@ -10,7 +10,7 @@ from app import storage
 from app.config import get_settings
 from app.imaging import InvalidImage, ProcessedImage, process_upload
 from app.models import AlignStatus, Entry, Photo, Slot, User
-from app.schemas import EntryOut, PhotoOut, PhotoUrls, clean_bonus_label
+from app.schemas import MEASUREMENTS, EntryOut, PhotoOut, PhotoUrls, clean_bonus_label
 
 CHUNK = 1024 * 1024
 
@@ -184,10 +184,8 @@ def entry_out(entry: Entry) -> EntryOut:
         weight_kg=entry.weight_kg,
         body_fat_pct=entry.body_fat_pct,
         note=entry.note,
-        waist_cm=entry.waist_cm,
-        chest_cm=entry.chest_cm,
-        arm_cm=entry.arm_cm,
-        thigh_cm=entry.thigh_cm,
+        **{name: getattr(entry, name) for name in MEASUREMENTS},
+        conditions=entry.conditions,
         phase=entry.phase,
         photos=[photo_out(p) for p in sorted(entry.photos, key=lambda p: order.index(p.slot))],
     )

@@ -1,5 +1,6 @@
 import type {
   AccessToken,
+  Conditions,
   Adjust,
   AdminUser,
   AuthConfig,
@@ -8,6 +9,7 @@ import type {
   ImportBatch,
   ImportResult,
   ImportSummary,
+  Measurement,
   Look,
   Phase,
   Photo,
@@ -106,12 +108,9 @@ export const api = {
       weight?: number | null;
       unit?: WeightUnit;
       body_fat_pct?: number | null;
-      waist_cm?: number | null;
-      chest_cm?: number | null;
-      arm_cm?: number | null;
-      thigh_cm?: number | null;
+      conditions?: Conditions | null;
       phase?: Phase | null;
-    },
+    } & Partial<Record<Measurement, number | null>>,
   ) => request<Entry>(`/entries/${id}`, json("PATCH", patch)),
   deleteEntry: (id: number) => request<void>(`/entries/${id}`, { method: "DELETE" }),
   deletePhoto: (id: number) => request<void>(`/photos/${id}`, { method: "DELETE" }),

@@ -30,6 +30,18 @@ import androidx.compose.ui.unit.dp
 import app.flex.mobile.data.AppContainer
 import app.flex.mobile.data.api.Entry
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import app.flex.mobile.data.CONDITIONS
+import app.flex.mobile.data.MEASURES
+import app.flex.mobile.data.Measure
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -44,12 +56,14 @@ import app.flex.mobile.ui.common.slotName
 private const val LB_PER_KG = 2.20462262185
 private const val CM_PER_IN = 2.54
 
-/** Weight, body fat and tape measurements of one session, in the user's units (kg and cm,
- * or lb and in). The API always stores kg and cm. */
+/** Weight, body fat, tape measurements and skinfolds of one session, in the user's units (kg
+ * and cm, or lb and in; skinfolds always in mm). The API always stores kg and cm. Only the
+ * measurements recorded in some session are shown, plus those added with "Add a measurement". */
 @Composable
 fun MetricsDialog(
     container: AppContainer,
     entry: Entry,
+    entries: List<Entry>,
     imperial: Boolean,
     onDismiss: () -> Unit,
     onSaved: () -> Unit,
@@ -61,16 +75,23 @@ fun MetricsDialog(
 
     var weight by remember { mutableStateOf(fmt(entry.weight_kg?.let { if (imperial) it * LB_PER_KG else it })) }
     var fat by remember { mutableStateOf(fmt(entry.body_fat_pct)) }
-    var waist by remember { mutableStateOf(fmt(len(entry.waist_cm))) }
-    var chest by remember { mutableStateOf(fmt(len(entry.chest_cm))) }
-    var arm by remember { mutableStateOf(fmt(len(entry.arm_cm))) }
-    var thigh by remember { mutableStateOf(fmt(len(entry.thigh_cm))) }
+    // Each measurement as typed, keyed by its API field; as first shown in [initialSizes], so a
+    // field left alone is not sent (no rounding drift between units).
+    val initialSizes = remember {
+        MEASURES.associate { m -> m.key to fmt(m.of(entry)?.let { if (m.skinfold) it else len(it) }) }
+    }
+    val sizes = remember { mutableStateMapOf<String, String>().apply { putAll(initialSizes) } }
+    val shown = remember {
+        mutableStateListOf<Measure>().apply { addAll(MEASURES.filter { m -> entries.any { m.of(it) != null } }) }
+    }
+    var conditions by remember { mutableStateOf(entry.conditions) }
+    var adding by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    // As first shown: a field left alone is not sent (no rounding drift between units).
-    val initial = remember { Initial(weight, fat, waist, chest, arm, thigh) }
+    val initial = remember { Initial(weight, fat) }
     val scope = rememberCoroutineScope()
 
-    fun toCm(text: String): Double? = text.replace(',', '.').toDoubleOrNull()?.let { if (imperial) it * CM_PER_IN else it }
+    fun toApi(m: Measure, text: String): Double? =
+        text.replace(',', '.').toDoubleOrNull()?.let { if (m.skinfold || !imperial) it else it * CM_PER_IN }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -102,14 +123,48 @@ fun MetricsDialog(
                     field("Weight", weightUnit, weight, Modifier.weight(1f)) { weight = it }
                     field("Body fat", "%", fat, Modifier.weight(1f)) { fat = it }
                 }
-                heading("Tape")
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    field("Waist", lengthUnit, waist, Modifier.weight(1f)) { waist = it }
-                    field("Chest", lengthUnit, chest, Modifier.weight(1f)) { chest = it }
+                heading("Conditions")
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CONDITIONS.forEach { (value, label) ->
+                        FilterChip(
+                            selected = conditions == value,
+                            onClick = { conditions = if (conditions == value) null else value },
+                            label = { Text(label) },
+                        )
+                    }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    field("Arm", lengthUnit, arm, Modifier.weight(1f)) { arm = it }
-                    field("Thigh", lengthUnit, thigh, Modifier.weight(1f)) { thigh = it }
+                for ((title, group) in listOf("Tape" to shown.filter { !it.skinfold }, "Skinfolds" to shown.filter { it.skinfold })) {
+                    if (group.isEmpty()) continue
+                    heading(title)
+                    group.chunked(2).forEach { pair ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            pair.forEach { m ->
+                                field(m.label, if (m.skinfold) "mm" else lengthUnit, sizes[m.key].orEmpty(), Modifier.weight(1f)) {
+                                    sizes[m.key] = it
+                                }
+                            }
+                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+                val hidden = MEASURES.filter { it !in shown }
+                if (hidden.isNotEmpty()) {
+                    Box {
+                        TextButton(onClick = { adding = true }) {
+                            Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Add a measurement")
+                        }
+                        DropdownMenu(expanded = adding, onDismissRequest = { adding = false }) {
+                            hidden.forEach { m ->
+                                DropdownMenuItem(text = { Text(m.label) }, onClick = {
+                                    shown.add(m)
+                                    shown.sortBy { MEASURES.indexOf(it) }
+                                    adding = false
+                                })
+                            }
+                        }
+                    }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
@@ -124,10 +179,11 @@ fun MetricsDialog(
                             patch["unit"] = weightUnit
                         }
                         if (fat != initial.fat) patch["body_fat_pct"] = fat.replace(',', '.').toDoubleOrNull()
-                        if (waist != initial.waist) patch["waist_cm"] = toCm(waist)
-                        if (chest != initial.chest) patch["chest_cm"] = toCm(chest)
-                        if (arm != initial.arm) patch["arm_cm"] = toCm(arm)
-                        if (thigh != initial.thigh) patch["thigh_cm"] = toCm(thigh)
+                        MEASURES.forEach { m ->
+                            val text = sizes[m.key].orEmpty()
+                            if (text != initialSizes[m.key]) patch[m.key] = toApi(m, text)
+                        }
+                        if (conditions != entry.conditions) patch["conditions"] = conditions
                         if (patch.isNotEmpty()) container.api.updateEntry(entry.id, patch)
                         onSaved()
                     } catch (e: Exception) {
@@ -234,11 +290,4 @@ private fun DeleteChoice(selected: Boolean, title: String, supporting: String, o
     }
 }
 
-private data class Initial(
-    val weight: String,
-    val fat: String,
-    val waist: String,
-    val chest: String,
-    val arm: String,
-    val thigh: String,
-)
+private data class Initial(val weight: String, val fat: String)

@@ -33,7 +33,7 @@ from app.config import get_settings
 from app.db import get_sessionmaker
 from app.imaging import VARIANTS, InvalidImage, process_upload
 from app.models import AlignStatus, Entry, Photo, ReminderInterval, Slot, User, WeightUnit
-from app.schemas import MEASUREMENTS, PHASES, clean_bonus_label
+from app.schemas import CONDITIONS, MEASUREMENT_RANGES, MEASUREMENTS, PHASES, clean_bonus_label
 
 log = logging.getLogger(__name__)
 MANIFEST = "flex-backup.json"
@@ -76,6 +76,7 @@ def entry_record(entry: Entry, photo_files: dict[int, str]) -> dict:
         "taken_on": entry.taken_on.isoformat(),
         **{name: getattr(entry, name) for name in ENTRY_NUMBERS},
         "phase": entry.phase,
+        "conditions": entry.conditions,
         "note": entry.note,
         "photos": photos,
     }
@@ -225,7 +226,7 @@ def _number(value, low: float, high: float) -> float | None:
 NUMBER_RANGES = {
     "weight_kg": (0, 700),
     "body_fat_pct": (0, 100),
-    **{name: (0, 400) for name in MEASUREMENTS},
+    **MEASUREMENT_RANGES,
 }
 
 
@@ -326,6 +327,8 @@ def restore_archive(db: Session, job: RestoreJob, archive: zipfile.ZipFile) -> N
                 changed = True
         if record.get("phase") in PHASES and entry.phase is None:
             entry.phase, changed = record["phase"], True
+        if record.get("conditions") in CONDITIONS and entry.conditions is None:
+            entry.conditions, changed = record["conditions"], True
         if isinstance(record.get("note"), str) and record["note"] and not entry.note:
             entry.note, changed = record["note"][:2000], True
 

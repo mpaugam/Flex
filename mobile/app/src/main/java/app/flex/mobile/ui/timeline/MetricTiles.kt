@@ -37,6 +37,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import app.flex.mobile.data.MEASURES
 import app.flex.mobile.data.api.Entry
 import app.flex.mobile.ui.common.TNUM
 import kotlin.math.abs
@@ -63,11 +64,9 @@ private fun metricsOf(entry: Entry, entries: List<Entry>, imperial: Boolean): Li
     return listOfNotNull(
         metric("Weight", w, { it.weight_kg }, kg),
         metric("Body fat", "%", { it.body_fat_pct }, { it }),
-        metric("Waist", l, { it.waist_cm }, cm),
-        metric("Chest", l, { it.chest_cm }, cm),
-        metric("Arm", l, { it.arm_cm }, cm),
-        metric("Thigh", l, { it.thigh_cm }, cm),
-    )
+    ) + MEASURES.mapNotNull { m ->
+        if (m.skinfold) metric(m.label, "mm", m.of, { it }) else metric(m.label, l, m.of, cm)
+    }
 }
 
 /**

@@ -309,6 +309,7 @@ fun TimelineScreen(
                     MetricsDialog(
                         container,
                         entry,
+                        entries,
                         imperial,
                         onDismiss = { editing = false },
                         onSaved = {
