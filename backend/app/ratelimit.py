@@ -57,3 +57,7 @@ class RateLimiter:
 login_failures = RateLimiter(max_events=10, window_seconds=15 * 60)
 # Password reset emails: 5 per hour per client.
 reset_requests = RateLimiter(max_events=5, window_seconds=3600)
+# Unknown or expired personal access tokens: 10 per 15 minutes per client, like logins.
+access_token_failures = RateLimiter(max_events=10, window_seconds=15 * 60)
+# Requests made with one valid access token: 600 per minute, against a runaway script.
+access_token_requests = RateLimiter(max_events=600, window_seconds=60)

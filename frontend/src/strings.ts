@@ -463,6 +463,31 @@ export const strings = {
     close: "Close",
   },
 
+  tokens: {
+    title: "Access tokens",
+    intro:
+      "For your own scripts and assistants: they send the token as \"Authorization: Bearer <token>\". A token reads your entries, photos and exports, or writes your measurements, nothing else: no photo upload or deletion, no account or admin.",
+    none: "No access token.",
+    name: "Name",
+    namePlaceholder: "e.g. weekly review",
+    scopes: "Allows",
+    read: "Read entries, photos and exports",
+    write: "Write measurements (weight, body fat, tape, phase, note)",
+    expires: "Expires",
+    never: "Never",
+    days: (n: number) => `${n} days`,
+    create: "Create token",
+    created: "Copy this token now: it is shown only once.",
+    copy: "Copy",
+    copied: "Copied",
+    done: "Done",
+    revoke: "Revoke",
+    scopeRead: "read",
+    scopeWrite: "write measurements",
+    lastUsed: (day: string | null) => (day ? `last used ${day}` : "never used"),
+    expiresOn: (day: string) => `expires ${day}`,
+  },
+
   share: {
     title: "Share link",
     what: "Shares only this comparison: no account, no other photo.",

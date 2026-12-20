@@ -20,7 +20,7 @@ from starlette.background import BackgroundTask
 from app import exports, restore, storage
 from app.config import get_settings
 from app.db import get_db
-from app.deps import get_current_user
+from app.deps import get_current_user, read_user
 from app.models import Entry, Slot, User
 from app.photo_service import get_owned_photo
 from app.render import Look
@@ -112,7 +112,7 @@ def compare_image(
     blur_face: bool = False,
     blur_background: bool = False,
     even_colours: bool = False,
-    user: User = Depends(get_current_user),
+    user: User = Depends(read_user),
     db: Session = Depends(get_db),
 ):
     """Side by side before/after, both photos aligned, date and weight under each."""
@@ -139,7 +139,7 @@ def social_image(
     blur_face: bool = False,
     blur_background: bool = False,
     even_colours: bool = False,
-    user: User = Depends(get_current_user),
+    user: User = Depends(read_user),
     db: Session = Depends(get_db),
 ):
     """Before/after card sized for Instagram: story (9:16) or post (4:5)."""
@@ -165,7 +165,7 @@ def sheet_image(
     blur_background: bool = False,
     even_colours: bool = False,
     columns: int | None = Query(None, ge=1, le=12),
-    user: User = Depends(get_current_user),
+    user: User = Depends(read_user),
     db: Session = Depends(get_db),
 ):
     """Contact sheet: 2 to 120 photos of one timeline (comma-separated photo ids), aligned,
@@ -203,7 +203,7 @@ def recap_image(
     blur_face: bool = False,
     blur_background: bool = False,
     even_colours: bool = False,
-    user: User = Depends(get_current_user),
+    user: User = Depends(read_user),
     db: Session = Depends(get_db),
 ):
     """Year in review: first and last photo of the year, sessions, changes, weight curve."""

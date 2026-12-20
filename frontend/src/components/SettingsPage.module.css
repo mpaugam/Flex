@@ -331,3 +331,43 @@
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: var(--text-xs);
 }
+
+/* --- Access tokens --- */
+
+.tokenForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: var(--space-4) 0;
+}
+
+.tokenForm > button {
+  justify-self: start;
+}
+
+.tokenScopes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.newToken {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-tile);
+  background: var(--accent-container);
+  color: var(--on-accent-container);
+}
+
+.tokenValue {
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, monospace;
+  font-size: var(--text-sm);
+  user-select: all;
+}

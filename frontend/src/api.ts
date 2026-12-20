@@ -1,4 +1,5 @@
 import type {
+  AccessToken,
   Adjust,
   AdminUser,
   AuthConfig,
@@ -17,9 +18,10 @@ import type {
   ReviewItem,
   ShareLink,
   Slot,
-  Timeline,
   TimelapseJob,
+  Timeline,
   TimelineSlot,
+  TokenScope,
   User,
   WeightUnit,
 } from "./types";
@@ -184,6 +186,10 @@ export const api = {
   timelapse: (id: string) => request<TimelapseJob>(`/export/timelapse/${id}`),
 
   // Share links
+  accessTokens: () => request<AccessToken[]>("/auth/tokens"),
+  createAccessToken: (body: { name: string; scopes: TokenScope[]; expires_in_days: number | null }) =>
+    request<AccessToken & { token: string }>("/auth/tokens", json("POST", body)),
+  revokeAccessToken: (id: number) => request<void>(`/auth/tokens/${id}`, { method: "DELETE" }),
   shares: () => request<ShareLink[]>("/shares"),
   createShare: (body: Record<string, unknown>) => request<ShareLink>("/shares", json("POST", body)),
   revokeShare: (id: number) => request<void>(`/shares/${id}`, { method: "DELETE" }),

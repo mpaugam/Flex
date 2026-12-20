@@ -8,7 +8,12 @@ from fastapi.testclient import TestClient
 
 from app import alignment_service, config, db, oidc, security, segmentation
 from app.main import create_app
-from app.ratelimit import login_failures, reset_requests
+from app.ratelimit import (
+    access_token_failures,
+    access_token_requests,
+    login_failures,
+    reset_requests,
+)
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
@@ -48,8 +53,8 @@ def data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     ):
         monkeypatch.delenv(name, raising=False)
     _clear_caches()
-    login_failures.reset()
-    reset_requests.reset()
+    for limiter in (login_failures, reset_requests, access_token_failures, access_token_requests):
+        limiter.reset()
     yield tmp_path / "data"
     db.get_engine().dispose()
     _clear_caches()

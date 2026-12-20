@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app import storage
 from app.alignment_service import realign_slot, slot_key
 from app.db import get_db
-from app.deps import get_current_user
+from app.deps import get_current_user, read_user
 from app.imaging import InvalidImage, taken_at_from_bytes
 from app.models import User
 from app.photo_service import discard_files, get_owned_photo, read_upload
@@ -22,7 +22,7 @@ IMMUTABLE = "private, max-age=31536000, immutable"
 def photo_image(
     photo_id: int,
     size: Literal["thumb", "display", "full", "mask"] = "display",
-    user: User = Depends(get_current_user),
+    user: User = Depends(read_user),
     db: Session = Depends(get_db),
 ):
     photo = get_owned_photo(db, user, photo_id)

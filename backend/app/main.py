@@ -18,6 +18,7 @@ from app.routers import (
     photos,
     reminders,
     shares,
+    tokens,
 )
 from app.security import get_secret_key
 from app.session_refresh import SessionRefreshMiddleware
@@ -68,6 +69,7 @@ def create_app() -> FastAPI:
             https_only=settings.cookie_secure,
         )
     app.include_router(health.router)
+    app.include_router(tokens.router)
     app.include_router(auth.router)
     app.include_router(admin.router)
     app.include_router(entries.router)

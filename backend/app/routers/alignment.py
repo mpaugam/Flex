@@ -22,7 +22,7 @@ from app.alignment_service import (
 )
 from app.colour import gains
 from app.db import get_db
-from app.deps import get_current_user
+from app.deps import get_current_user, read_user
 from app.models import AlignStatus, Entry, Photo, Slot, User
 from app.photo_service import get_owned_photo, has_mask, photo_out
 from app.pose.base import HALPE26
@@ -57,7 +57,7 @@ def _refresh(db: Session, user: User, photo: Photo) -> None:
 
 
 @router.get("/timeline/slots", response_model=list[TimelineSlot])
-def timeline_slots(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def timeline_slots(user: User = Depends(read_user), db: Session = Depends(get_db)):
     """The timelines that exist: one per slot, and one per bonus label."""
     label = func.lower(Photo.bonus_label)
     rows = db.execute(
@@ -79,7 +79,7 @@ def timeline(
     slot: Slot,
     background: BackgroundTasks,
     label: str | None = Query(None, max_length=64),
-    user: User = Depends(get_current_user),
+    user: User = Depends(read_user),
     db: Session = Depends(get_db),
 ):
     key = _label_key(slot, label)

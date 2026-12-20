@@ -116,6 +116,42 @@ class AdminSettings(BaseModel):
     registration_open: bool
 
 
+# --- Personal access tokens ---
+
+TokenScope = Literal["read", "measurements:write"]
+
+
+class AccessTokenIn(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    scopes: list[TokenScope] = Field(min_length=1)
+    # None: the token lives until it is revoked.
+    expires_in_days: int | None = Field(default=None, ge=1, le=3650)
+
+    @field_validator("name")
+    @classmethod
+    def strip_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("name cannot be blank")
+        return value
+
+
+class AccessTokenOut(BaseModel):
+    id: int
+    name: str
+    prefix: str
+    scopes: list[TokenScope]
+    created_at: datetime
+    expires_at: datetime | None
+    last_used_at: datetime | None
+
+
+class AccessTokenCreated(AccessTokenOut):
+    """Returned once, at creation: the only time the token itself is sent."""
+
+    token: str
+
+
 # --- Entries and photos ---
 
 LB_PER_KG = 2.20462262185

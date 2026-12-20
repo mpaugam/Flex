@@ -100,6 +100,9 @@ class User(Base):
     share_links: Mapped[list["ShareLink"]] = relationship(
         back_populates="user", cascade="all, delete-orphan", passive_deletes=True
     )
+    access_tokens: Mapped[list["AccessToken"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", passive_deletes=True
+    )
 
 
 class Entry(Base):
@@ -227,3 +230,24 @@ class AppSetting(Base):
 
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     value: Mapped[Any] = mapped_column(JSON)
+
+
+class AccessToken(Base):
+    """A personal access token for scripts and assistants (see app/access_tokens.py). Only a
+    SHA-256 of the token is stored; revoking one deletes its row."""
+
+    __tablename__ = "access_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(64))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    # The first characters of the token, shown in the list so the user can tell them apart.
+    prefix: Mapped[str] = mapped_column(String(16))
+    # Space-separated scopes: "read", "measurements:write".
+    scopes: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    user: Mapped[User] = relationship(back_populates="access_tokens")

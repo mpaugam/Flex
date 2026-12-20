@@ -5,7 +5,15 @@ import { useAuth } from "../auth";
 import { strings } from "../strings";
 import { getTheme, setTheme, type Theme } from "../theme";
 import { formatDay } from "../format";
-import type { AuthConfig, ReminderInterval, ShareLink, User, WeightUnit } from "../types";
+import type {
+  AccessToken,
+  AuthConfig,
+  ReminderInterval,
+  ShareLink,
+  TokenScope,
+  User,
+  WeightUnit,
+} from "../types";
 import { CalendarButtons, DeleteAccount, EmailInput, RestoreBackup } from "./AccountSettings";
 import styles from "./SettingsPage.module.css";
 
@@ -158,6 +166,8 @@ export default function SettingsPage() {
           </Section>
 
           <ShareLinks enabled={config?.share_links_enabled ?? false} />
+
+          <AccessTokens />
 
           <Section title={strings.settings.deleteAccount}>
             <Row label={strings.settings.deleteAccount} hint={strings.settings.deleteAccountHint}>
@@ -343,6 +353,144 @@ function ShareLinks({ enabled }: { enabled: boolean }) {
           </div>
         </Row>
       ))}
+    </Section>
+  );
+}
+
+const TOKEN_EXPIRY: [string, number | null][] = [
+  ["never", null],
+  ["30", 30],
+  ["90", 90],
+  ["365", 365],
+];
+
+/** Personal access tokens: create (the token is shown once), list and revoke. */
+function AccessTokens() {
+  const [tokens, setTokens] = useState<AccessToken[]>([]);
+  const [name, setName] = useState("");
+  const [scopes, setScopes] = useState<TokenScope[]>(["read"]);
+  const [expiry, setExpiry] = useState("never");
+  const [created, setCreated] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = () =>
+    api
+      .accessTokens()
+      .then(setTokens)
+      .catch(() => {});
+  useEffect(() => {
+    load();
+  }, []);
+
+  const toggle = (scope: TokenScope, on: boolean) =>
+    setScopes((current) => (on ? [...current, scope] : current.filter((s) => s !== scope)));
+
+  async function create(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    try {
+      const days = TOKEN_EXPIRY.find(([key]) => key === expiry)?.[1] ?? null;
+      const result = await api.createAccessToken({ name: name.trim(), scopes, expires_in_days: days });
+      setCreated(result.token);
+      setCopied(false);
+      setName("");
+      load();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : strings.errors.generic);
+    }
+  }
+
+  const scopeText = (token: AccessToken) =>
+    token.scopes.map((s) => (s === "read" ? strings.tokens.scopeRead : strings.tokens.scopeWrite)).join(", ");
+  const day = (iso: string | null) => (iso ? formatDay(iso.slice(0, 10)) : null);
+
+  return (
+    <Section title={strings.tokens.title}>
+      <p className="field-hint">{strings.tokens.intro}</p>
+      {created && (
+        <div className={styles.newToken} role="status">
+          <p>{strings.tokens.created}</p>
+          <code className={styles.tokenValue}>{created}</code>
+          <div className={styles.actions}>
+            <button
+              className="btn"
+              onClick={() => navigator.clipboard?.writeText(created).then(() => setCopied(true))}
+            >
+              {copied ? strings.tokens.copied : strings.tokens.copy}
+            </button>
+            <button className="btn btn-ghost" onClick={() => setCreated(null)}>
+              {strings.tokens.done}
+            </button>
+          </div>
+        </div>
+      )}
+      {tokens.length === 0 && <p className="field-hint">{strings.tokens.none}</p>}
+      {tokens.map((token) => (
+        <Row
+          key={token.id}
+          label={token.name}
+          hint={[
+            `${token.prefix}…`,
+            scopeText(token),
+            strings.tokens.lastUsed(day(token.last_used_at)),
+            token.expires_at ? strings.tokens.expiresOn(day(token.expires_at)!) : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        >
+          <button className="btn" onClick={() => api.revokeAccessToken(token.id).then(load)}>
+            {strings.tokens.revoke}
+          </button>
+        </Row>
+      ))}
+      <form className={styles.tokenForm} onSubmit={create}>
+        <label className="field">
+          <span className="field-label">{strings.tokens.name}</span>
+          <input
+            className="input"
+            value={name}
+            maxLength={64}
+            placeholder={strings.tokens.namePlaceholder}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+        <fieldset className={styles.tokenScopes}>
+          <legend className="field-label">{strings.tokens.scopes}</legend>
+          <label className={styles.inline}>
+            <input
+              type="checkbox"
+              checked={scopes.includes("read")}
+              onChange={(e) => toggle("read", e.target.checked)}
+            />
+            {strings.tokens.read}
+          </label>
+          <label className={styles.inline}>
+            <input
+              type="checkbox"
+              checked={scopes.includes("measurements:write")}
+              onChange={(e) => toggle("measurements:write", e.target.checked)}
+            />
+            {strings.tokens.write}
+          </label>
+        </fieldset>
+        <div className="field">
+          <span className="field-label">{strings.tokens.expires}</span>
+          <Choice
+            value={expiry}
+            options={TOKEN_EXPIRY.map(([key, days]) => [key, days ? strings.tokens.days(days) : strings.tokens.never])}
+            onChange={setExpiry}
+          />
+        </div>
+        <button className="btn btn-primary" type="submit" disabled={!name.trim() || scopes.length === 0}>
+          {strings.tokens.create}
+        </button>
+      </form>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
     </Section>
   );
 }

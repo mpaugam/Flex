@@ -7,6 +7,7 @@ from fastapi import (
     File,
     Form,
     HTTPException,
+    Request,
     UploadFile,
     status,
 )
@@ -15,7 +16,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.alignment_service import detect_photos_task, realign_slot, slot_key
 from app.db import get_db
-from app.deps import get_current_user
+from app.deps import by_access_token, get_current_user, measurements_writer, read_user
 from app.imaging import ProcessedImage
 from app.models import Entry, Photo, Slot, User, WeightUnit
 from app.photo_service import (
@@ -43,7 +44,7 @@ router = APIRouter(prefix="/api/entries", tags=["entries"])
 
 
 @router.get("", response_model=list[EntryOut])
-def list_entries(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def list_entries(user: User = Depends(read_user), db: Session = Depends(get_db)):
     entries = db.scalars(
         select(Entry)
         .where(Entry.user_id == user.id)
@@ -54,7 +55,7 @@ def list_entries(user: User = Depends(get_current_user), db: Session = Depends(g
 
 
 @router.get("/{entry_id}", response_model=EntryOut)
-def get_entry(entry_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def get_entry(entry_id: int, user: User = Depends(read_user), db: Session = Depends(get_db)):
     return entry_out(get_owned_entry(db, user, entry_id))
 
 
@@ -71,10 +72,13 @@ def create_entry(
     side: UploadFile | None = File(None),
     bonus: UploadFile | None = File(None),
     background: BackgroundTasks = None,
-    user: User = Depends(get_current_user),
+    request: Request = None,
+    user: User = Depends(measurements_writer),
     db: Session = Depends(get_db),
 ):
     uploads = {Slot.front: front, Slot.back: back, Slot.side: side, Slot.bonus: bonus}
+    if by_access_token(request) and any(u is not None for u in uploads.values()):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Access tokens cannot upload photos")
     # Decode and validate every photo before writing anything.
     images: dict[Slot, ProcessedImage] = {
         slot: process(upload, slot) for slot, upload in uploads.items() if upload is not None
@@ -98,11 +102,15 @@ def create_entry(
 def update_entry(
     entry_id: int,
     body: EntryUpdate,
-    user: User = Depends(get_current_user),
+    request: Request,
+    user: User = Depends(measurements_writer),
     db: Session = Depends(get_db),
 ):
     entry = get_owned_entry(db, user, entry_id)
     fields = body.model_fields_set
+    if "taken_on" in fields and by_access_token(request):
+        # The date orders the timelines and picks the reference: not a measurement.
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Access tokens cannot change the date")
     if "taken_on" in fields:
         if body.taken_on is None:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "taken_on cannot be empty")

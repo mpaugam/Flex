@@ -244,6 +244,18 @@ export interface TimelapseJob {
   url: string | null;
 }
 
+export type TokenScope = "read" | "measurements:write";
+
+export interface AccessToken {
+  id: number;
+  name: string;
+  prefix: string;
+  scopes: TokenScope[];
+  created_at: string;
+  expires_at: string | null;
+  last_used_at: string | null;
+}
+
 export interface ShareLink {
   id: number;
   kind: "compare" | "timelapse";

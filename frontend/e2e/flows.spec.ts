@@ -129,6 +129,35 @@ test("delete one photo: the session and its other photo stay", async ({ page }) 
   await expect(page.getByRole("button", { name: "Add photo" })).toBeVisible();
 });
 
+test("access token: created in settings, shown once, reads entries, revoked", async ({ page, playwright }) => {
+  await signIn(page, "alice");
+  await page.goto("/settings");
+  await page.getByLabel("Name").fill("weekly review");
+  await page.getByRole("button", { name: "Create token" }).click();
+  const value = page.locator("code");
+  await expect(value).toHaveText(/^flexpat_/);
+  const token = await value.innerText();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.locator("code")).toHaveCount(0); // shown once
+  await expect(page.getByText("weekly review")).toBeVisible();
+
+  const api = await playwright.request.newContext({ baseURL: page.url() });
+  const read = await api.get("/api/entries", { headers: { Authorization: `Bearer ${token}` } });
+  expect(read.status()).toBe(200);
+  expect((await read.json()).length).toBe(3);
+  const write = await api.post("/api/entries", {
+    headers: { Authorization: `Bearer ${token}` },
+    multipart: { taken_on: "2026-01-01" },
+  });
+  expect(write.status()).toBe(403); // read only
+
+  await page.getByRole("button", { name: "Revoke" }).click();
+  await expect(page.getByText("No access token.")).toBeVisible();
+  const after = await api.get("/api/entries", { headers: { Authorization: `Bearer ${token}` } });
+  expect(after.status()).toBe(401);
+  await api.dispose();
+});
+
 test("delete account: wrong password refused, right one deletes", async ({ page }) => {
   await signIn(page, "bob");
   await page.goto("/settings");

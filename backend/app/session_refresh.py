@@ -8,6 +8,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.access_tokens import is_access_token
 from app.security import COOKIE_NAME, refreshed_token
 
 TOKEN_HEADER = "X-Flex-Token"  # noqa: S105 (a header name)
@@ -39,7 +40,8 @@ class SessionRefreshMiddleware:
             await self.app(scope, receive, send)
             return
         token, bearer = _request_token(scope)
-        if not token:
+        # Personal access tokens do not slide: they live until revoked or expired.
+        if not token or is_access_token(token):
             await self.app(scope, receive, send)
             return
 
