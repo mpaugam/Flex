@@ -6,6 +6,8 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-20
+
 ### Fixed
 - Export captions and footers write every month the same short way ("15 May 2026 – 20 Dec 2026"), instead of mixing "May" with "December".
 
@@ -233,7 +235,8 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 The first versions: accounts and single sign-on, uploads, pose detection and skeleton alignment, the alignment lab, viewer and timeline, adjust dialog and review queue, compare, exports (before/after, timelapse, face blur), share links, ZIP import with manual sorting, reminders, and deployment scripts.
 
-[Unreleased]: https://github.com/mpaugam/Flex/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/mpaugam/Flex/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/mpaugam/Flex/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/mpaugam/Flex/compare/v0.9.9...v0.10.0
 [0.9.9]: https://github.com/mpaugam/Flex/compare/v0.9.8...v0.9.9
 [0.9.8]: https://github.com/mpaugam/Flex/compare/v0.9.7...v0.9.8
