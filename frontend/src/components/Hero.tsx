@@ -412,7 +412,7 @@ function MetricsForm({
               ))}
             </select>
           </label>
-          <label className={styles.metricField}>
+          <label className={`${styles.metricField} ${styles.wideField}`}>
             <span>{strings.measure.conditions}</span>
             <select
               className="input"
@@ -455,7 +455,6 @@ function MetricsForm({
       })}
       {shown.size < MEASUREMENTS.length && (
         <label className={styles.addMeasure}>
-          <PlusIcon size={16} />
           <select
             className="input"
             value=""

@@ -358,6 +358,10 @@
   gap: var(--space-3);
 }
 
+.wideField {
+  grid-column: span 2;
+}
+
 .addMeasure {
   display: inline-flex;
   align-items: center;

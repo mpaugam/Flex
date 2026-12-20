@@ -18,6 +18,7 @@ from datetime import date
 from pathlib import Path
 
 from fastapi import HTTPException, status
+from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -185,6 +186,104 @@ def sheet_png(
     panels = panels_for(photos, reference, user, look, height, target)
     out = io.BytesIO()
     render.sheet(panels, columns, footer_text(photos)).save(out, "PNG", optimize=True)
+    return out.getvalue()
+
+
+GRID_MAX_ENTRIES = 12
+GRID_DEFAULT_WIDTH = 1600
+GRID_MAX_HEIGHT_RATIO = 1.0
+CONDITION_NAMES = {
+    "morning_fasted": "Morning, fasted",
+    "post_workout": "After a workout",
+    "other": "Other conditions",
+}
+CM_PER_IN = 2.54
+
+
+def _length(cm: float, user: User) -> str:
+    if user.weight_unit == WeightUnit.lb:
+        return f"{cm / CM_PER_IN:.1f} in"
+    return f"{cm:.1f} cm"
+
+
+def grid_captions(entry: Entry, user: User) -> list[str]:
+    """Date; weight and waist; conditions (lines left out when empty, the date kept)."""
+    numbers = []
+    if entry.weight_kg is not None:
+        numbers.append(_weight(entry.weight_kg, user))
+    if entry.waist_cm is not None:
+        numbers.append(f"waist {_length(entry.waist_cm, user)}")
+    lines = [f"{entry.taken_on.day} {entry.taken_on.strftime('%b %Y')}", " · ".join(numbers)]
+    if entry.conditions:
+        lines.append(CONDITION_NAMES.get(entry.conditions, entry.conditions))
+    return lines
+
+
+def grid_png(
+    db: Session,
+    user: User,
+    entries: list[Entry],
+    slots: list[Slot],
+    look: render.Look,
+    max_width: int = GRID_DEFAULT_WIDTH,
+) -> bytes:
+    """Several slots of several sessions in one image: a row per slot, a column per session
+    (oldest first), each photo aligned in its timeline and cut to the display frame, with
+    date, weight, waist and conditions under each column. At most max_width pixels wide, so
+    it stays cheap to read as an image."""
+    entries = sorted(entries, key=lambda e: (e.taken_on, e.id))
+    photo_of = {(e.id, p.slot): p for e in entries for p in e.photos}
+    # One reference (and display frame) per timeline: the frame decides the cell shape.
+    references: dict[tuple, Photo | None] = {}
+
+    def reference(photo: Photo) -> Photo | None:
+        key = slot_key(photo)
+        if key not in references:
+            references[key] = timeline_of(db, user, photo)[1]
+        return references[key]
+
+    present = [p for p in photo_of.values() if p.slot in slots]
+    if not present:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "These sessions have no photo of these slots"
+        )
+    frames = [display_frame(reference(p) or p) for p in present]
+    aspect = max(w / h for _, _, w, h in frames)
+    columns = len(entries)
+    # Margins and gaps take about 1/14 of a cell each (render.grid), plus the two outer ones.
+    cell_w = int((max_width - 2) / (columns + (columns + 1) / 14))
+    cell_w = max(40, min(cell_w, 900))
+    cell_h = int(cell_w / aspect)
+    # Few sessions make tall cells: the photos together stay within max_width high.
+    if len(slots) * cell_h > GRID_MAX_HEIGHT_RATIO * max_width:
+        cell_h = int(GRID_MAX_HEIGHT_RATIO * max_width / len(slots))
+        cell_w = int(cell_h * aspect)
+    target = colour_target_for(db, user, present, look)
+    cells = [
+        [
+            aligned_frame(photo, reference(photo), user, look, cell_h, target)
+            if (photo := photo_of.get((e.id, slot))) is not None
+            else None
+            for e in entries
+        ]
+        for slot in slots
+    ]
+    first, last = entries[0].taken_on, entries[-1].taken_on
+    span = f"{day_text(first)} – {day_text(last)}" if first != last else day_text(first)
+    sessions = f"{columns} sessions" if columns > 1 else "1 session"
+    image = render.grid(
+        cells,
+        [SLOT_NAMES.get(s.value, s.value) for s in slots],
+        [grid_captions(e, user) for e in entries],
+        (cell_w, cell_h),
+        f"{sessions} · {span}",
+    )
+    if image.width > max_width:
+        image = image.resize(
+            (max_width, round(image.height * max_width / image.width)), Image.Resampling.LANCZOS
+        )
+    out = io.BytesIO()
+    image.save(out, "PNG", optimize=True)
     return out.getvalue()
 
 

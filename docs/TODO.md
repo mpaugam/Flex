@@ -6,6 +6,10 @@ What is next, most useful first. What is done is described in the README, `docs/
 
 1. **Android distribution.** Google's developer verification (global in 2027) may add an "advanced flow" step for installs outside the Play Store; revisit then (F-Droid is the free alternative to the Play Store).
 
+## Next
+
+- **Import of a smart tape's CSV export** (left and right circumferences): a dry run per date, then commit, matching an entry by date or creating one without photos. Waiting for a real export to build the parser from (`testdata/private/`, git ignored); only a synthetic fixture gets committed. No call to the vendor's servers.
+
 ## Later
 
 - An offline upload queue in the Android app.

@@ -19,6 +19,7 @@ from app.routers import (
     reminders,
     shares,
     tokens,
+    trends,
 )
 from app.security import get_secret_key
 from app.session_refresh import SessionRefreshMiddleware
@@ -79,6 +80,7 @@ def create_app() -> FastAPI:
     app.include_router(export.router)
     app.include_router(reminders.router)
     app.include_router(shares.router)
+    app.include_router(trends.router)
     return app
 
 

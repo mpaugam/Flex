@@ -362,6 +362,79 @@ def sheet(panels: list[Panel], columns: int, footer: str = "") -> Image.Image:
     return out
 
 
+def grid(
+    cells: list[list[Image.Image | None]],
+    row_labels: list[str],
+    captions: list[list[str]],
+    cell_size: tuple[int, int],
+    footer: str = "",
+) -> Image.Image:
+    """Rows of photos (one row per slot, one column per session), every cell the same size
+    with the photo centred in it, an empty rounded cell where a session has no photo of that
+    slot. The row's name sits on its first cell, the captions (date, then up to two lines)
+    under each column, then a footer."""
+    columns = len(captions)
+    cell_w, cell_h = cell_size
+    margin = gap = max(12, cell_w // 14)
+    radius = max(6, cell_w // 40)
+    size = max(11, min(cell_h // 26, cell_w // 12))
+    caption_h = int(size * (1.5 + 1.3 * max((len(c) - 1 for c in captions), default=0))) + size
+    foot = int(size * 3.2) if footer else 0
+    out = Image.new(
+        "RGB",
+        (
+            2 * margin + columns * cell_w + (columns - 1) * gap,
+            2 * margin + len(cells) * cell_h + (len(cells) - 1) * gap + caption_h + foot,
+        ),
+        PAPER,
+    )
+    draw = ImageDraw.Draw(out)
+    label_face = font(int(size * 0.8), 600)
+    for row, (images, label) in enumerate(zip(cells, row_labels, strict=True)):
+        y = margin + row * (cell_h + gap)
+        for col, image in enumerate(images):
+            x = margin + col * (cell_w + gap)
+            if image is None:
+                draw.rounded_rectangle((x, y, x + cell_w - 1, y + cell_h - 1), radius, fill=PILL)
+                draw.text(
+                    (x + cell_w / 2, y + cell_h / 2),
+                    "no photo",
+                    fill=FAINT,
+                    font=font(int(size * 0.85), 500),
+                    anchor="mm",
+                )
+                continue
+            if image.size != (cell_w, cell_h):
+                image = image.copy()
+                image.thumbnail((cell_w, cell_h), Image.Resampling.LANCZOS)
+            px, py = x + (cell_w - image.width) // 2, y + (cell_h - image.height) // 2
+            out.paste(image, (px, py), _rounded(image, radius))
+        _pill(draw, margin + size * 0.5, y + size * 0.5, label, label_face, size * 0.5)
+    y = margin + len(cells) * (cell_h + gap) - gap + int(size * 0.6)
+    for col, lines in enumerate(captions):
+        x = margin + col * (cell_w + gap)
+        for i, line in enumerate(lines):
+            face = font(size, 600) if i == 0 else font(int(size * 0.82))
+            draw.text(
+                (x, y + i * size * 1.3),
+                _fit(line, face, cell_w),
+                fill=INK if i == 0 else MUTED,
+                font=face,
+            )
+    if footer:
+        _footer(out, margin, out.height - margin - foot + size // 2, size, footer)
+    return out
+
+
+def _fit(text: str, face, width: float) -> str:
+    """The text, cut with an ellipsis if it is wider than width."""
+    if _text_width(text, face) <= width:
+        return text
+    while text and _text_width(text + "…", face) > width:
+        text = text[:-1]
+    return text + "…"
+
+
 def recap(
     top: Image.Image,
     title: str,

@@ -23,8 +23,8 @@ android {
         applicationId = "app.flex.mobile"
         minSdk = 28
         targetSdk = 35
-        versionCode = 11
-        versionName = "0.9.9"
+        versionCode = 12
+        versionName = "0.10.0"
     }
 
     signingConfigs {

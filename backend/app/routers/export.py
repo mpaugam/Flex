@@ -22,7 +22,7 @@ from app.config import get_settings
 from app.db import get_db
 from app.deps import get_current_user, read_user
 from app.models import Entry, Slot, User
-from app.photo_service import get_owned_photo
+from app.photo_service import get_owned_entry, get_owned_photo
 from app.render import Look
 from app.schemas import LB_PER_KG, MEASUREMENTS
 
@@ -169,9 +169,75 @@ def social_image(
     )
 
 
+def _entries_of(db: Session, user: User, refs: str, limit: int) -> list[Entry]:
+    """Sessions named by id or by ISO date (YYYY-MM-DD, every session of that day), comma
+    separated, the user's own only, without duplicates, oldest first."""
+    found: dict[int, Entry] = {}
+    for ref in (r.strip() for r in refs.split(",")):
+        if not ref:
+            continue
+        if ref.isdigit():
+            entry = get_owned_entry(db, user, int(ref))
+            found[entry.id] = entry
+            continue
+        try:
+            day = date.fromisoformat(ref)
+        except ValueError:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, f"Not an entry id or a date: {ref[:20]}"
+            ) from None
+        day_entries = db.scalars(
+            select(Entry).where(Entry.user_id == user.id, Entry.taken_on == day)
+        ).all()
+        if not day_entries:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"No session on {day.isoformat()}")
+        found.update((e.id, e) for e in day_entries)
+    if not 1 <= len(found) <= limit:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Choose 1 to {limit} sessions")
+    return sorted(found.values(), key=lambda e: (e.taken_on, e.id))
+
+
+@router.get("/export/grid.png")
+def grid_image(
+    entries: str,
+    slots: str = "front,back,side",
+    max_width: int = Query(exports.GRID_DEFAULT_WIDTH, ge=400, le=4000),
+    blur_face: bool = False,
+    blur_background: bool = False,
+    even_colours: bool = False,
+    user: User = Depends(read_user),
+    db: Session = Depends(get_db),
+):
+    """Several slots of several sessions: a row per slot, a column per session, aligned, with
+    date, weight, waist and conditions under each column. entries: ids or ISO dates."""
+    try:
+        chosen = list(dict.fromkeys(Slot(s.strip()) for s in slots.split(",") if s.strip()))
+    except ValueError:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "slots: front, back, side or bonus"
+        ) from None
+    if not chosen:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose at least one slot")
+    picked = _entries_of(db, user, entries, exports.GRID_MAX_ENTRIES)
+    png = exports.grid_png(
+        db, user, picked, chosen, Look(blur_face, blur_background, even_colours), max_width
+    )
+    name = f"flex-grid-{picked[0].taken_on}-to-{picked[-1].taken_on}.png"
+    return Response(
+        png,
+        media_type="image/png",
+        headers={
+            "Content-Disposition": f'attachment; filename="{name}"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
 @router.get("/export/sheet.png")
 def sheet_image(
-    ids: str,
+    ids: str | None = None,
+    dates: str | None = None,
+    slot: Slot = Slot.front,
     blur_face: bool = False,
     blur_background: bool = False,
     even_colours: bool = False,
@@ -179,12 +245,21 @@ def sheet_image(
     user: User = Depends(read_user),
     db: Session = Depends(get_db),
 ):
-    """Contact sheet: 2 to 120 photos of one timeline (comma-separated photo ids), aligned,
-    oldest first, with date and weight under each."""
-    try:
-        photo_ids = list(dict.fromkeys(int(i) for i in ids.split(",") if i.strip()))
-    except ValueError:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Invalid photo ids") from None
+    """Contact sheet: 2 to 120 photos of one timeline, aligned, oldest first, with date and
+    weight under each. Either ids (comma-separated photo ids) or dates (ISO dates or entry ids,
+    with slot): the photo of that slot in each of those sessions."""
+    if (ids is None) == (dates is None):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Give either ids or dates")
+    if dates is not None:
+        picked = _entries_of(db, user, dates, exports.SHEET_MAX)
+        photo_ids = [p.id for e in picked for p in e.photos if p.slot == slot]
+    else:
+        try:
+            photo_ids = list(dict.fromkeys(int(i) for i in ids.split(",") if i.strip()))
+        except ValueError:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "Invalid photo ids"
+            ) from None
     if len(photo_ids) > exports.SHEET_MAX:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, f"Choose 2 to {exports.SHEET_MAX} photos"

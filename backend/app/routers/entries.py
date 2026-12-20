@@ -7,6 +7,7 @@ from fastapi import (
     File,
     Form,
     HTTPException,
+    Query,
     Request,
     UploadFile,
     status,
@@ -44,14 +45,25 @@ router = APIRouter(prefix="/api/entries", tags=["entries"])
 
 
 @router.get("", response_model=list[EntryOut])
-def list_entries(user: User = Depends(read_user), db: Session = Depends(get_db)):
-    entries = db.scalars(
-        select(Entry)
-        .where(Entry.user_id == user.id)
-        .options(selectinload(Entry.photos))
-        .order_by(Entry.taken_on, Entry.id)
-    ).all()
-    return [entry_out(e) for e in entries]
+def list_entries(
+    from_: date | None = Query(None, alias="from"),
+    to: date | None = None,
+    user: User = Depends(read_user),
+    db: Session = Depends(get_db),
+):
+    """Every entry, oldest first; from and to (inclusive, YYYY-MM-DD) narrow the range."""
+    return [entry_out(e) for e in entries_between(db, user, from_, to)]
+
+
+def entries_between(db: Session, user: User, start: date | None, end: date | None) -> list[Entry]:
+    query = select(Entry).where(Entry.user_id == user.id)
+    if start is not None:
+        query = query.where(Entry.taken_on >= start)
+    if end is not None:
+        query = query.where(Entry.taken_on <= end)
+    return list(
+        db.scalars(query.options(selectinload(Entry.photos)).order_by(Entry.taken_on, Entry.id))
+    )
 
 
 @router.get("/{entry_id}", response_model=EntryOut)

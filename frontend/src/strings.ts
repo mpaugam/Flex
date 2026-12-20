@@ -423,7 +423,7 @@ export const strings = {
     morning_fasted: "Morning, fasted",
     post_workout: "After a workout",
     other: "Other",
-    conditionsAll: "All",
+    conditionsAll: "All conditions",
   },
 
   phase: {

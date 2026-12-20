@@ -6,7 +6,13 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-20
+
 ### Added
+- **Personal access tokens** (Settings → Access tokens) for your own scripts and assistants, sent as `Authorization: Bearer`. Shown once, stored hashed, optional expiry. Scopes: **read** (entries, timelines, photos, PNG exports, trends) and **measurements:write** (an entry's numbers, and new entries without photos). A token can never upload or delete photos, touch alignment, the account, share links or admin.
+- **More measurements**: neck, shoulders, hips, abdomen, and left and right arm, forearm, thigh and calf, in cm; skinfolds (abdominal, suprailiac, thigh) in mm; and the **conditions** of the measurement (morning fasted, after a workout, other), with a filter in the trends. The forms show only the measurements you use, plus "Add a measurement". Existing arm and thigh values stay as "side not set". CSV, backup and restore carry the new fields.
+- `GET /api/export/grid.png`: several views of several sessions in one image, a row per view and a column per session, with date, weight, waist and conditions, sized to stay small. `sheet.png` also takes dates.
+- `GET /api/entries?from=&to=` and `GET /api/trends.json` (raw numbers with the change since the previous and the first entry, in kg, cm, mm and %).
 - Delete one photo without deleting its session. Android: the delete button under the weight tiles now asks whether to delete the photo on screen or the whole session. Web: a **Delete** action next to Replace and Adjust on each photo. The slot is realigned without it.
 
 ### Fixed
@@ -224,7 +230,8 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 The first versions: accounts and single sign-on, uploads, pose detection and skeleton alignment, the alignment lab, viewer and timeline, adjust dialog and review queue, compare, exports (before/after, timelapse, face blur), share links, ZIP import with manual sorting, reminders, and deployment scripts.
 
-[Unreleased]: https://github.com/mpaugam/Flex/compare/v0.9.9...HEAD
+[Unreleased]: https://github.com/mpaugam/Flex/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/mpaugam/Flex/compare/v0.9.9...v0.10.0
 [0.9.9]: https://github.com/mpaugam/Flex/compare/v0.9.8...v0.9.9
 [0.9.8]: https://github.com/mpaugam/Flex/compare/v0.9.7...v0.9.8
 [0.9.7]: https://github.com/mpaugam/Flex/compare/v0.9.6...v0.9.7
