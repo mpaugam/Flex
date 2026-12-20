@@ -124,7 +124,7 @@ fun ShareScreen(container: AppContainer, slot: String, label: String?, photoId: 
                 slots = list
                 slotIndex = list.indexOfFirst { it.slot == slot && it.label == label }.coerceAtLeast(0)
             }
-            .onFailure { error = "Cannot load: ${it.message}" }
+            .onFailure { if (it is CancellationException) throw it else error = "Cannot load: ${it.message}" }
     }
     val current = slots.getOrNull(slotIndex)
     LaunchedEffect(current) {
@@ -137,7 +137,7 @@ fun ShareScreen(container: AppContainer, slot: String, label: String?, photoId: 
                 initial = false
                 timeline = t
             }
-            .onFailure { error = "Cannot load: ${it.message}" }
+            .onFailure { if (it is CancellationException) throw it else error = "Cannot load: ${it.message}" }
     }
 
     val t = timeline

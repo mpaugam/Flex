@@ -68,6 +68,10 @@ interface FlexApi {
         @Part photos: List<MultipartBody.Part>,
     ): Entry
 
+    /** Delete one photo; the rest of its session stays. The server realigns the slot. */
+    @retrofit2.http.DELETE("api/photos/{id}")
+    suspend fun deletePhoto(@Path("id") id: Int): retrofit2.Response<Unit>
+
     /** Add or replace the photo of one slot of an existing session. */
     @Multipart
     @retrofit2.http.PUT("api/entries/{id}/photos/{slot}")

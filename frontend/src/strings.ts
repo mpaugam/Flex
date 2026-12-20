@@ -125,6 +125,10 @@ export const strings = {
     deleteSessionHintNoPhoto: (day: string) =>
       `The session of ${day} and its measurements are deleted for good.`,
     deleteSessionButton: "Delete for good",
+    deletePhoto: "Delete",
+    deletePhotoTitle: (slot: string) => `Delete the ${slot} photo?`,
+    deletePhotoHint: (slot: string, day: string) =>
+      `The ${slot} photo of ${day} is deleted for good. The session keeps its other photos and its measurements; share links that show this photo stop working.`,
     loading: "Loading…",
     timeline: "Timeline",
   },

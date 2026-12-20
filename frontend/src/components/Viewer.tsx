@@ -15,7 +15,7 @@ import { strings } from "../strings";
 import type { Entry, Slot, Timeline, TimelineItem } from "../types";
 import { SLOTS } from "../types";
 import AdjustDialog from "./AdjustDialog";
-import Hero, { framingText, HeroTitle } from "./Hero";
+import Hero, { DeletePhotoDialog, framingText, HeroTitle } from "./Hero";
 import {
   AlertIcon,
   BlurIcon,
@@ -99,6 +99,11 @@ export default function Viewer() {
   const [adjusting, setAdjusting] = useState<{
     photoId: number;
     title: string;
+  } | null>(null);
+  const [deletingPhoto, setDeletingPhoto] = useState<{
+    photoId: number;
+    title: string;
+    day: string;
   } | null>(null);
   const [editing, setEditing] = useState(false);
   // Clamped while rendering: after a deletion the list is shorter for one render before the
@@ -546,6 +551,10 @@ export default function Viewer() {
                   onAdjust={(photoId) =>
                     setAdjusting({ photoId, title: column.title })
                   }
+                  onDelete={(photoId) =>
+                    entry &&
+                    setDeletingPhoto({ photoId, title: column.title, day: entry.taken_on })
+                  }
                   onUpload={async (file) => {
                     if (!entry) return;
                     try {
@@ -626,6 +635,20 @@ export default function Viewer() {
           onChange={select}
         />
       </div>
+      {deletingPhoto && (
+        <DeletePhotoDialog
+          photoId={deletingPhoto.photoId}
+          title={deletingPhoto.title}
+          day={deletingPhoto.day}
+          onClose={(deleted) => {
+            setDeletingPhoto(null);
+            if (deleted) {
+              load();
+              window.dispatchEvent(new Event("flex:changed"));
+            }
+          }}
+        />
+      )}
       {adjusting && (
         <AdjustDialog
           photoId={adjusting.photoId}

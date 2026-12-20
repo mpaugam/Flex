@@ -6,6 +6,12 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 ## [Unreleased]
 
+### Added
+- Delete one photo without deleting its session. Android: the delete button under the weight tiles now asks whether to delete the photo on screen or the whole session. Web: a **Delete** action next to Replace and Adjust on each photo. The slot is realigned without it.
+
+### Fixed
+- Android: after a deletion, the timeline could show "Cannot load: The coroutine scope left the composition" while it was only reloading.
+
 ## [0.9.9] - 2026-12-20
 
 ### Added

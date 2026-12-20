@@ -74,6 +74,7 @@ import app.flex.mobile.ui.common.SlotSwitcher
 import app.flex.mobile.ui.common.TNUM
 import app.flex.mobile.ui.theme.AccentDark
 import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -131,7 +132,7 @@ fun TimelineScreen(
                 slots = it
                 slotIndex = slotIndex.coerceAtMost((it.size - 1).coerceAtLeast(0))
             }
-            .onFailure { error = "Cannot load: ${it.message}" }
+            .onFailure { if (it is CancellationException) throw it else error = "Cannot load: ${it.message}" }
     }
     // Health Connect sync on every launch (silent; only fills empty weight and body fat).
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -157,13 +158,17 @@ fun TimelineScreen(
         }
         runCatching { container.api.timeline(slot.slot, slot.label) }
             .onSuccess { t ->
-                // A refresh stays on the photo being looked at; else the latest session.
+                error = null
+                // A refresh stays on the photo being looked at; once that photo is deleted, on
+                // the session before it; in another slot, on the latest session.
                 val shown = timeline?.items?.getOrNull(index)?.photo_id
+                val sameSlot = timeline?.slot == t.slot
                 timeline = t
                 index = t.items.indexOfFirst { it.photo_id == shown }.takeIf { it >= 0 }
-                    ?: t.items.lastIndex.coerceAtLeast(0)
+                    ?: if (sameSlot) (index - 1).coerceIn(0, t.items.lastIndex.coerceAtLeast(0))
+                    else t.items.lastIndex.coerceAtLeast(0)
             }
-            .onFailure { error = "Cannot load: ${it.message}" }
+            .onFailure { if (it is CancellationException) throw it else error = "Cannot load: ${it.message}" }
     }
 
     // The server and the app share one version number: a newer server means a newer APK exists.
@@ -316,6 +321,8 @@ fun TimelineScreen(
                     DeleteSessionDialog(
                         container,
                         entry,
+                        photoId = item?.photo_id,
+                        slot = slot?.slot,
                         onDismiss = { deleting = false },
                         onDeleted = {
                             deleting = false

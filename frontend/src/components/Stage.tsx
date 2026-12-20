@@ -32,6 +32,8 @@ interface Props {
   onUpload?: (file: File) => Promise<void>;
   /** Shows an eye in the label that hides this timeline (the Extra one). */
   onHide?: () => void;
+  /** Delete the photo shown (the caller confirms first). */
+  onDelete?: (photoId: number) => void;
 }
 
 /**
@@ -53,6 +55,7 @@ export default function Stage({
   onAdjust,
   onUpload,
   onHide,
+  onDelete,
 }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -218,7 +221,7 @@ export default function Stage({
         )}
       </figcaption>
       {current && <StatusChip item={current} />}
-      {current && (onAdjust || onUpload) && (
+      {current && (onAdjust || onUpload || onDelete) && (
         <div className={styles.tools}>
           {onUpload && (
             <button className="chip" onClick={pickFile} disabled={uploading}>
@@ -230,6 +233,11 @@ export default function Stage({
           {onAdjust && (
             <button className="chip" onClick={() => onAdjust(current.photo_id)}>
               {strings.adjust.open}
+            </button>
+          )}
+          {onDelete && (
+            <button className="chip" onClick={() => onDelete(current.photo_id)} disabled={uploading}>
+              {strings.viewer.deletePhoto}
             </button>
           )}
         </div>

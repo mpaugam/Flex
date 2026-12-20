@@ -115,6 +115,20 @@ test("delete a session: cancel keeps it, confirm removes it and shows the newest
   await expect(page.locator("svg image[visibility=visible]").first()).toBeVisible();
 });
 
+test("delete one photo: the session and its other photo stay", async ({ page }) => {
+  await signIn(page, "bob");
+  await expect(page.getByText("Session 2 of 2")).toBeVisible();
+  await expect(page.getByText("No photo")).toHaveCount(0);
+  // Front comes first: its Delete chip is the first one.
+  await page.getByRole("button", { name: "Delete", exact: true }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Delete the Front photo?" });
+  await dialog.getByRole("button", { name: "Delete for good" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("Session 2 of 2")).toBeVisible();
+  await expect(page.getByText("No photo")).toHaveCount(1); // Front is empty, Side stays
+  await expect(page.getByRole("button", { name: "Add photo" })).toBeVisible();
+});
+
 test("delete account: wrong password refused, right one deletes", async ({ page }) => {
   await signIn(page, "bob");
   await page.goto("/settings");

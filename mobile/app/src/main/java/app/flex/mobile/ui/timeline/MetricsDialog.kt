@@ -30,6 +30,16 @@ import androidx.compose.ui.unit.dp
 import app.flex.mobile.data.AppContainer
 import app.flex.mobile.data.api.Entry
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import app.flex.mobile.ui.common.slotName
 
 private const val LB_PER_KG = 2.20462262185
 private const val CM_PER_IN = 2.54
@@ -130,22 +140,59 @@ fun MetricsDialog(
     )
 }
 
-/** Confirms, then deletes the session with its photos and measurements. */
+/**
+ * Confirms, then deletes either the photo on screen ([photoId], of [slot]) or the whole session
+ * with its photos and measurements. The photo is the default choice when the session has
+ * others; a session with one photo only offers the whole session.
+ */
 @Composable
-fun DeleteSessionDialog(container: AppContainer, entry: Entry, onDismiss: () -> Unit, onDeleted: () -> Unit) {
+fun DeleteSessionDialog(
+    container: AppContainer,
+    entry: Entry,
+    photoId: Int?,
+    slot: String?,
+    onDismiss: () -> Unit,
+    onDeleted: () -> Unit,
+) {
     var deleting by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val canPickPhoto = photoId != null && slot != null && entry.photos.size > 1
+    var onlyPhoto by remember { mutableStateOf(canPickPhoto) }
+    val photoName = slot?.let { slotName(it) } ?: "photo"
+    val day = formatDay(entry.taken_on)
     AlertDialog(
         onDismissRequest = { if (!deleting) onDismiss() },
         icon = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-        title = { Text("Delete this session?") },
+        title = { Text(if (canPickPhoto) "Delete what?" else "Delete this session?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    "The session of ${formatDay(entry.taken_on)}, its photos and its measurements are " +
-                        "deleted from the server for good. Share links that show it stop working.",
-                )
+                if (canPickPhoto) {
+                    Column(Modifier.selectableGroup()) {
+                        DeleteChoice(
+                            selected = onlyPhoto,
+                            title = "The $photoName photo",
+                            supporting = "The session keeps its other photos and its measurements.",
+                            onClick = { onlyPhoto = true },
+                        )
+                        DeleteChoice(
+                            selected = !onlyPhoto,
+                            title = "The whole session",
+                            supporting = "${entry.photos.size} photos and the measurements of $day.",
+                            onClick = { onlyPhoto = false },
+                        )
+                    }
+                    Text(
+                        "Deleted from the server for good. Share links that show it stop working.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Text(
+                        "The session of $day, its photos and its measurements are " +
+                            "deleted from the server for good. Share links that show it stop working.",
+                    )
+                }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
@@ -153,7 +200,9 @@ fun DeleteSessionDialog(container: AppContainer, entry: Entry, onDismiss: () -> 
             TextButton(enabled = !deleting, onClick = {
                 deleting = true
                 scope.launch {
-                    val response = runCatching { container.api.deleteEntry(entry.id) }.getOrNull()
+                    val response = runCatching {
+                        if (onlyPhoto && photoId != null) container.api.deletePhoto(photoId) else container.api.deleteEntry(entry.id)
+                    }.getOrNull()
                     if (response?.isSuccessful == true) {
                         onDeleted()
                     } else {
@@ -165,6 +214,24 @@ fun DeleteSessionDialog(container: AppContainer, entry: Entry, onDismiss: () -> 
         },
         dismissButton = { TextButton(enabled = !deleting, onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+@Composable
+private fun DeleteChoice(selected: Boolean, title: String, supporting: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+            Text(supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 private data class Initial(

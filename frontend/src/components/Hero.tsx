@@ -420,6 +420,54 @@ function MetricsForm({
   );
 }
 
+/** Confirms, then deletes one photo; the rest of its session stays. */
+export function DeletePhotoDialog({
+  photoId,
+  title,
+  day,
+  onClose,
+}: {
+  photoId: number;
+  title: string;
+  day: string;
+  onClose: (deleted: boolean) => void;
+}) {
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function remove() {
+    setDeleting(true);
+    try {
+      await api.deletePhoto(photoId);
+      onClose(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : strings.errors.generic);
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <Modal title={strings.viewer.deletePhotoTitle(title)} onClose={() => !deleting && onClose(false)}>
+      <div className={styles.confirm}>
+        <p>{strings.viewer.deletePhotoHint(title, formatDay(day))}</p>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className={styles.confirmActions}>
+          <button className="btn btn-text" type="button" onClick={() => onClose(false)} disabled={deleting}>
+            {strings.add.cancel}
+          </button>
+          <button className={`btn ${styles.dangerButton}`} type="button" onClick={remove} disabled={deleting} autoFocus>
+            {strings.viewer.deleteSessionButton}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 /** Confirms, then deletes the session with its photos and measurements. */
 function DeleteSessionDialog({
   entry,

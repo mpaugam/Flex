@@ -120,7 +120,7 @@ fun MetricTiles(
             modifier = Modifier.width(52.dp).fillMaxHeight(),
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Delete, contentDescription = "Delete session", modifier = Modifier.size(20.dp))
+                Icon(Icons.Outlined.Delete, contentDescription = "Delete the photo or the session", modifier = Modifier.size(20.dp))
             }
         }
         }
@@ -167,7 +167,7 @@ private fun EditDeletePill(onEdit: () -> Unit, onDelete: () -> Unit, modifier: M
             modifier = Modifier.fillMaxWidth().weight(1f),
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Delete, contentDescription = "Delete session", modifier = Modifier.size(20.dp))
+                Icon(Icons.Outlined.Delete, contentDescription = "Delete the photo or the session", modifier = Modifier.size(20.dp))
             }
         }
     }

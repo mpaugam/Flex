@@ -189,7 +189,7 @@ Photos first: on a 16:9 desktop screen, the date, the four photos and the detail
 - **Focus mode:** the browser's full screen shows the viewer alone (no header, no details card), the photos as large as possible, the weight and body fat in the title row, and the trend chart across the whole width under the photos. Escape leaves it.
 - **Status badge:** a small, quiet chip at the bottom left of a photo that needs a look or was adjusted by hand; nothing when the alignment is good.
 - **Photos:** one panel per slot present in the history, all the same size, each in its timeline's display frame.
-  - On hover, a panel shows Replace and Adjust; an empty panel offers "Add photo" for the current session.
+  - On hover, a panel shows Replace, Adjust and Delete (that photo only, after a confirmation; the session keeps its other photos and its measurements); an empty panel offers "Add photo" for the current session.
   - Under each panel, one grey line: the framing hint ("Framing matches the reference", or what differed), the full text on hover.
   - The mouse wheel over the photos moves through the dates.
 - **Details card, under the photos:**
