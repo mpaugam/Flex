@@ -7,6 +7,7 @@ from PIL import Image
 
 from app import alignment_service
 from app.alignment.geometry import Similarity
+from app.exports import day_text
 from app.models import ReminderInterval
 from app.render import BlurUnavailable, blur_face, face_box
 from app.routers.reminders import add_month, reminder_status
@@ -35,6 +36,13 @@ def fake(monkeypatch):
 
 
 # --- reminders ---
+
+
+def test_day_text_uses_one_short_month_form():
+    # A range on a sheet footer once read "15 May 2026 – 20 December 2026".
+    assert day_text(date(2026, 5, 15)) == "15 May 2026"
+    assert day_text(date(2026, 12, 20)) == "20 Dec 2026"
+    assert day_text(date(2026, 9, 1)) == "1 Sep 2026"
 
 
 def test_add_month_clamps():

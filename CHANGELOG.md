@@ -6,6 +6,9 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 ## [Unreleased]
 
+### Fixed
+- Export captions and footers write every month the same short way ("15 May 2026 – 20 Dec 2026"), instead of mixing "May" with "December".
+
 ## [0.10.0] - 2026-12-20
 
 ### Added

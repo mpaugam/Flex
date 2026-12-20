@@ -60,8 +60,13 @@ def prune(user_id: int) -> None:
             f.unlink(missing_ok=True)
 
 
+# Short English months, fixed so the locale of the server never changes the captions.
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
 def day_text(day: date) -> str:
-    return f"{day.day} {day.strftime('%B %Y')}"
+    """'15 May 2026', '20 Dec 2026': the same short form everywhere, so a range never mixes."""
+    return f"{day.day} {MONTHS[day.month - 1]} {day.year}"
 
 
 def weight_text(photo: Photo, user: User) -> str:
@@ -213,7 +218,7 @@ def grid_captions(entry: Entry, user: User) -> list[str]:
         numbers.append(_weight(entry.weight_kg, user))
     if entry.waist_cm is not None:
         numbers.append(f"waist {_length(entry.waist_cm, user)}")
-    lines = [f"{entry.taken_on.day} {entry.taken_on.strftime('%b %Y')}", " · ".join(numbers)]
+    lines = [day_text(entry.taken_on), " · ".join(numbers)]
     if entry.conditions:
         lines.append(CONDITION_NAMES.get(entry.conditions, entry.conditions))
     return lines
