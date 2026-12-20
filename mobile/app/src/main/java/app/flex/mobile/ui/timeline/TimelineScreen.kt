@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.Compare
 import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -94,7 +95,8 @@ fun formatDay(day: String): String = LocalDate.parse(day).format(DAY)
 fun TimelineScreen(
     container: AppContainer,
     onCapture: () -> Unit,
-    onRetake: (entryId: Int, slots: List<String>) -> Unit,
+    onImport: () -> Unit,
+    onRetake: (entryId: Int, slots: List<String>, imported: Boolean) -> Unit,
     onCompare: () -> Unit,
     onShare: (slot: String, label: String?, photoId: Int) -> Unit,
     onSettings: () -> Unit,
@@ -192,9 +194,10 @@ fun TimelineScreen(
     uploaded?.takeIf { tips.isNotEmpty() }?.let { photos ->
         FramingTipsSheet(
             tips,
+            imported = photos.imported,
             onRetake = {
                 container.uploaded.value = null
-                onRetake(photos.entryId, tips.map { it.slot })
+                onRetake(photos.entryId, tips.map { it.slot }, photos.imported)
             },
             onKeep = { container.uploaded.value = null },
         )
@@ -282,7 +285,7 @@ fun TimelineScreen(
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
-                UserMenu(username, update, onSettings) {
+                UserMenu(username, update, onImport, onSettings) {
                     container.prefs.token = null
                     onSignedOut()
                 }
@@ -567,10 +570,11 @@ private fun ToolSegment(
     }
 }
 
-/** Round avatar with the account's initial; its menu holds the account, Settings and Sign out.
+/** Round avatar with the account's initial; its menu holds the account, Import from gallery,
+ * Settings and Sign out.
  * [update]: the newer version the server runs, shown as a dot and a menu item. */
 @Composable
-fun UserMenu(username: String, update: String?, onSettings: () -> Unit, onSignOut: () -> Unit) {
+fun UserMenu(username: String, update: String?, onImport: () -> Unit, onSettings: () -> Unit, onSignOut: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     val browser = androidx.compose.ui.platform.LocalUriHandler.current
     Box {
@@ -620,6 +624,14 @@ fun UserMenu(username: String, update: String?, onSettings: () -> Unit, onSignOu
                     },
                 )
             }
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text("Import from gallery") },
+                leadingIcon = { Icon(Icons.Outlined.PhotoLibrary, contentDescription = null) },
+                onClick = {
+                    open = false
+                    onImport()
+                },
+            )
             androidx.compose.material3.DropdownMenuItem(
                 text = { Text("Settings") },
                 leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) },

@@ -8,8 +8,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import retrofit2.HttpException
 
-/** The photos just sent to the server, whose framing is not known yet. */
-data class UploadedPhotos(val entryId: Int, val slots: Set<String>)
+/** The photos just sent to the server, whose framing is not known yet. [imported]: they came
+ * from the gallery, so a retake means picking other photos, not opening the camera. */
+data class UploadedPhotos(val entryId: Int, val slots: Set<String>, val imported: Boolean = false)
 
 /** What to change in one photo, as sentences without a capital. */
 data class SlotTips(val slot: String, val tips: List<String>)

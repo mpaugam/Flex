@@ -17,6 +17,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.flex.mobile.ui.capture.CaptureScreen
+import app.flex.mobile.ui.capture.ImportScreen
 import app.flex.mobile.ui.compare.CompareScreen
 import app.flex.mobile.ui.login.LoginScreen
 import app.flex.mobile.ui.settings.SettingsScreen
@@ -75,7 +76,10 @@ class MainActivity : ComponentActivity() {
                             TimelineScreen(
                                 container,
                                 onCapture = { nav.navigate("capture") },
-                                onRetake = { entry, slots -> nav.navigate("capture?entry=$entry&slots=${slots.joinToString(",")}") },
+                                onImport = { nav.navigate("import") },
+                                onRetake = { entry, slots, imported ->
+                                    nav.navigate("${if (imported) "import" else "capture"}?entry=$entry&slots=${slots.joinToString(",")}")
+                                },
                                 onCompare = { nav.navigate("compare") },
                                 onShare = { slot, label, photo ->
                                     nav.navigate("share?slot=$slot&label=${android.net.Uri.encode(label ?: "")}&photo=$photo")
@@ -122,6 +126,26 @@ class MainActivity : ComponentActivity() {
                             CaptureScreen(
                                 container,
                                 retakeOf = args?.getInt("entry")?.takeIf { it > 0 },
+                                only = args?.getString("slots").orEmpty().split(",").filter { it.isNotEmpty() },
+                                onImport = { nav.navigate("import") { popUpTo("timeline") } },
+                                onDone = { nav.popBackStack() },
+                            )
+                        }
+                        // Photos already in the gallery; with an entry, replace some of its photos.
+                        composable(
+                            "import?entry={entry}&slots={slots}",
+                            arguments = listOf(
+                                navArgument("entry") {
+                                    type = NavType.IntType
+                                    defaultValue = 0
+                                },
+                                navArgument("slots") { defaultValue = "" },
+                            ),
+                        ) { entry ->
+                            val args = entry.arguments
+                            ImportScreen(
+                                container,
+                                replaceIn = args?.getInt("entry")?.takeIf { it > 0 },
                                 only = args?.getString("slots").orEmpty().split(",").filter { it.isNotEmpty() },
                                 onDone = { nav.popBackStack() },
                             )

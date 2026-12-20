@@ -6,6 +6,11 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 ## [Unreleased]
 
+## [0.9.9] - 2026-12-20
+
+### Added
+- Android: **Import from gallery** (avatar menu, or the gallery button in the camera screen) makes a session from photos already on the phone. You pick the photo of each view with the system photo picker, which needs no storage permission. The date comes from the first photo, and you can change it. On a date that already has a session, the photos fill its empty views; a view that already has a photo is refused rather than replaced. The framing check offers to choose other photos instead of a retake.
+
 ## [0.9.8] - 2026-12-13
 
 ### Added
@@ -213,7 +218,8 @@ To upgrade, pull the new images and restart: `docker compose pull && docker comp
 
 The first versions: accounts and single sign-on, uploads, pose detection and skeleton alignment, the alignment lab, viewer and timeline, adjust dialog and review queue, compare, exports (before/after, timelapse, face blur), share links, ZIP import with manual sorting, reminders, and deployment scripts.
 
-[Unreleased]: https://github.com/mpaugam/Flex/compare/v0.9.8...HEAD
+[Unreleased]: https://github.com/mpaugam/Flex/compare/v0.9.9...HEAD
+[0.9.9]: https://github.com/mpaugam/Flex/compare/v0.9.8...v0.9.9
 [0.9.8]: https://github.com/mpaugam/Flex/compare/v0.9.7...v0.9.8
 [0.9.7]: https://github.com/mpaugam/Flex/compare/v0.9.6...v0.9.7
 [0.9.6]: https://github.com/mpaugam/Flex/compare/v0.9.5...v0.9.6

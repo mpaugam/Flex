@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -71,10 +72,11 @@ fun FramingCheckPill(result: FramingResult?, modifier: Modifier = Modifier) {
     }
 }
 
-/** What to change in the photos just taken, while the user is still in front of the camera. */
+/** What to change in the photos just taken, while the user is still in front of the camera.
+ * [imported]: photos from the gallery, replaced by picking others instead of a retake. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FramingTipsSheet(tips: List<SlotTips>, onRetake: () -> Unit, onKeep: () -> Unit) {
+fun FramingTipsSheet(tips: List<SlotTips>, imported: Boolean = false, onRetake: () -> Unit, onKeep: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     ModalBottomSheet(
         onDismissRequest = onKeep,
@@ -86,7 +88,8 @@ fun FramingTipsSheet(tips: List<SlotTips>, onRetake: () -> Unit, onKeep: () -> U
         ) {
             Text("Framing tips", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
             Text(
-                "Compared with your reference photos. A retake replaces the photo.",
+                if (imported) "Compared with your reference photos. Another photo replaces this one."
+                else "Compared with your reference photos. A retake replaces the photo.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
@@ -115,9 +118,16 @@ fun FramingTipsSheet(tips: List<SlotTips>, onRetake: () -> Unit, onKeep: () -> U
                 }
             }
             Button(onClick = onRetake, modifier = Modifier.padding(top = 24.dp).fillMaxWidth().height(56.dp)) {
-                Icon(Icons.Filled.PhotoCamera, contentDescription = null, modifier = Modifier.size(20.dp))
+                Icon(if (imported) Icons.Outlined.PhotoLibrary else Icons.Filled.PhotoCamera, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(if (tips.size == 1) "Retake ${slotName(tips[0].slot).lowercase()}" else "Retake ${tips.size} photos")
+                Text(
+                    when {
+                        imported && tips.size == 1 -> "Choose another ${slotName(tips[0].slot).lowercase()} photo"
+                        imported -> "Choose ${tips.size} other photos"
+                        tips.size == 1 -> "Retake ${slotName(tips[0].slot).lowercase()}"
+                        else -> "Retake ${tips.size} photos"
+                    },
+                )
             }
             TextButton(onClick = onKeep, modifier = Modifier.padding(top = 4.dp).fillMaxWidth().height(48.dp)) {
                 Text(if (tips.size == 1) "Keep it" else "Keep them")

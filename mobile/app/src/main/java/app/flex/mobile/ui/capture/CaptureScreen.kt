@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.Cameraswitch
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.TimerOff
 import androidx.compose.material3.ButtonDefaults
@@ -114,6 +115,7 @@ fun CaptureScreen(
     container: AppContainer,
     retakeOf: Int? = null,
     only: List<String> = emptyList(),
+    onImport: () -> Unit = {},
     onDone: () -> Unit,
 ) {
     val slots = remember { SLOTS.filter { only.isEmpty() || it.first in only }.ifEmpty { SLOTS } }
@@ -146,6 +148,9 @@ fun CaptureScreen(
                 style = MaterialTheme.typography.bodyLarge,
             )
             Button(onClick = { ask.launch(Manifest.permission.CAMERA) }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Allow camera") }
+            if (retakeOf == null) {
+                OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Choose from the gallery") }
+            }
             OutlinedButton(onClick = onDone, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Back") }
         }
         return
@@ -375,7 +380,12 @@ fun CaptureScreen(
                 )
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    // Photos already taken: the gallery, where every camera app has it.
+                    if (retakeOf == null && shots.isEmpty()) {
+                        GlassIconButton(Icons.Outlined.PhotoLibrary, "Choose from the gallery", onClick = onImport)
+                        Spacer(Modifier.width(8.dp))
+                    }
                     Text(
                         "${shots.size} of ${slots.size}",
                         color = Color.White.copy(alpha = 0.8f),

@@ -72,6 +72,14 @@ Cleartext is allowed by the manifest so that home addresses work. The app's chec
 - A retake (from the framing check) shows only the slots to take again and replaces their photos in the same session (`PUT /api/entries/{id}/photos/{slot}`).
 - A retry after a failure puts the photos into the session if the first attempt reached the server, instead of creating a second one.
 
+**Import from gallery** (`ui/capture/ImportScreen.kt`)
+- For photos taken with another camera app. Opened from the avatar menu, the gallery button left of the shutter (before any shot), or the camera permission screen.
+- Four tiles, Front, Back, Side and Extra: each opens the system photo picker (no storage permission). The user sorts the photos; the app never guesses the slot.
+- The session date is the EXIF date of the first photo picked, else today, and a date picker changes it (no future date). A photo with another EXIF date is pointed out.
+- The files are copied to the cache, then sent as they are (JPEG, HEIC, PNG, WebP): the server reads the format, the orientation and strips the metadata.
+- A date that already has a session: the photos go into its free slots (`PUT /api/entries/{id}/photos/{slot}`), like the web import. A slot already filled there is refused with a message, never replaced.
+- Then the same framing check as the camera; for imported photos its button reads "Choose another photo" and opens this screen on those slots, replacing them in the same session.
+
 **Compare**
 - Before and after of one slot, with a wipe line to drag (or tap), and the days and weight between them.
 
@@ -100,4 +108,4 @@ Cleartext is allowed by the manifest so that home addresses work. The app's chec
 
 - An offline queue for uploads made without network.
 - A home-screen widget (last photo, days since).
-- "Share to Flex" from the gallery.
+- "Share to Flex" from the gallery (the share sheet, on top of Import from gallery).
